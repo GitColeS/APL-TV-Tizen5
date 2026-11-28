@@ -62,6 +62,9 @@
         var out = TV.SMALL ? [] : interleave(D.itemsIn("movies", "trend").slice(0, 12), D.itemsIn("series", "trend").slice(0, 8), "trend");
         if (out.length < 6) out = out.concat(interleave(D.itemsIn("movies", "new").slice(0, 12), D.itemsIn("series", "new").slice(0, 8), "new").filter(function (x) { return out.indexOf(x) < 0; }));
         // titles already known to have an adult rating stay out of the banner (see TV.meta.bannerSafe)
+        // and not what you already watched or put in My List (#57): the banner is for what you haven't seen
+        var fresh = out.filter(function (x) { return !D.inMyList(x.id) && !(x.kind === "movie" && D.watched(x)); });
+        if (fresh.length >= 3) out = fresh;
         return out.filter(function (x) { return !TV.meta.bannerKnown || TV.meta.bannerKnown(x) !== false; }).slice(0, 12);
     }
     /* The backdrop of a banner title, only once its rating is known to be fine; an adult-rated one leaves */
@@ -101,7 +104,9 @@
         var dots = el("div", "hero__dots");
         featured.forEach(function (f, i) { dots.appendChild(el("i", i === heroIndex ? "is-on" : "")); });
         heroEl.appendChild(dots);
-        heroNav = new TV.Nav({ onSelect: function (i) { if (i === 0 && item.kind === "movie") TV.detail.play(item); else TV.detail.open(item); } });
+        // Left before Play and Right after More Info: the previous or next title, the rotation going on (#57)
+        heroNav = new TV.Nav({ onSelect: function (i) { if (i === 0 && item.kind === "movie") TV.detail.play(item); else TV.detail.open(item); },
+                               onEdge: function (dir) { if ((dir !== "left" && dir !== "right") || featured.length < 2) return false; heroStep(dir === "left" ? -1 : 1); return true; } });
         heroNav.setTiles([play, more], heroNav && zone === -1 ? 0 : 0);
         if (zone !== -1) heroNav.blur();
         heroBg(item, item.backdrop);
@@ -122,6 +127,13 @@
             if (m.overview) desc.textContent = m.overview;
             if (m.backdrop) heroBg(item, m.backdrop);
         });
+    }
+    function heroStep(d) {
+        heroIndex = (heroIndex + d + featured.length) % featured.length;
+        TV.sound.tick();
+        drawHero(featured[heroIndex]);
+        heroNav.refocus();
+        rotate();                                               // the next one 10 s after your choice, not sooner
     }
     function rotate() {
         clearInterval(heroTimer);

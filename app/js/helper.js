@@ -57,7 +57,9 @@
     }
     function startService() {
         if (starting) return starting;
-        if (Date.now() < deadUntil) return Promise.reject(deadWhy || new Error("helper unavailable"));
+        /* After a failure, a minute before trying again (10 minutes before: #62, the attempt that failed had left the
+           report's last lines, and the next ones were refused without a word); said in the log */
+        if (Date.now() < deadUntil) { TV.log("helper: not tried again before " + TV.hhmm(deadUntil) + " (" + ((deadWhy && deadWhy.message) || "unavailable") + ")"); return Promise.reject(deadWhy || new Error("helper unavailable")); }
         lastAnswer = "";
         starting = new Promise(function (resolve) {
             if (TV.WEBOS) { startWebos(resolve); return; }
@@ -71,10 +73,11 @@
                 try { T.application.launch(id, resolve, function (e2) { TV.log("helper " + id + " not started: " + why(e2)); lastAnswer = why(e2); resolve(); }); }
                 catch (e3) { TV.log("helper " + id + " not started: " + why(e3)); lastAnswer = why(e3); resolve(); }
             }
-            try { T.application.launchAppControl(new T.ApplicationControl("http://tizen.org/appcontrol/operation/service"), id, resolve, plain); }
+            var ok = function () { TV.log("helper " + id + " launched, waiting for its answer"); resolve(); };
+            try { T.application.launchAppControl(new T.ApplicationControl("http://tizen.org/appcontrol/operation/service"), id, ok, plain); }
             catch (e) { plain(e); }
         }).then(function () { return waitUp(Date.now() + 12000); });
-        starting.then(function () { starting = null; deadUntil = 0; }, function (e) { starting = null; deadUntil = Date.now() + 10 * 60000; deadWhy = e; });
+        starting.then(function () { starting = null; deadUntil = 0; }, function (e) { starting = null; deadUntil = Date.now() + 60000; deadWhy = e; });
         return starting;
     }
     /* /ping answers 200 from APL TV's helper. Any other answer is another app on the port (#22: Tizenfy's phone page
@@ -93,7 +96,11 @@
                 var list = hosts(), i = 0;
                 (function tryNext() {
                     if (i >= list.length) {
-                        if (Date.now() > until) { TV.log("helper unavailable" + (lastAnswer ? ": " + lastAnswer : "")); reject(new Error("helper unavailable" + (lastAnswer ? ", " + lastAnswer : ""))); }
+                        if (Date.now() > until) {
+                            // nothing said by the TV nor by another app: it started, or said so, but nothing answers (#62, Tizen 10)
+                            if (!lastAnswer) lastAnswer = "no answer on ports " + list.map(portOf).join(", ");
+                            TV.log("helper unavailable: " + lastAnswer); reject(new Error("helper unavailable, " + lastAnswer));
+                        }
                         else setTimeout(again, 400);
                         return;
                     }
@@ -146,6 +153,17 @@
                 if (r.status !== 200) throw new Error("relay: HTTP " + r.status);
                 var name = String(url).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60) || "x";     // index.m3u8: HLS to the player
                 return hosts()[baseIndex] + "/px/f/" + name + "?h=" + encodeURIComponent(id) + "&u=" + encodeURIComponent(url);
+            });
+        },
+        /* #54: the address of a master playlist with its best picture only, its sound kept (the helper's /hls/best);
+           checked once it answers a playlist, a helper from before 1.4.17 does not (e.old) */
+        best: function (url) {
+            var name = String(url).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60) || "x.m3u8";
+            var path = "/hls/best/" + name + "?u=" + encodeURIComponent(url);
+            return call(path, { timeout: 8000 }).then(function (r) {
+                if (r.status === 404) { var n = new Error("helper too old"); n.old = true; throw n; }
+                if (r.status !== 200 || !/^\s*#EXTM3U/.test(r.text || "")) throw new Error("best: HTTP " + r.status);
+                return hosts()[baseIndex] + path;
             });
         },
         fetch: function (url, timeout) {

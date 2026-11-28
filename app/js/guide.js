@@ -48,7 +48,9 @@
     }
 
     function progsOf(ch) {
-        var from = t0, to = t0 + SPAN_MIN * 60000, list = TV.epg.range(ch, from - 3600000, to);
+        var from = t0, to = t0 + SPAN_MIN * 60000;
+        if (from < Date.now() - 2 * 3600000 && TV.epg.wantPast && TV.catchup && TV.catchup.archOf(ch).arch) TV.epg.wantPast(ch);     // back in a replay: its past days
+        var list = TV.epg.range(ch, from - 3600000, to);
         if (!list.length) return [[from, to, T("No information"), "", true]];
         var out = [], t = from;
         list.forEach(function (p) {
@@ -80,7 +82,7 @@
             var pr = el("div", "grow__progs");
             cells[i] = [];
             // the provider keeps this channel: its past programmes say so (a small replay mark), from how far back
-            var since = ch.arch && TV.catchup && TV.catchup.can(ch, now - 60000) ? now - Math.min(30, ch.arch) * 86400000 : 0;
+            var ac = TV.catchup ? TV.catchup.archOf(ch) : ch, since = ac.arch && TV.catchup && TV.catchup.can(ch, now - 60000) ? now - Math.min(30, ac.arch) * 86400000 : 0;
             progsOf(ch).forEach(function (p) {
                 var x = Math.max(0, xOf(p[0])), w = Math.min(GRID_W, xOf(p[1])) - x - 6;
                 if (w < 8) return;
@@ -199,7 +201,9 @@
                 case K.LEFT: {
                     var c = focusedCell(), p = c && c._p;
                     var target = p ? p[0] - 60000 : focusTime - 30 * 60000;
-                    if (target < Date.now() - 2 * 3600000) { TV.sound.edge(); return true; }
+                    // as far back as the channel's replay goes (up to 30 days), else two hours
+                    var rc = chans[row] && TV.catchup ? TV.catchup.archOf(chans[row]) : chans[row], back = rc && rc.arch && TV.catchup && TV.catchup.can(rc, Date.now() - 60000) ? Math.min(30, rc.arch) * 86400000 : 2 * 3600000;
+                    if (target < Date.now() - back) { TV.sound.edge(); return true; }
                     focusTime = Math.max(target, t0 - 1);
                     if (focusTime < t0) { t0 -= 30 * 60000; drawRuler(); drawRows(); } else markFocus();
                     var c2 = focusedCell(); if (c2) focusTime = Math.max(c2._p[0], t0);

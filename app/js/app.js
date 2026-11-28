@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "1.4.16";
+    TV.VERSION = "1.4.17";
     TV.DONATE = "https://ko-fi.com/knikt";     // the Ko-fi page for donations (Settings > About, README, .github/FUNDING.yml)
     var BASE = [
         { id: "home", label: T("Home") },
@@ -34,6 +34,8 @@
         var base = BASE.filter(function (t) { return t.id !== "sports" || TV.pref("sportsTab") !== false; });
         // little memory (core.js TV.SMALL): the TV guide off takes its tab away too
         if (TV.SMALL && TV.pref("tvGuide") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        // Settings > Display > Guide Tab off (#48)
+        if (TV.pref("guideTab") === false) base = base.filter(function (t) { return t.id !== "guide"; });
         var after = base.map(function (t) { return t.id; }).indexOf("series") + 1;
         TABS = base.slice(0, after).concat(media, base.slice(after));
         var nav = TV.$("tabs");
@@ -152,6 +154,19 @@
         if (!txt || txt === "{}" || txt === webosSeen) return {};
         webosSeen = txt;
         try { return typeof p === "object" && p ? p : (JSON.parse(txt) || {}); } catch (e) { return {}; }
+    }
+    /* A subscription ending within a week (or ended): said once a day at the start (#49), for each playlist that gives
+       its end date (Xtream, Stalker) */
+    function warnExpiry() {
+        var now = Date.now(), said = TV.load("expSaid", {}) || {}, today = new Date().toDateString(), changed = false;
+        D.sources().forEach(function (s) {
+            var exp = s.account && s.account.exp;
+            if (s.off || !exp || exp - now > 7 * 86400000 || now - exp > 30 * 86400000 || said[s.id] === today) return;
+            said[s.id] = today; changed = true;
+            TV.log("subscription of " + s.name + " ends " + new Date(exp).toISOString().slice(0, 10));
+            TV.toast("“" + s.name + "” · " + T("Subscription ends {d}", { d: new Date(exp).toLocaleDateString(TV.locale) }), true);
+        });
+        if (changed) TV.save("expSaid", said);
     }
     function readRequest(params) {
         try {
@@ -290,6 +305,7 @@
             if (TV.voice) TV.voice.start();
             TV.heap("catalog loaded");
             setTimeout(function () { TV.epg.loadAll(); }, 1500);
+            setTimeout(warnExpiry, 20000);
         }, function (e) {
             TV.log("start failed: " + e.message);
             global.TV_BOOT_OK = true;

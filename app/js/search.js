@@ -28,7 +28,16 @@
         TV.editText({ value: query,
             onInput: function (v) { query = String(v || "").slice(0, 60); drawField(); runSoon(); },
             // done: straight into the results
-            onDone: function (v) { query = String(v || "").slice(0, 60); drawField(); run(); if (strips.length) zone = 0; paint(); },
+            /* Done: straight into the results. Already searched while typing: not again (#48: on a 2021 Samsung, the
+               keyboard's area stayed black a moment after OK while the same results were made a second time); else
+               once the keyboard has gone */
+            onDone: function (v) {
+                query = String(v || "").slice(0, 60); drawField();
+                var into = function () { if (strips.length) zone = 0; paint(); };
+                runSoon.cancel();
+                if (ranFor === query) { into(); return; }
+                setTimeout(function () { run(); into(); }, 60);
+            },
             onCancel: function () { query = before; drawField(); run(); paint(); } });
     }
     function drawField() {
@@ -43,8 +52,9 @@
         drawField();
         runSoon();
     }
-    var runSoon = TV.debounce(run, 280), asked = 0;
+    var runSoon = TV.debounce(run, 280), asked = 0, ranFor = null;
     function run() {
+        ranFor = query;
         resIn.innerHTML = ""; strips = [];
         var my = ++asked;
         if (query.trim().length < 2) {

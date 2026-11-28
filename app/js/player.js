@@ -153,6 +153,8 @@
         // Samsung's player says one failure two or three times (an error, then the prepare failing): one try (#27: the five
         // tries were used up in 8 s)
         if (retrying === c || c.failed) return;               // and once given up, the rest of its errors are not said again
+        // another address is waiting for this video (a replay's other format): given up at once, the other one is tried
+        if (c.opts && c.opts.quickFail) { TV.log("not playing (" + why + "): its other address next"); fail(why); return; }
         var held = refusedConn(why) && justLeft(c.url), list = held ? LEFT_DELAYS : refusedConn(why) ? BUSY_DELAYS : DELAYS;
         if (attempts >= list.length) { TV.log("giving up after " + attempts + " reconnections (" + why + ")"); fail(held ? "held " + why : why); return; }
         if (held && !c.heldSaid) {
@@ -272,6 +274,8 @@
             TV.mkv.read(url).then(function () { if (cur && cur.token === mine) open(url, opts, false); });
             return;
         }
+        // a link already seen keeping its smallest picture (#54): straight to the helper's copy with the best one
+        if (useAv && bestOf[url]) { opts._best = true; open(bestOf[url], opts, false); return; }
         open(url, opts, false);
     }
     /* A movie that showed nothing in 40 s: what its link answers, in the log (#30: a portal's movies on an LG ended in
@@ -341,6 +345,7 @@
                         started = true; goodSince = Date.now();
                         var si = streamInfo();
                         if (si) TV.log("picture " + si.w + "x" + si.h + " " + si.codec + " " + si.fps + "fps");
+                        if (si && si.h) bestPicture(url, opts, si.h, my, ms);
                         if (opts._try2k) { opts._try2k = false; rememberNoUhd(url); TV.log("plays without the 4K mode: remembered"); }
                         if (si && si.w >= 3000 && !opts.uhd && !opts._was4k && canUhd() && TV.TIZEN) {
                             // a 4K picture without Samsung's 4K mode: opened again in 4K mode, where it was
@@ -661,6 +666,30 @@
         out.sort(function (a, b) { return (b.h - a.h) || (b.bw - a.bw); });
         out.forEach(function (q, k) { q.id = k; });
         return out.length > 1 ? out : null;
+    }
+    /* #54: an HLS master whose sound is a separate track (RAI 1: EXT-X-MEDIA TYPE=AUDIO). Samsung's player keeps its
+       smallest picture with it (720x408 while it says 5.6 Mb/s). When the picture shown is well below the master's best,
+       it is opened again through the helper's copy with the best picture only, its sound kept (/hls/best: seen on the
+       M8, 1920x1080 with the sound); remembered for that link. A helper from before 1.4.17 can't: left as it is. */
+    var bestOf = {}, bestTried = {};
+    function bestPicture(url, opts, h, my, ms) {
+        if (!useAv || opts._best || adaptiveKind(url) !== "m3u8" || bestTried[url] || !TV.helper || !TV.helper.best) return;
+        bestTried[url] = 1;
+        TV.http(url, { timeout: 6000 }).then(function (r) {
+            var t = r && r.status >= 200 && r.status < 300 ? String(r.text || "") : "";
+            if (!/#EXT-X-MEDIA:[^\n]*TYPE=AUDIO[^\n]*URI=/i.test(t)) return;
+            var top = 0;
+            t.replace(/RESOLUTION=\d+x(\d+)/gi, function (m, y) { top = Math.max(top, +y); return m; });
+            if (top < h + 200) return;
+            return TV.helper.best(url).then(function (b) {
+                if (!cur || cur.token !== my) return;
+                TV.log("sound apart and " + h + "p shown of " + top + "p: the best picture through the helper");
+                bestOf[url] = b;
+                opts._best = true;
+                if (!opts.live) opts.start = ms / 1000;
+                open(b, opts, true);
+            });
+        }).catch(function (e) { TV.log("best picture: " + ((e && e.message) || e)); });
     }
     function readMaster(url) {
         return TV.http(url, { timeout: 8000 }).then(function (r) {

@@ -104,6 +104,8 @@
                 choose(T("Light Mode"), "lightMode", LIGHT, function () { if (TV.pref("lightMode") !== was) setTimeout(function () { global.location.reload(); }, 300); });
             } });
         rows.push(toggleRow(T("Sports Tab"), "sportsTab", T("The Sports tab in the top bar. Off: it goes away, and Sports loads nothing at all."), function () { TV.shell.retab(); }));
+        // #48: the Guide tab can go too; Live TV and the player keep showing what's on
+        rows.push(toggleRow(T("Guide Tab"), "guideTab", T("The TV Guide tab in the top bar. Off: it goes away; Live TV and the player still show what's on."), function () { TV.shell.retab(); }));
         rows.push({ label: T("Adult Content"), value: TV.pref("showAdult") ? T("Shown") : T("Hidden"), desc: T("Categories and channels for adults are hidden everywhere."),
             run: function () {
                 if (TV.pref("showAdult")) { TV.setPref("showAdult", false); D.rebuild(); redraw(); return; }
@@ -126,10 +128,11 @@
         if (TV.saver) {
             var scr = TV.saver.screen(), sp = TV.pref("screenSaver");
             rows.push({ label: T("Screen Protection (OLED)"), acc: "chevron",
-                value: sp === "on" ? T("On") : sp === "off" ? T("Off") : T("Automatic") + " (" + (scr.oled ? T("On") : T("Off")) + ")",
+                value: sp === "on" ? T("On") : sp === "off" ? T("Off") : sp === "screenoff" && TV.WEBOS ? T("Turn the Screen Off") : T("Automatic") + " (" + (scr.oled ? T("On") : T("Off")) + ")",
                 desc: T("Against burn-in on OLED screens: the interface moves a few pixels every 2 minutes, and after 5 minutes without the remote while nothing plays, pictures from your catalog move slowly with the time. Automatic: on for screens recognised as OLED.") + "\n" +
                       (scr.oled ? T("This screen: OLED ({model})", { model: scr.model }) : T("This screen: not recognised as OLED ({model})", { model: scr.model || "?" })),
-                run: function () { choose(T("Screen Protection (OLED)"), "screenSaver", [["auto", T("Automatic")], ["on", T("On")], ["off", T("Off")]]); } });
+                // LG: the screen itself turned off after 5 minutes without the remote while nothing plays (#49)
+                run: function () { choose(T("Screen Protection (OLED)"), "screenSaver", [["auto", T("Automatic")], ["on", T("On")], ["off", T("Off")]].concat(TV.WEBOS ? [["screenoff", T("Turn the Screen Off")]] : [])); } });
         }
         rows.push({ label: T("Time Format"), value: TV.pref("timeFormat") === "12" ? "12 h" : "24 h", run: function () { TV.setPref("timeFormat", TV.pref("timeFormat") === "12" ? "24" : "12"); redraw(); } });
         // A list rather than OK going round the languages: each change restarts APL TV
@@ -415,6 +418,11 @@
             run: function (row) { edit(row, { value: s.epg || "", url: true, onDone: function (v) { D.updateSource(id, { epg: v }); D.rebuild(); TV.epg.loadAll(true); redraw(); } }); } });
         // the subscription's end, for every playlist that gives it (Xtream, Stalker), as OTT Navigator shows it (#36)
         if (s.account && s.account.exp) rows.push({ label: T("Subscription Ends"), value: new Date(s.account.exp).toLocaleDateString(TV.locale) });
+        /* The name APL TV gives the provider's server (Reddit: a portal wanted a player's name). Empty: automatic, the
+           TV's own, then the players' names if the server refuses it. Not for Stalker (a MAG box's name, always). */
+        if (s.type === "xtream" || s.type === "m3u") rows.push({ label: T("User Agent"), value: s.ua || T("Automatic"), acc: "chevron",
+            desc: T("The name APL TV gives your provider's server, for its lists and its streams. Empty: automatic (APL TV tries the names players use if the server refuses it)."),
+            run: function (row) { edit(row, { value: s.ua || "", onDone: function (v) { v = String(v || "").trim().slice(0, 200); s.ua = v; D.updateSource(id, { ua: v }); redraw(); } }); } });
         rows.push({ label: fmtCount(s), desc: s.error || "" });
         rows.push({ label: T("Refresh Now"), icon: "refresh", run: function () {
             // asked for here: a Jellyfin or Emby server that refused the password gets one more try (even when the
@@ -949,8 +957,10 @@
         var cur = pages.pop(); if (cur && cur.onLeave) cur.onLeave();
         if (!pages.length) pages = [mainPage()];
         // pages below are rebuilt (counts, names may have changed)
-        pages = pages.map(function (pg) { return pg.rebuild ? pg.rebuild() : pg; });
-        pages[0] = mainPage();
+        // the place in each kept (#48: back from a country's categories, Countries and Categories started again at the top)
+        pages = pages.map(function (pg) { if (!pg.rebuild) return pg; var n = pg.rebuild(); n._index = pg._index; return n; });
+        var i0 = pages[0]._index;
+        pages[0] = mainPage(); pages[0]._index = i0;
         redraw(pages[pages.length - 1]._index || 0);
     }
     function replaceTop(p) { var idx = nav ? nav.index : 0; pages[pages.length - 1] = p; redraw(idx); }

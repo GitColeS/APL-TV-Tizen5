@@ -553,6 +553,8 @@ body.is-preview { cursor: default; }
 
 /* ===================== MOTION OFF ===================== */
 .reduce-motion *, .reduce-motion *::after, .reduce-motion *::before { transition-duration: 0ms !important; animation: none !important; }
+/* #48: without the animations, the cover or channel you are on gets a white ring, as episodes and people have */
+.reduce-motion .card.is-focused .card__art { box-shadow: 0 0 0 5px #fff, 0 20px 40px rgba(0,0,0,0.55) !important; }
 
 /* ===================== SCREEN SAVER (OLED screen protection, js/saver.js) ===================== */
 .saver { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: 9000; background: #000; opacity: 0; visibility: hidden; transition: opacity 900ms ease, visibility 0s linear 900ms; overflow: hidden; }

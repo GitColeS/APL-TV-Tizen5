@@ -73,10 +73,36 @@
         return !!c && (c.n !== undefined ? c.n > 0 : c.length > 0);
     }
     function list(ch) {
+        var own = ch;
         if (ch) ch = viaOther(ch);
-        var c = pick(ch);
-        if (!c) return null;
-        return c.n !== undefined ? (c.n ? expand(c) : null) : c;
+        var c = pick(ch), base = !c ? null : c.n !== undefined ? (c.n ? expand(c) : null) : c;
+        // a channel with replay: its days before, asked when the guide goes back (wantPast), ahead of the rest
+        var p = own && past[own.id];
+        if (!p || !p.length) return base;
+        var first = base && base.length ? base[0][0] : Infinity;
+        return p.filter(function (x) { return x[0] < first; }).concat(base || []);
+    }
+    /* Replay (Reddit: the guide went back two hours, the same provider in another app several days): an Xtream
+       channel's past programmes, asked once when the guide goes back past what it has (get_simple_data_table gives
+       the days the provider keeps). Again after half an hour if asked again. */
+    var past = {}, pastAsked = {};
+    function wantPast(row) {
+        // the row's version with the replay asks (TV.catchup.archOf); its programmes go to the row
+        var ch = row && TV.catchup && TV.catchup.archOf ? TV.catchup.archOf(row) : row;
+        if (!ch || !ch.sid || !ch.arch || off() || (pastAsked[ch.id] && Date.now() - pastAsked[ch.id] < 30 * 60000)) return;
+        var src = TV.data.sourceOf(ch);
+        if (!src || src.type !== "xtream") return;
+        pastAsked[ch.id] = Date.now();
+        var g = gen, days = Math.min(30, ch.arch);
+        TV.data.xApi(src, "get_simple_data_table", "stream_id=" + ch.sid).then(function (j) {
+            var now = Date.now(), lim = now - days * 86400000;
+            var l = (j && j.epg_listings || []).map(function (p) {
+                return [(parseInt(p.start_timestamp, 10) || 0) * 1000, (parseInt(p.stop_timestamp, 10) || 0) * 1000, b64(p.title), b64(p.description)];
+            }).filter(function (p) { return p[0] && p[1] > p[0] && p[0] >= lim && p[0] < now; }).sort(function (a, b) { return a[0] - b[0]; });
+            if (g !== gen) return;
+            TV.log("replay guide: " + l.length + " programmes back to " + (l.length ? new Date(l[0][0]).toISOString().slice(0, 16) : "-") + " for " + ch.name);
+            if (l.length) { past[row.id] = l; fire(); }
+        }).catch(function (e) { TV.log("replay guide " + ch.name + ": " + e.message); });
     }
 
     function at(ch, t) {
@@ -101,7 +127,7 @@
     /* Answers still on their way when the guide is switched off must not come back later: each load keeps
        the number of the guide it was started for, and clear() moves on to the next number. */
     var gen = 0, loadingGen = 0;
-    function clear() { gen++; progs = {}; extra = {}; mine = {}; byName = {}; guideNames = {}; shortDone = {}; queue = []; loadedAt = 0; fire(); }
+    function clear() { gen++; past = {}; pastAsked = {}; progs = {}; extra = {}; mine = {}; byName = {}; guideNames = {}; shortDone = {}; queue = []; loadedAt = 0; fire(); }
     function loadAll(force) {
         if (off()) return Promise.resolve();
         // Off then On while a load was running: its answers are dropped, so a new one starts right after it
@@ -421,6 +447,6 @@
         }
     }
 
-    TV.epg = { busy: function () { return extraBusy || !!loading; }, prune: prune, now: now, at: at, range: range, list: list, has: has, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices,
+    TV.epg = { busy: function () { return extraBusy || !!loading; }, prune: prune, now: now, at: at, range: range, list: list, has: has, wantPast: wantPast, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices,
                chosen: chosen, setChannelGuide: setChannelGuide, guideSearch: guideSearch, hasGuideList: function () { return Object.keys(guideNames).length > 0; } };
 })(window);

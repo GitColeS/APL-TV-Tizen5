@@ -212,7 +212,8 @@
         title: function (name) {
             var t = readTag(name), s = t.rest.replace(/^[A-Z]{2,4}\s*\|\s*(?=\S)/, ""), year = 0, m;     // "LT| Desde adentro": a code APL TV does not know
             m = s.match(/[(\[]((19|20)\d{2})[)\]]/) || s.match(/\s-\s((19|20)\d{2})\b/) || s.match(/\s((19|20)\d{2})$/);
-            if (m) { year = parseInt(m[1], 10); s = s.replace(m[0], " "); }
+            // a release year only: "Blade Runner 2049" is a title, not a film of 2049 (#60)
+            if (m && +m[1] <= new Date().getFullYear() + 1) { year = parseInt(m[1], 10); s = s.replace(m[0], " "); }
             s = s.replace(/[\[(][^\])]*[\])]/g, " ")
                  .replace(/\b(MULTI|VOSTFR|VOST|VF|VFF|VFQ|VO|TRUEFRENCH|FRENCH|SUBFRENCH|DUAL|4K|UHD|FHD|HD|HDR|HDR10|DV|HEVC|X265|X264|1080P|720P|2160P|WEB-?DL|WEBRIP|BLURAY|BDRIP|DVDRIP|AC3|DTS|ATMOS|10BIT)\b/gi, " ");
             return { title: cleanSpaces(s) || t.rest, year: year, tag: t.tag, lang: t.lang };

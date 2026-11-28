@@ -145,9 +145,11 @@
             out.movies.cats = catList(r[0], src.id, "movie");
             (r[1] || []).forEach(function (m) {
                 if (!m || S.isSeparator(m.name)) return;
-                var t = S.title(m.name);
+                var t = S.title(m.name), tm = parseInt(m.tmdb || m.tmdb_id, 10);
                 out.movies.items.push({
-                    id: src.id + "|m" + m.stream_id, src: src.id, sid: m.stream_id, kind: "movie", name: m.name, title: t.title !== m.name ? t.title : undefined, year: t.year || yearOf(m.year || m.releaseDate || m.release_date),
+                    // the provider's year first, then one in the name (#60); its TMDB id kept, to tell a remake of the same name (#61)
+                    id: src.id + "|m" + m.stream_id, src: src.id, sid: m.stream_id, kind: "movie", name: m.name, title: t.title !== m.name ? t.title : undefined, year: yearOf(m.year || m.releaseDate || m.release_date) || t.year,
+                    tmdb: tm > 0 ? tm : undefined,
                     poster: m.stream_icon || "", cat: src.id + ":" + m.category_id, rating: parseFloat(m.rating) || 0, added: parseInt(m.added, 10) || 0, ext: m.container_extension || "mp4"
                 });
             });
@@ -458,7 +460,7 @@
     var FIELDS = {
         live: ["id", "sid", "url", "num", "name", "raw", "q", "key", "logo", "cat", "epg", "arch", "cx", "cs"],
         // srvDone (watched on your Jellyfin or Emby server) last: the other sources' rows end before it, no bigger
-        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone"],
+        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone", "tmdb"],
         series: ["id", "seriesId", "name", "title", "year", "poster", "cat", "rating", "added", "backdrop", "eps"]
     };
     var PICS = { logo: 1, poster: 1, backdrop: 1 };
@@ -1262,6 +1264,9 @@
                 cands.forEach(function (x) {
                     if (used[x.id]) return;
                     if (r.y && x.year && Math.abs(x.year - r.y) > 1) return;
+                    // the provider says which TMDB title it is: another film of the same name is not this one (#61: Lady and
+                    // the Tramp of 1955 opened the 2019 remake from its director's row)
+                    if (r.id && x.tmdb && +x.tmdb !== +r.id) return;
                     used[x.id] = 1; hits.push(x);
                 });
                 if (!hits.length) {
@@ -1539,6 +1544,15 @@
 
     restoreThemes();            // the titles already known for your hidden themes, before anything is drawn
     TV.data = {
+        // the User Agent you gave a playlist (Settings), for the requests and streams of its server
+        uaOfHost: function (h) {
+            var l = sources();
+            for (var i = 0; i < l.length; i++) {
+                var s = l[i], m = !s.off && s.ua && /^https?:\/\/([^\/?#]+)/i.exec(String(s.server || s.url || ""));
+                if (m && m[1].toLowerCase() === h) return s.ua;
+            }
+            return "";
+        },
         sources: sources, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
         loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },

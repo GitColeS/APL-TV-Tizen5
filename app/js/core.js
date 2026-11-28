@@ -122,7 +122,7 @@
     };
     TV.drop = function (key) { delete memo[key]; try { global.localStorage.removeItem(PFX + key); } catch (e) {} };
 
-    var DEFAULTS = { guideKeep: false, tvGuide: true, sportsTab: true, audioDelay: 0, pictureMode: "fit", language: "auto", sounds: true, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
+    var DEFAULTS = { guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, pictureMode: "fit", language: "auto", sounds: true, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
                      audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, resumePrompt: true, autoUpdate: true, screenSaver: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto" };
     var prefs = TV.load("prefs", {}) || {};
     var prefListeners = [];
@@ -335,7 +335,8 @@
     function hostKey(url) { var m = String(url || "").match(/^https?:\/\/([^\/?#]+)/i); return m ? m[1].toLowerCase() : ""; }
     function uaMap() { if (!hostUa) hostUa = TV.load("hostUA", {}) || {}; return hostUa; }
     function helperUa() { return "APL TV/" + (TV.VERSION || "1") + " (" + (TV.WEBOS ? "webOS" : TV.ANDROID ? "Android" : "Tizen") + ")"; }
-    TV.uaFor = function (url) { var h = hostKey(url); return h && uaMap()[h] || ""; };
+    // a name you gave in the playlist's settings comes first (TV.data.uaOfHost), then the one that worked before
+    TV.uaFor = function (url) { var h = hostKey(url); return (h && TV.data && TV.data.uaOfHost && TV.data.uaOfHost(h)) || (h && uaMap()[h]) || ""; };
     function rememberUa(url, ua) {
         var m = uaMap(), h = hostKey(url);
         if (!h || m[h] === ua) return;
@@ -579,7 +580,9 @@
 
     TV.debounce = function (fn, ms) {
         var t = null;
-        return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); };
+        var f = function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); };
+        f.cancel = function () { clearTimeout(t); t = null; };
+        return f;
     };
     TV.uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
 

@@ -1124,5 +1124,12 @@ window.TV_LANG_PL = {
     "Your provider still counts the video you just left. APL TV keeps trying for a few minutes.": "Twój dostawca wciąż liczy wideo, które właśnie opuściłeś. APL TV próbuje ponownie przez kilka minut.",
     "Your provider still counts the video you just left. With an account for one screen, wait a few minutes, then try again.": "Twój dostawca wciąż liczy wideo, które właśnie opuściłeś. Przy koncie na jeden ekran odczekaj kilka minut i spróbuj ponownie.",
     "Your provider still counts the video you just left.": "Twój dostawca wciąż liczy wideo, które właśnie opuściłeś.",
-    "With an account for one screen, wait a few minutes, then try again.": "Przy koncie na jeden ekran odczekaj kilka minut i spróbuj ponownie."
+    "With an account for one screen, wait a few minutes, then try again.": "Przy koncie na jeden ekran odczekaj kilka minut i spróbuj ponownie.",
+    /* The Guide tab can go (#48) */
+    "Guide Tab": "Karta Przewodnik",
+    "The TV Guide tab in the top bar. Off: it goes away; Live TV and the player still show what's on.": "Karta Przewodnik TV na górnym pasku. Wyłączona: znika; telewizja na żywo i odtwarzacz nadal pokazują, co leci.",
+    /* Screen off on LG (#49), a playlist's user agent */
+    "Turn the Screen Off": "Wyłącz ekran",
+    "User Agent": "User agent",
+    "The name APL TV gives your provider's server, for its lists and its streams. Empty: automatic (APL TV tries the names players use if the server refuses it).": "Nazwa, którą APL TV podaje serwerowi dostawcy, dla jego list i strumieni. Puste: automatycznie (APL TV próbuje nazw odtwarzaczy, jeśli serwer ją odrzuci)."
 };

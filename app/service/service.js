@@ -22,7 +22,7 @@ var zlib = require("zlib");
 var os = require("os");
 var crypto = require("crypto");
 
-var PORT = 8765, VERSION = "1.4.16";
+var PORT = 8765, VERSION = "1.4.17";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -71,6 +71,10 @@ function cors(res) {
     if (o) { res.setHeader("Access-Control-Allow-Origin", o); res.setHeader("Vary", "Origin"); }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    /* Recent web engines ask before a page calls the device itself (Private Network Access: a preflight with
+       Access-Control-Request-Private-Network). Without this answer they refuse the call: a likely cause on Tizen 10,
+       where nothing answered the app (#62) */
+    res.setHeader("Access-Control-Allow-Private-Network", "true");
 }
 function send(res, status, body, type) {
     cors(res);
@@ -218,6 +222,48 @@ function pxServe(req, res, q) {
         up.pipe(res);
         up.on("error", function () { try { res.end(); } catch (e) {} });
         res.on("close", function () { try { up.destroy(); } catch (e) {} });
+    });
+}
+
+/* ---------- HLS with its sound apart: the best picture only (#54) ----------
+   A master playlist whose sound is a separate track (EXT-X-MEDIA TYPE=AUDIO): Samsung's player then keeps its smallest
+   picture (RAI 1: 720x408 while saying 5.6 Mb/s; the 1080p alone played in 1080p, without sound). Here the same master
+   with only its best picture, its sound tracks kept, every address made whole (the player then asks the server
+   itself, nothing passes through here): /hls/best/<name>.m3u8?u=<master>. Local requests only. */
+function hlsBest(text, base) {
+    var lines = String(text).split(/\r?\n/), head = [], media = [], best = null, bestBw = -1;
+    var abs = function (u) { try { return new URL(u, base).toString(); } catch (e) { return u; } };
+    for (var i = 0; i < lines.length; i++) {
+        var t = lines[i].trim();
+        if (!t) continue;
+        if (/^#EXT-X-STREAM-INF:/i.test(t)) {
+            var j = i + 1;
+            while (j < lines.length && (!lines[j].trim() || lines[j].trim().charAt(0) === "#")) j++;
+            if (j >= lines.length) break;
+            var bw = +((/(?:^|[:,])BANDWIDTH=(\d+)/i.exec(t) || [])[1] || 0);
+            if (bw > bestBw) { bestBw = bw; best = [t, abs(lines[j].trim())]; }
+            i = j;
+        } else if (/^#EXT-X-MEDIA:/i.test(t)) media.push(t.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + abs(u) + '"'; }));
+        else if (/^#EXT(M3U|-X-VERSION|-X-INDEPENDENT-SEGMENTS)/i.test(t)) head.push(t);
+    }
+    if (!best) return null;
+    return head.concat(media, best).join("\n") + "\n";
+}
+function hlsBestServe(req, res, q) {
+    if (!isLocal(req) || !/^https?:\/\//i.test(q.u || "")) { send(res, 400, { error: "bad request" }); return; }
+    pxGet(q.u, {}, function (err, up, url) {
+        if (err) { send(res, 502, { error: err.message }); return; }
+        var chunks = [];
+        up.on("data", function (c) { chunks.push(c); });
+        up.on("end", function () {
+            var out = up.statusCode < 400 ? hlsBest(Buffer.concat(chunks).toString("utf8"), url) : null;
+            if (!out) { send(res, 502, { error: "not a master playlist" }); return; }
+            var body = Buffer.from(out, "utf8");
+            cors(res);
+            res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": body.length, "Cache-Control": "no-store" });
+            res.end(body);
+        });
+        up.on("error", function () { send(res, 502, { error: "read" }); });
     });
 }
 
@@ -1357,6 +1403,7 @@ function handler(req, res) {
         return;
     }
     if (path === "/px" || path.indexOf("/px/f/") === 0) { pxServe(req, res, q); return; }
+    if (path.indexOf("/hls/best/") === 0) { hlsBestServe(req, res, q); return; }
     if (path === "/sget" && req.method === "POST") {
         readBody(req, 20000, function (body) {
             var b = null;

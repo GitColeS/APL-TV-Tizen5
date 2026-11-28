@@ -600,7 +600,8 @@
     function chosenOf(url) { return chosen[url] || ""; }
     /* Stremio for every title: the linked account, a title's Stremio address from its IMDb id (a movie "tt…", an episode
        "tt…:season:episode"), and whether a Stremio version was chosen for it (Play then takes it before the playlist's) */
-    function account() { return TV.data.sources().filter(function (x) { return x.type === "stremio" && x.authKey && (x.addons || []).length; })[0] || null; }
+    // a Stremio account switched off in Settings (#58) counts as none: no streams, no titles of its addons
+    function account() { return TV.data.sources().filter(function (x) { return x.type === "stremio" && !x.off && x.authKey && (x.addons || []).length; })[0] || null; }
     function urlFor(type, id) { var a = account(); return a && id ? "stremio:" + a.id + ":" + type + ":" + encodeURIComponent(id) : ""; }
     function prefers(url) { return !!url && !!(chosen[url] || picks["t:" + url]); }
     function isPick(url, x) {

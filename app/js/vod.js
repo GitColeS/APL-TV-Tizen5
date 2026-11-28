@@ -205,6 +205,13 @@
             },
             hide: function () { visible = false; TV.meta.clearQueue(); TV.$("bg").classList.remove("is-dark"); },
             enter: function () { zone = grid.items.length ? "grid" : "chips"; paintChips(); grid.setActive(zone === "grid"); },
+            /* Back (#56): deep in the grid, to its first row; on the first row, up to the categories (My List, New…);
+               there, out to the tabs as before */
+            backHandled: function () {
+                if (zone !== "grid") return false;
+                if (grid.index >= 7) { grid.focus(0); TV.sound.tick(); return true; }
+                zone = "chips"; TV.sound.tick(); grid.setActive(false); paintChips(); return true;
+            },
             blur: function () { grid.setActive(false); paintChips(); },
             key: function (code) {
                 var K = TV.KEY;

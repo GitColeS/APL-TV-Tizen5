@@ -539,12 +539,27 @@
             .replace(/\{Y\}/g, d.getFullYear()).replace(/\{m\}/g, pad2(d.getMonth() + 1)).replace(/\{d\}/g, pad2(d.getDate()))
             .replace(/\{H\}/g, pad2(d.getHours())).replace(/\{M\}/g, pad2(d.getMinutes())).replace(/\{S\}/g, pad2(d.getSeconds()));
     }
-    function catchupUrl(ch, start, end) {
+    /* An Xtream server's replay has two addresses: /timeshift/<user>/<pass>/<min>/<start>/<id>.ts and
+       /streaming/timeshift.php?... Some servers answer only one (Reddit: the replay never started; the provider closed
+       the first and played the second). The one that played is kept for the playlist (tsFmt), the other is tried at
+       once when the first is refused (playCatchup). */
+    /* A channel shown as one row for its qualities (HD, FHD, 4K): the replay is often on one of them only (seen: 9665
+       with 3 days, its FHD 9666 in the row without any). The version that has it plays the replay. */
+    function archOf(ch) {
+        if (!ch || ch.arch || !ch.variants) return ch;
+        for (var i = 0; i < ch.variants.length; i++) if (ch.variants[i].arch) return ch.variants[i];
+        return ch;
+    }
+    function catchupUrl(ch, start, end, fmt) {
+        ch = archOf(ch);
         var src = D.sourceOf(ch), mins = Math.max(1, Math.round((end - start) / 60000));
         if (!src || !ch.arch) return "";
         if (src.type === "xtream" && ch.sid) {
-            var off = src.account && typeof src.account.tzOff === "number" ? src.account.tzOff : localOff(start);
-            return src.server + "/timeshift/" + encodeURIComponent(src.user) + "/" + encodeURIComponent(src.pass) + "/" + mins + "/" + stamp(start, off) + "/" + ch.sid + ".ts";
+            var off = src.account && typeof src.account.tzOff === "number" ? src.account.tzOff : localOff(start), when = stamp(start, off);
+            if ((fmt || src.tsFmt) === "php")
+                return src.server + "/streaming/timeshift.php?username=" + encodeURIComponent(src.user) + "&password=" + encodeURIComponent(src.pass) +
+                       "&stream=" + ch.sid + "&start=" + when + "&duration=" + mins;
+            return src.server + "/timeshift/" + encodeURIComponent(src.user) + "/" + encodeURIComponent(src.pass) + "/" + mins + "/" + when + "/" + ch.sid + ".ts";
         }
         var u = ch.url || "", t = String(ch.cx || "").toLowerCase(), cs = ch.cs || "", sec = Math.floor(start / 1000);
         if (!/^https?:\/\//i.test(u) || t === "none") return "";
@@ -561,6 +576,7 @@
         return x ? x[1] + "/timeshift/" + x[2] + "/" + x[3] + "/" + mins + "/" + stamp(start, localOff(start)) + "/" + x[4] + ".ts" : "";
     }
     function canCatchup(ch, start) {
+        ch = archOf(ch);
         var days = ch && ch.arch ? Math.min(30, ch.arch) : 0, now = Date.now();
         return !!days && start < now - 30000 && start > now - days * 86400000 && !!catchupUrl(ch, start, start + 3600000);
     }
@@ -570,10 +586,18 @@
         if (!url) { TV.toast(T("This channel has no replay.")); return; }
         TV.log("replay: " + ch.name + " from " + new Date(p[0]).toISOString());
         var day = new Date(p[0]).toLocaleDateString(TV.locale, { weekday: "long", day: "numeric", month: "long" });
+        // an Xtream server's other replay address, tried at once if this one is refused; the one that plays is kept
+        var ac = archOf(ch), src = D.sourceOf(ac), alts = [];
+        if (src && src.type === "xtream" && ac.sid) {
+            var other = src.tsFmt === "php" ? "path" : "php";
+            alts.push({ url: catchupUrl(ch, p[0], p[1], other), fmt: other });
+        }
         TV.osd.vod({ url: url, item: { id: "replay:" + ch.id, name: p[2] || ch.name, kind: "replay" }, title: p[2] || ch.name, sub: ch.name + " · " + day + " · " + TV.hhmm(p[0]),
-                     start: 0, noResume: true, onClose: onClose || function () {} });
+                     start: 0, noResume: true, onClose: onClose || function () {}, alts: alts,
+                     onAlt: function (a) { TV.log("replay: " + (a.fmt === "php" ? "/streaming/timeshift.php" : "/timeshift/") + " tried, the other address was refused"); },
+                     onAltPlays: function (a) { if (src && src.tsFmt !== (a.fmt === "php" ? "php" : undefined)) { D.updateSource(src.id, { tsFmt: a.fmt === "php" ? "php" : "" }); TV.log("replay: this server's address kept"); } } });
     }
-    TV.catchup = { url: catchupUrl, can: canCatchup, play: playCatchup };
+    TV.catchup = { url: catchupUrl, can: canCatchup, play: playCatchup, archOf: archOf };
 
     /* Android: the sound goes on but the picture stays still (Player.java says it after 5 s).
        - The first time on a channel, or just after the box woke up: the channel starts again as it is. Each standby

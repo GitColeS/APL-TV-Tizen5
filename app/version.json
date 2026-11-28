@@ -1,8 +1,8 @@
 {
- "version": "1.4.16",
+ "version": "1.4.17",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Sports: the Others button and 4K channels in the right language; seasons that follow your choice and a poster behind series without a background.",
+ "notes": "Replay that plays and goes back days in the guide, TMDB in your language, 1080p for streams with separate sound, titles and remakes told apart, and more.",
  "platforms": {
   "tizen": {
    "reinstall": "1.0.1"

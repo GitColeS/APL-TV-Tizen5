@@ -163,8 +163,33 @@
         layers.forEach(function (l) { l.classList.remove("is-on", "is-moving"); });
     }
 
-    // Any key while the saver shows only brings APL TV back
+    /* LG: Turn the Screen Off (#49), chosen in Screen Protection. After the same 5 minutes without the remote while
+       nothing plays, webOS turns the screen off (the sound and APL TV go on); any key brings it back. webOS refusing
+       it (an app without that right): a black screen instead. */
+    var offAt = 0, black = null;
+    function screenOffMode() { return TV.WEBOS && TV.pref("screenSaver") === "screenoff"; }
+    function screenOff() {
+        offAt = Date.now();
+        TV.log("screen off: asked to webOS");
+        TV.luna("luna://com.webos.service.tvpower/power/turnOffScreen", {}, function (r) {
+            if (r && r.returnValue !== false) return;
+            TV.log("screen off: refused (" + ((r && r.errorText) || "no answer") + "), a black screen instead");
+            if (!black) { black = document.createElement("div"); black.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:99999"; }
+            document.body.appendChild(black);
+        });
+    }
+    function screenOn() {
+        if (!offAt) return false;
+        offAt = 0;
+        if (black && black.parentNode) black.parentNode.removeChild(black);
+        TV.luna("luna://com.webos.service.tvpower/power/turnOnScreen", {}, function () {});
+        TV.keyAt = Date.now();
+        return true;
+    }
+
+    // Any key while the saver shows (or the screen is off) only brings APL TV back
     document.addEventListener("keydown", function (e) {
+        if (offAt && screenOn()) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); return; }
         if (!shown) return;
         e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
         hide();
@@ -174,6 +199,13 @@
 
     var bootAt = Date.now();
     setInterval(function () {
+        if (screenOffMode()) {
+            if (shown) hide();
+            var idle0 = Date.now() - Math.max(TV.keyAt || 0, bootAt);
+            if (!offAt && !document.hidden && idle0 >= IDLE_MS && !playing()) screenOff();
+            if (offAt && playing()) screenOn();
+            return;
+        }
         if (!on() || document.hidden) { if (shown) hide(); return; }
         var idle = Date.now() - Math.max(TV.keyAt || 0, bootAt);
         if (!shown && idle >= IDLE_MS && !playing()) show();
