@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = (global.TV_UPDATE && global.TV_UPDATE.running) || (global.TV_BUILD && global.TV_BUILD.version) || "0";
+    TV.VERSION = "1.4.17";
     TV.DONATE = "https://ko-fi.com/knikt";     // the Ko-fi page for donations (Settings > About, README, .github/FUNDING.yml)
     var BASE = [
         { id: "home", label: T("Home") },
@@ -30,7 +30,14 @@
     function buildTabs() {
         var media = TV.library ? TV.library.tabs() : [];
         mediaIds = media.map(function (t) { return t.id + "=" + t.label; }).join(",");
-        TABS = BASE.slice(0, 6).concat(media, BASE.slice(6));
+        // Settings > Display > Sports Tab off (#25): no Sports tab, and nothing of Sports ever loads (it loads when shown)
+        var base = BASE.filter(function (t) { return t.id !== "sports" || TV.pref("sportsTab") !== false; });
+        // little memory (core.js TV.SMALL): the TV guide off takes its tab away too
+        if (TV.SMALL && TV.pref("tvGuide") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        // Settings > Display > Guide Tab off (#48)
+        if (TV.pref("guideTab") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        var after = base.map(function (t) { return t.id; }).indexOf("series") + 1;
+        TABS = base.slice(0, after).concat(media, base.slice(after));
         var nav = TV.$("tabs");
         nav.innerHTML = "";
         tabEls = TABS.map(function (t) {
@@ -119,18 +126,23 @@
         if (!TV.library || !tabEls.length) return;
         var now = TV.library.tabs().map(function (t) { return t.id + "=" + t.label; }).join(",");
         if (now === mediaIds) return;
+        retab();
+    });
+    /* The tabs drawn again (a media server, the Sports tab switched on or off); the one you were on stays focused */
+    function retab() {
         var was = TABS[tabIndex] && TABS[tabIndex].id;
         buildTabs();
         var ids = TABS.map(function (t) { return t.id; });
         if (current && ids.indexOf(current) < 0) { go("home"); return; }
         tabIndex = Math.max(0, ids.indexOf(was));
         paintTabs();
-    });
+    }
 
     TV.shell = {
         screen: screen, go: go, toTabs: toTabs, toView: toView,
         focusOn: function () { return focusOn; },
         current: function () { return current; },
+        retab: function () { if (tabEls.length) retab(); },
         refreshView: function () { if (current && TV.topNav() === screen) { var v = viewOf(current); if (v.show) v.show(); if (focusOn === "view") v.enter(); else v.blur(); paintTabs(); } }
     };
 
@@ -142,6 +154,19 @@
         if (!txt || txt === "{}" || txt === webosSeen) return {};
         webosSeen = txt;
         try { return typeof p === "object" && p ? p : (JSON.parse(txt) || {}); } catch (e) { return {}; }
+    }
+    /* A subscription ending within a week (or ended): said once a day at the start (#49), for each playlist that gives
+       its end date (Xtream, Stalker) */
+    function warnExpiry() {
+        var now = Date.now(), said = TV.load("expSaid", {}) || {}, today = new Date().toDateString(), changed = false;
+        D.sources().forEach(function (s) {
+            var exp = s.account && s.account.exp;
+            if (s.off || !exp || exp - now > 7 * 86400000 || now - exp > 30 * 86400000 || said[s.id] === today) return;
+            said[s.id] = today; changed = true;
+            TV.log("subscription of " + s.name + " ends " + new Date(exp).toISOString().slice(0, 10));
+            TV.toast("“" + s.name + "” · " + T("Subscription ends {d}", { d: new Date(exp).toLocaleDateString(TV.locale) }), true);
+        });
+        if (changed) TV.save("expSaid", said);
     }
     function readRequest(params) {
         try {
@@ -164,6 +189,8 @@
                 return true;
             }
             if (m.tab && TV.views[m.tab]) { go(m.tab, true); return true; }
+            // a page of Settings to add a source (APL Launcher, a test): settings=phone|media|plex|jellyfin|stremio
+            if (m.settings && TV.setup && /^(phone|media|plex|jellyfin|stremio)$/.test(m.settings)) { TV.setup.media(m.settings); return true; }
             // A search asked from outside (voice, APL Launcher): search=<words>
             if (m.search && TV.voice) { TV.voice.search(String(m.search).slice(0, 80)); return true; }
             if (m.play === "last") { var last = D.channel(TV.pref("lastChannel")); if (last) { TV.live.play(last); return true; } }
@@ -262,18 +289,23 @@
         TV.heap("start");
         try { if (TV.DEV && navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { TV.log("storage " + Math.round(e.usage / 1048576) + " MB used of " + Math.round(e.quota / 1048576) + " MB"); }); } catch (e) {}
         D.start(function (m) { bootMsg.textContent = m; }).then(function () {
-            var hasData = D.enabledSources().length && D.catalog() && (D.catalog().live.chans.length || D.catalog().movies.items.length);
+            var hasData = D.sources().length && D.catalog() && (D.catalog().live.chans.length || D.catalog().movies.items.length);
             var tab = TV.pref("startTab") || "home";
-            if (tab === "settings" || tab === "search" || !TV.views[tab]) tab = "home";
+            if (tab === "settings" || tab === "search" || !TV.views[tab] || !TABS.some(function (t) { return t.id === tab; })) tab = "home";
             go(hasData ? tab : "home", true);
             // the first start (or the first after this update): how to show the playlist, then the rest
-            if ((!D.sources().length || D.enabledSources().length) && TV.pref("setupDone") !== 1 && TV.playlistSetup) setTimeout(function () { TV.playlistSetup(function () { if (hasData) setTimeout(offerResume, 800); }); }, 700);
-            else if (hasData) setTimeout(offerResume, 1200);
+            function offers() {
+                if (TV.pref("setupDone") !== 1 && TV.playlistSetup) setTimeout(function () { TV.playlistSetup(function () { if (hasData) setTimeout(offerResume, 800); }); }, 700);
+                else if (hasData) setTimeout(offerResume, 1200);
+            }
+            // a stop without warning last time (js/crash.js): its box comes first
+            if (TV.crash) TV.crash.check(offers); else offers();
             setTimeout(function () { TV.$("boot").classList.add("is-hidden"); document.body.classList.remove("is-booting"); global.TV_BOOT_OK = true; }, 150);
             readRequest();
             if (TV.voice) TV.voice.start();
             TV.heap("catalog loaded");
             setTimeout(function () { TV.epg.loadAll(); }, 1500);
+            setTimeout(warnExpiry, 20000);
         }, function (e) {
             TV.log("start failed: " + e.message);
             global.TV_BOOT_OK = true;

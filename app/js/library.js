@@ -13,9 +13,10 @@
 
     function isMedia(s) { return !!s && (s.type === "jellyfin" || s.type === "plex"); }
     function label(s) { return s.type === "plex" ? "Plex" : s.kind === "emby" ? "Emby" : "Jellyfin"; }
+    function firstRow() { return T("Recently Added"); }
     /* The tabs of the media servers: "Plex", "Jellyfin"… (the server's own name when two have the same) */
     function tabs() {
-        var list = D.enabledSources().filter(isMedia), count = {};
+        var list = D.sources().filter(isMedia), count = {};
         list.forEach(function (s) { count[label(s)] = (count[label(s)] || 0) + 1; });
         return list.map(function (s) { ensure(s.id); return { id: "m-" + s.id, label: count[label(s)] > 1 ? s.name : label(s) }; });
     }
@@ -40,6 +41,11 @@
             page.appendChild(heroEl); page.appendChild(rowsEl);
             root.appendChild(page);
         }
+        /* libraries of its hidden in Settings > Countries and Categories: said so, instead of "nothing yet" */
+        function hiddenLibs() {
+            var cat = D.catalog();
+            return !!cat && ["movies", "series"].some(function (k) { return cat[k].cats.some(function (c) { return c.id.indexOf(srcId + ":") === 0 && c.off && c.count; }); });
+        }
         /* its libraries, as they are in Movies and Series (hidden titles and categories left out) */
         function libs() {
             var cat = D.catalog(), out = [];
@@ -59,7 +65,7 @@
             heroEl.innerHTML = "";
             if (!item) return;
             var s = src();
-            heroEl.appendChild(el("div", "hero__kicker", esc((s ? label(s) : "") + " · " + T("Recently Added"))));
+            heroEl.appendChild(el("div", "hero__kicker", esc((s ? label(s) : "") + " · " + firstRow(s))));
             var title = el("div", "hero__title", esc(item.title || item.name));
             heroEl.appendChild(title);
             var bits = [];
@@ -128,7 +134,7 @@
                 var e = el("div", "empty");
                 e.style.top = "300px";
                 e.innerHTML = "<div class='empty__title'>" + esc(s ? label(s) : "") + "</div><div class='empty__text'>" +
-                    esc(s && s.error ? s.error : (s && !s.at ? T("Loading…") : T("Nothing in this server's libraries yet."))) + "</div>";
+                    esc(s && s.error ? s.error : (s && !s.at ? T("Loading…") : hiddenLibs() ? T("This server's libraries are hidden: Settings > Countries and Categories.") : T("Nothing in this server's libraries yet."))) + "</div>";
                 page.appendChild(e);
                 return;
             }
@@ -146,7 +152,7 @@
                     return TV.card.wide(x.item, { sub: sub, progress: r.upNext ? 0 : (r.dur ? r.pos / r.dur : 0) });
                 }
             });
-            addRow(T("Recently Added"), all.slice(0, 30), "poster");
+            addRow(firstRow(s), all.slice(0, 30), "poster");
             L.forEach(function (l) { addRow(l.cat.name, l.items.slice(0, 400), "poster", { sub: l.kind === "movies" ? T("{n} movies", { n: l.items.length }) : T("{n} series", { n: l.items.length }) }); });
             addRow(T("My List"), D.itemsIn("movies", "mylist").concat(D.itemsIn("series", "mylist")).filter(mine), "poster");
             if (zone >= strips.length) zone = strips.length - 1;
@@ -156,7 +162,9 @@
         function scrollTo() {
             var inRows = zone >= 0 && !!strips[zone];
             page.classList.toggle("is-rows", inRows);
-            document.body.classList.toggle("in-rows", inRows && visible);
+            /* The top bar hides only while you are in the rows: with the focus on the tabs it stays (#37, #36: a Home with no
+               featured title yet, a big catalog still loading, kept the rows' zone and hid the bar over the tabs) */
+            document.body.classList.toggle("in-rows", inRows && visible && !!TV.shell && TV.shell.focusOn() === "view");
             if (!inRows) { page.style.transform = "translateY(0)"; return; }
             page.style.transform = "translateY(" + Math.min(0, -(strips[zone].root.offsetTop - 360)) + "px)";
         }

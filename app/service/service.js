@@ -21,8 +21,9 @@ var https = require("https");
 var zlib = require("zlib");
 var os = require("os");
 var crypto = require("crypto");
+var urls = require("url");
 
-var PORT = 8765, VERSION = "1.1.7";
+var PORT = 8765, VERSION = "1.4.17";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -71,6 +72,10 @@ function cors(res) {
     if (o) { res.setHeader("Access-Control-Allow-Origin", o); res.setHeader("Vary", "Origin"); }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    /* Recent web engines ask before a page calls the device itself (Private Network Access: a preflight with
+       Access-Control-Request-Private-Network). Without this answer they refuse the call: a likely cause on Tizen 10,
+       where nothing answered the app (#62) */
+    res.setHeader("Access-Control-Allow-Private-Network", "true");
 }
 function send(res, status, body, type) {
     cors(res);
@@ -102,23 +107,35 @@ function redact(s) {
 
 /* ---------- outgoing requests (redirects, gzip) ---------- */
 var TLS_RETRY = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS|DEPTH_ZERO/i;
+// Node 4.4 on Tizen 5 accepts an options object for HTTP requests.
+function requestOptions(target, headers, rejectUnauthorized) {
+    var opts = urls.parse(target);
+    opts.headers = headers;
+    opts.rejectUnauthorized = rejectUnauthorized;
+    return opts;
+}
+function stopRequest(req, err) {
+    if (req.destroy) req.destroy(err);
+    else { req.abort(); if (err) req.emit("error", err); }
+}
+function bufferFrom(data, encoding) {
+    return typeof Buffer.from === "function" && Buffer.from !== Uint8Array.from ? Buffer.from(data, encoding) : new Buffer(data, encoding);
+}
 function get(target, timeoutMs, cb, hops, insecure, extra) {
     hops = hops || 0;
     var lib = /^https:/i.test(target) ? https : http, finished = false;
     function finish(err, res) { if (finished) return; finished = true; clearTimeout(timer); cb(err, res); }
-    var timer = setTimeout(function () { try { rq.destroy(); } catch (e) {} finish(new Error("timeout")); }, timeoutMs || 60000);
+    var timer = setTimeout(function () { try { stopRequest(rq); } catch (e) {} finish(new Error("timeout")); }, timeoutMs || 60000);
     var rq;
     try {
         var hd = { "User-Agent": UA, "Accept-Encoding": "gzip", "Accept": "*/*" };
         if (extra) Object.keys(extra).forEach(function (k) { hd[k] = extra[k]; });         // a Stalker portal's own headers
-        // Tizen 5 screens run Node 4: only http.get(options, callback) exists there, not get(url, options, callback)
-        var opts = require("url").parse(target); opts.headers = hd; opts.rejectUnauthorized = !insecure;
-        rq = lib.get(opts, function (res) {
+        rq = lib.get(requestOptions(target, hd, !insecure), function (res) {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
                 res.resume();
                 clearTimeout(timer); finished = true;
                 var next = res.headers.location;
-                if (!/^https?:/i.test(next)) next = require("url").resolve(target, next);
+                if (!/^https?:/i.test(next)) next = urls.resolve(target, next);
                 get(next, timeoutMs, cb, hops + 1, insecure, extra);
                 return;
             }
@@ -127,7 +144,7 @@ function get(target, timeoutMs, cb, hops, insecure, extra) {
             // A .gz file served as is: open it when its first bytes say gzip
             var first = true, out = new (require("stream").PassThrough)(), gun = null;
             stream.on("data", function (c) {
-                if (first) { first = false; if (c[0] === 0x1f && c[1] === 0x8b) { gun = zlib.createGunzip(); gun.on("data", function (d) { out.write(d); }); gun.on("end", function () { out.end(); }); gun.on("error", function (e) { out.destroy(e); }); } }
+                if (first) { first = false; if (c[0] === 0x1f && c[1] === 0x8b) { gun = zlib.createGunzip(); gun.on("data", function (d) { out.write(d); }); gun.on("end", function () { out.end(); }); gun.on("error", function (e) { if (out.destroy) out.destroy(e); else out.emit("error", e); }); } }
                 if (gun) gun.write(c); else out.write(c);
             });
             stream.on("end", function () { if (gun) gun.end(); else out.end(); });
@@ -148,6 +165,123 @@ function get(target, timeoutMs, cb, hops, insecure, extra) {
     } catch (e) { finish(e); }
 }
 
+/* ---------- the relay of a Stalker portal's movies (#30) ----------
+   Some portals give movie links that only a MAG box may open: the TV's own player was refused (HTTP 403), as the
+   server wants a MAG box's name and the portal's cookie, which a TV's player can't send. The app gives the portal's
+   headers once (POST /px/hd), then plays http://127.0.0.1:8765/px?h=<id>&u=<link>: the service asks with them, and
+   in an HLS playlist every address (the next playlists, the pieces, the keys) comes back through here too. A piece
+   or a file is passed on as it comes, its range included (seeking). Local requests only. */
+var pxHeaders = {};
+/* The address keeps the file's own name (index.m3u8, 0001.ts): a TV's player knows HLS by it */
+function pxName(u) { var n = String(u).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60); return n || "x"; }
+function pxPath(u, h) { return "/px/f/" + pxName(u) + "?h=" + encodeURIComponent(h) + "&u=" + encodeURIComponent(u); }
+function pxRewrite(text, base, h) {
+    return String(text).split(/\r?\n/).map(function (line) {
+        var t = line.trim();
+        if (!t) return line;
+        try {
+            if (t.charAt(0) === "#") return line.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + pxPath(urls.resolve(base, u), h) + '"'; });
+            return pxPath(urls.resolve(base, t), h);
+        } catch (e) { return line; }
+    }).join("\n");
+}
+/* One request with those headers, redirects followed: the answer as it comes, and the address it came from (the
+   base of a playlist's relative addresses) */
+function pxGet(target, hd, cb, hops) {
+    hops = hops || 0;
+    var lib = /^https:/i.test(target) ? https : http, done = false, rq;
+    function finish(err, res, url) { if (done) return; done = true; clearTimeout(timer); cb(err, res, url); }
+    var timer = setTimeout(function () { try { stopRequest(rq); } catch (e) {} finish(new Error("timeout")); }, 30000);
+    try {
+        var h = { "User-Agent": UA, "Accept": "*/*" };
+        Object.keys(hd || {}).forEach(function (k) { h[k] = hd[k]; });
+        rq = lib.get(requestOptions(target, h, false), function (res) {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
+                res.resume(); done = true; clearTimeout(timer);
+                pxGet(urls.resolve(target, res.headers.location), hd, cb, hops + 1);
+                return;
+            }
+            finish(null, res, target);
+        });
+        rq.on("error", function (e) { finish(e); });
+    } catch (e) { finish(e); }
+}
+function pxServe(req, res, q) {
+    if (!isLocal(req) || !/^https?:\/\//i.test(q.u || "")) { send(res, 400, { error: "bad request" }); return; }
+    var hd = {}, saved = pxHeaders[q.h] || {};
+    Object.keys(saved).forEach(function (k) { hd[k] = saved[k]; });
+    // "from the start" is the same as no range: the whole answer, its length known (a 206 for it ended ffmpeg with an error)
+    if (req.headers.range && !/^bytes=0-$/.test(req.headers.range)) hd.Range = req.headers.range;
+    pxGet(q.u, hd, function (err, up, url) {
+        if (err) { log("relay failed " + redact(q.u) + ": " + err.message); send(res, 502, { error: err.message }); return; }
+        var type = String(up.headers["content-type"] || "");
+        var playlist = /mpegurl/i.test(type) || /\.m3u8?(\?|$)/i.test(url.split("#")[0]);
+        cors(res);
+        if (up.statusCode >= 400) log("relay: HTTP " + up.statusCode + " for " + redact(url).replace(/^(https?:\/\/[^\/]+).*?([^\/?]*)(\?.*)?$/, "$1/.../$2"));
+        if (playlist && up.statusCode < 400) {
+            var chunks = [];
+            up.on("data", function (c) { chunks.push(c); });
+            up.on("end", function () {
+                var text = Buffer.concat(chunks).toString("utf8");
+                // rewritten, so whole: 200 even when the player asked a range of it (206 with another length broke ffmpeg)
+                var body = bufferFrom(/^\s*#EXTM3U/.test(text) ? pxRewrite(text, url, q.h) : text, "utf8");
+                res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": body.length, "Cache-Control": "no-store" });
+                res.end(body);
+            });
+            up.on("error", function () { try { res.end(); } catch (e) {} });
+            return;
+        }
+        var out = { "Cache-Control": "no-store" };
+        ["content-type", "content-length", "content-range", "accept-ranges"].forEach(function (k) { if (up.headers[k]) out[k] = up.headers[k]; });
+        res.writeHead(up.statusCode, out);
+        up.pipe(res);
+        up.on("error", function () { try { res.end(); } catch (e) {} });
+        res.on("close", function () { try { up.destroy(); } catch (e) {} });
+    });
+}
+
+/* ---------- HLS with its sound apart: the best picture only (#54) ----------
+   A master playlist whose sound is a separate track (EXT-X-MEDIA TYPE=AUDIO): Samsung's player then keeps its smallest
+   picture (RAI 1: 720x408 while saying 5.6 Mb/s; the 1080p alone played in 1080p, without sound). Here the same master
+   with only its best picture, its sound tracks kept, every address made whole (the player then asks the server
+   itself, nothing passes through here): /hls/best/<name>.m3u8?u=<master>. Local requests only. */
+function hlsBest(text, base) {
+    var lines = String(text).split(/\r?\n/), head = [], media = [], best = null, bestBw = -1;
+    var abs = function (u) { try { return urls.resolve(base, u); } catch (e) { return u; } };
+    for (var i = 0; i < lines.length; i++) {
+        var t = lines[i].trim();
+        if (!t) continue;
+        if (/^#EXT-X-STREAM-INF:/i.test(t)) {
+            var j = i + 1;
+            while (j < lines.length && (!lines[j].trim() || lines[j].trim().charAt(0) === "#")) j++;
+            if (j >= lines.length) break;
+            var bw = +((/(?:^|[:,])BANDWIDTH=(\d+)/i.exec(t) || [])[1] || 0);
+            if (bw > bestBw) { bestBw = bw; best = [t, abs(lines[j].trim())]; }
+            i = j;
+        } else if (/^#EXT-X-MEDIA:/i.test(t)) media.push(t.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + abs(u) + '"'; }));
+        else if (/^#EXT(M3U|-X-VERSION|-X-INDEPENDENT-SEGMENTS)/i.test(t)) head.push(t);
+    }
+    if (!best) return null;
+    return head.concat(media, best).join("\n") + "\n";
+}
+function hlsBestServe(req, res, q) {
+    if (!isLocal(req) || !/^https?:\/\//i.test(q.u || "")) { send(res, 400, { error: "bad request" }); return; }
+    pxGet(q.u, {}, function (err, up, url) {
+        if (err) { send(res, 502, { error: err.message }); return; }
+        var chunks = [];
+        up.on("data", function (c) { chunks.push(c); });
+        up.on("end", function () {
+            var out = up.statusCode < 400 ? hlsBest(Buffer.concat(chunks).toString("utf8"), url) : null;
+            if (!out) { send(res, 502, { error: "not a master playlist" }); return; }
+            var body = bufferFrom(out, "utf8");
+            cors(res);
+            res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": body.length, "Cache-Control": "no-store" });
+            res.end(body);
+        });
+        up.on("error", function () { send(res, 502, { error: "read" }); });
+    });
+}
+
 /* ---------- timeshift: the live channel kept in a buffer, to pause it and go back in it ----------
    The app asks for it (POST /ts/start, local only): the service then reads the channel (MPEG-TS) itself, in pieces
    of about 4 s kept in files (60 min or 400 MB at most, the oldest go first), and the player reads it back from
@@ -161,7 +295,7 @@ function tsStop() {
     tsRec = null;
     if (!r) return;
     r.stopped = true;
-    try { if (r.rq) r.rq.destroy(); } catch (e) {}
+    try { if (r.rq) stopRequest(r.rq); } catch (e) {}
     r.segs.forEach(function (sg) { try { require("fs").unlinkSync(sg.file); } catch (e) {} });
     tsWake(r);
 }
@@ -170,13 +304,12 @@ function tsOpen(r, target, hops, insecure) {
     var lib = /^https:/i.test(target) ? https : http;
     var rq;
     try {
-        var tso = require("url").parse(target); tso.headers = { "User-Agent": UA, "Accept": "*/*", "Connection": "keep-alive" }; tso.rejectUnauthorized = !insecure;
-        rq = lib.get(tso, function (res) {
+        rq = lib.get(requestOptions(target, { "User-Agent": UA, "Accept": "*/*", "Connection": "keep-alive" }, !insecure), function (res) {
             if (r.stopped) { res.destroy(); return; }
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
                 res.resume();
                 var next = res.headers.location;
-                if (!/^https?:/i.test(next)) next = require("url").resolve(target, next);
+                if (!/^https?:/i.test(next)) next = urls.resolve(target, next);
                 tsOpen(r, next, hops + 1, insecure);
                 return;
             }
@@ -205,7 +338,7 @@ function tsOpen(r, target, hops, insecure) {
             if (!insecure && /^https:/i.test(target) && TLS_RETRY.test(String(e.code || e.message))) { tsOpen(r, target, hops, true); return; }
             tsFail(r, e.message);
         });
-        rq.setTimeout(20000, function () { try { rq.destroy(new Error("timeout")); } catch (e) {} });
+        rq.setTimeout(20000, function () { try { stopRequest(rq, new Error("timeout")); } catch (e) {} });
         r.rq = rq;
     } catch (e) { tsFail(r, e.message); }
 }
@@ -281,7 +414,7 @@ function tsStream(req, res, t) {
         try { got = fs.readSync(fd, buf, 0, buf.length, pos); } catch (e) { got = 0; }
         if (got > 0) {
             pos += got;
-            if (res.write((function (b) { var c = new Buffer(b.length); b.copy(c); return c; })(buf.slice(0, got)))) setImmediate(pump); else res.once("drain", pump);
+            if (res.write(bufferFrom(buf.slice(0, got)))) setImmediate(pump); else res.once("drain", pump);
             return;
         }
         if (cur.done && pos >= cur.bytes) { try { fs.closeSync(fd); } catch (e) {} fd = null; n++; pos = 0; return setImmediate(pump); }
@@ -500,6 +633,9 @@ function matchXmltv(target, names, from, to, cb) {
                 if (m[1] === "channel") {
                     var id = decodeXml((m[2].match(/id="([^"]*)"/) || [])[1]);
                     if (!id) continue;
+                    // a channel asked by its guide id ("#id:" + its tvg-id, js/epg.js): U.and.GOLD.HD.uk found as it is (#32)
+                    var byId = "#id:" + id.toLowerCase();
+                    if (want[byId]) { (idTo[id] = idTo[id] || []).push(byId); delete want[byId]; }
                     var dn, dre = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g;
                     while ((dn = dre.exec(m[3]))) {
                         var c = compact(decodeXml(dn[1]));
@@ -554,7 +690,10 @@ var PHONE_PL = {
     "Paste the link of your M3U playlist.": "Wklej link do playlisty M3U.",
     "Portal address": "Adres portalu",
     "MAC address": "Adres MAC",
-    "The portal (MAG, Ministra) and the MAC address your provider registered.": "Portal (MAG, Ministra) i adres MAC zarejestrowany przez dostawcę.",
+    "The portal (MAG, Ministra) and the MAC address your provider registered. The serial number and device IDs only if it asks for them.": "Portal (MAG, Ministra) i adres MAC zarejestrowany przez dostawcę. Numer seryjny i identyfikatory urządzenia tylko wtedy, gdy ich wymaga.",
+    "Serial number (optional)": "Numer seryjny (opcjonalnie)",
+    "Device ID 1 (optional)": "ID urządzenia 1 (opcjonalnie)",
+    "Device ID 2 (optional)": "ID urządzenia 2 (opcjonalnie)",
     "Your Jellyfin or Emby server: its address, your user name and your password.": "Twój serwer Jellyfin lub Emby: jego adres, nazwa użytkownika i hasło.",
     "Plex links with a code: tap the button below, a code appears on the TV, then type it on plex.tv/link with this phone.": "Plex łączy się za pomocą kodu: stuknij przycisk poniżej, a gdy na telewizorze pojawi się kod, wpisz go na plex.tv/link na tym telefonie.",
     "Name (optional)": "Nazwa (opcjonalnie)",
@@ -575,9 +714,47 @@ var PHONE_PL = {
     "For posters, summaries and ratings: your free key from themoviedb.org (Settings › API). You can send it alone.": "Do plakatów, opisów i ocen: Twój darmowy klucz z themoviedb.org (Ustawienia › API). Możesz wysłać sam klucz.",
     "Look at your screen: APL TV is checking your TMDB key.": "Spójrz na ekran: APL TV sprawdza Twój klucz TMDB."
 };
+/* The phone page in Italian, keyed by its English texts */
+var PHONE_IT = {
+    "This code has expired": "Questo codice è scaduto",
+    "On the screen, open APL TV › Settings › Add a playlist › From your phone, then scan the new code.": "Sullo schermo, apri APL TV › Impostazioni › Aggiungi una playlist › Dal telefono, poi inquadra il nuovo codice.",
+    "Send your playlist to the screen. It goes straight to it on your Wi-Fi, through no other website.": "Invia la tua playlist allo schermo. Arriva direttamente attraverso il tuo Wi-Fi, senza passare da nessun altro sito.",
+    "Server": "Server",
+    "Username": "Nome utente",
+    "Password": "Password",
+    "The three details your provider gave you. A get.php link pasted in Server works too.": "I tre dati che ti ha dato il fornitore. Funziona anche un link get.php incollato in Server.",
+    "Playlist address (M3U)": "Indirizzo della playlist (M3U)",
+    "Paste the link of your M3U playlist.": "Incolla il link della tua playlist M3U.",
+    "Portal address": "Indirizzo del portale",
+    "MAC address": "Indirizzo MAC",
+    "The portal (MAG, Ministra) and the MAC address your provider registered.": "Il portale (MAG, Ministra) e l'indirizzo MAC registrato dal fornitore.",
+    "Your Jellyfin or Emby server: its address, your user name and your password.": "Il tuo server Jellyfin o Emby: il suo indirizzo, il tuo nome utente e la tua password.",
+    "Plex links with a code: tap the button below, a code appears on the TV, then type it on plex.tv/link with this phone.": "Plex si collega con un codice: tocca il pulsante qui sotto, sulla TV appare un codice, poi scrivilo su plex.tv/link con questo telefono.",
+    "Name (optional)": "Nome (facoltativo)",
+    "My TV": "La mia TV",
+    "TV guide address, XMLTV (optional)": "Indirizzo guida TV, XMLTV (facoltativo)",
+    "Send to the screen": "Invia allo schermo",
+    "Sent!": "Inviato!",
+    "Look at your screen: APL TV is loading your playlist.": "Guarda lo schermo: APL TV sta caricando la tua playlist.",
+    "Show the Plex code on the TV": "Mostra il codice Plex sulla TV",
+    "Fill in the server, the username and the password.": "Inserisci il server, il nome utente e la password.",
+    "Fill in the portal and a MAC address like 00:1A:79:12:34:56.": "Inserisci il portale e un indirizzo MAC come 00:1A:79:12:34:56.",
+    "Fill in the server's address and your user name.": "Inserisci l'indirizzo del server e il tuo nome utente.",
+    "Paste the playlist's link.": "Incolla il link della playlist.",
+    "Look at your TV: the Plex code is there. Type it on plex.tv/link.": "Guarda la TV: c'è il codice Plex. Scrivilo su plex.tv/link.",
+    "This code has expired: scan the new one on the screen.": "Questo codice è scaduto: inquadra quello nuovo sullo schermo.",
+    "The screen did not answer. Is the phone on the same Wi-Fi?": "Lo schermo non ha risposto. Il telefono è sulla stessa rete Wi-Fi?",
+    "TMDB key (optional)": "Chiave TMDB (facoltativa)",
+    "For posters, summaries and ratings: your free key from themoviedb.org (Settings › API). You can send it alone.": "Per locandine, trame e valutazioni: la tua chiave gratuita di themoviedb.org (Settings › API). Puoi inviarla da sola.",
+    "Look at your screen: APL TV is checking your TMDB key.": "Guarda lo schermo: APL TV sta controllando la tua chiave TMDB.",
+    "The portal (MAG, Ministra) and the MAC address your provider registered. The serial number and device IDs only if it asks for them.": "Il portale (MAG, Ministra) e l'indirizzo MAC registrato dal fornitore. Il numero di serie e i Device ID solo se li richiede.",
+    "Serial number (optional)": "Numero di serie (facoltativo)",
+    "Device ID 1 (optional)": "Device ID 1 (facoltativo)",
+    "Device ID 2 (optional)": "Device ID 2 (facoltativo)"
+};
 function phonePage(lang, token, ok) {
-    var fr = /^fr/i.test(lang || ""), pl = /^pl/i.test(lang || "");
-    function t(en, f) { return fr ? f : (pl && PHONE_PL[en]) || en; }
+    var fr = /^fr/i.test(lang || ""), pl = /^pl/i.test(lang || ""), it = /^it/i.test(lang || "");
+    function t(en, f) { return fr ? f : (pl && PHONE_PL[en]) || (it && PHONE_IT[en]) || en; }
     var css = phoneCss();
     if (!ok) {
         return "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>APL TV</title><style>" + css + "</style></head><body>" +
@@ -594,8 +771,11 @@ function phonePage(lang, token, ok) {
         "<div id=fm class=hide><div class=card><label>" + t("Playlist address (M3U)", "Adresse de la playlist (M3U)") + "</label><input id=url inputmode=url autocapitalize=off autocorrect=off placeholder='http://…/playlist.m3u'></div>" +
         "<p class=hint>" + t("Paste the link of your M3U playlist.", "Colle le lien de ta playlist M3U.") + "</p></div>" +
         "<div id=fs class=hide><div class=card><label>" + t("Portal address", "Adresse du portail") + "</label><input id=portal inputmode=url autocapitalize=off autocorrect=off placeholder='http://exemple.com:8080/c/'>" +
-        "<div class=row><label>" + t("MAC address", "Adresse MAC") + "</label><input id=mac autocapitalize=characters autocorrect=off placeholder='00:1A:79:12:34:56'></div></div>" +
-        "<p class=hint>" + t("The portal (MAG, Ministra) and the MAC address your provider registered.", "Le portail (MAG, Ministra) et l'adresse MAC enregistrée par ton fournisseur.") + "</p></div>" +
+        "<div class=row><label>" + t("MAC address", "Adresse MAC") + "</label><input id=mac autocapitalize=characters autocorrect=off placeholder='00:1A:79:12:34:56'></div>" +
+        "<div class=row><label>" + t("Serial number (optional)", "Numéro de série (facultatif)") + "</label><input id=sn autocapitalize=characters autocorrect=off></div>" +
+        "<div class=row><label>" + t("Device ID 1 (optional)", "ID d'appareil 1 (facultatif)") + "</label><input id=id1 autocapitalize=characters autocorrect=off></div>" +
+        "<div class=row><label>" + t("Device ID 2 (optional)", "ID d'appareil 2 (facultatif)") + "</label><input id=id2 autocapitalize=characters autocorrect=off></div></div>" +
+        "<p class=hint>" + t("The portal (MAG, Ministra) and the MAC address your provider registered. The serial number and device IDs only if it asks for them.", "Le portail (MAG, Ministra) et l'adresse MAC enregistrée par ton fournisseur. Le numéro de série et les ID d'appareil seulement s'il les demande.") + "</p></div>" +
         "<div id=fj class=hide><div class=card><label>" + t("Server", "Serveur") + "</label><input id=jserver inputmode=url autocapitalize=off autocorrect=off placeholder='http://192.168.1.20:8096'>" +
         "<div class=row><label>" + t("Username", "Nom d'utilisateur") + "</label><input id=juser autocapitalize=off autocorrect=off></div>" +
         "<div class=row><label>" + t("Password", "Mot de passe") + "</label><input id=jpass type=password autocapitalize=off autocorrect=off></div></div>" +
@@ -615,7 +795,7 @@ function phonePage(lang, token, ok) {
         "$('go').onclick=function(){var b={k:K,type:mode,name:$('name').value,epg:$('epg').value,tmdb:$('tmdb').value.trim()};" +
         "var only=function(m){if(b.tmdb){b.type='key';return true}$('msg').textContent=m;return false};" +
         "if(mode=='xtream'){b.server=$('server').value;b.user=$('user').value;b.pass=$('pass').value;if(!b.server||(!/get\\.php/i.test(b.server)&&(!b.user||!b.pass))){if(!only(" + JSON.stringify(t("Fill in the server, the username and the password.", "Remplis le serveur, l'identifiant et le mot de passe.")) + "))return}}" +
-        "else if(mode=='stalker'){b.portal=$('portal').value;b.mac=$('mac').value;if(!b.portal||b.mac.replace(/[^0-9a-f]/gi,'').length!=12){if(!only(" + JSON.stringify(t("Fill in the portal and a MAC address like 00:1A:79:12:34:56.", "Remplis le portail et une adresse MAC comme 00:1A:79:12:34:56.")) + "))return}}" +
+        "else if(mode=='stalker'){b.portal=$('portal').value;b.mac=$('mac').value;b.sn=$('sn').value.trim();b.id1=$('id1').value.trim();b.id2=$('id2').value.trim();if(!b.portal||b.mac.replace(/[^0-9a-f]/gi,'').length!=12){if(!only(" + JSON.stringify(t("Fill in the portal and a MAC address like 00:1A:79:12:34:56.", "Remplis le portail et une adresse MAC comme 00:1A:79:12:34:56.")) + "))return}}" +
         "else if(mode=='jellyfin'){b.server=$('jserver').value;b.user=$('juser').value;b.pass=$('jpass').value;b.epg='';if(!b.server||!b.user){if(!only(" + JSON.stringify(t("Fill in the server's address and your user name.", "Remplis l'adresse du serveur et ton nom d'utilisateur.")) + "))return}}" +
         "else if(mode=='plex'){b.name='';b.epg=''}" +
         "else{b.url=$('url').value;if(!b.url){if(!only(" + JSON.stringify(t("Paste the playlist's link.", "Colle le lien de la playlist.")) + "))return}}" +
@@ -634,7 +814,7 @@ var EDIT_MS = 30 * 60 * 1000;
 function editOk(k) { return !!(edit && k && k === edit.token && Date.now() - edit.at < EDIT_MS); }
 function editWrong() { if (edit && ++edit.wrong >= 20) { log("too many wrong editor codes: closed"); edit = null; } }
 var EDIT_TEXT = {
-    en: { sub: "Hide or move your categories, make your groups of channels, order your favorites. Then send it all to the TV.", cats: "Categories", groups: "Groups", favs: "Favorites",
+    en: { sub: "Hide or move your categories, make your groups of channels, order your favorites, rename or hide channels. Then send it all to the TV.", cats: "Categories", groups: "Groups", favs: "Favorites",
           live: "TV", movies: "Movies", series: "Series", catsHint: "The switch hides or shows a category everywhere on the TV; Hide all / Show all do the whole list, or just what your search finds (\u201Car\u201D, \u201Cadult\u201D\u2026). Hold \u2261 and drag to move one, or tap categories to select them, then move, hide or show them all at once.", none: "Nothing here.",
           groupsHint: "Your own lists of channels, shown in Live TV and the Guide after Favorites. Hold \u2261 and drag to move a channel.", rename: "Rename", del: "Delete", addChans: "Add channels", newGroup: "New group",
           favsHint: "Your favorite channels, in the order the TV shows them. Hold \u2261 and drag to move one.", noChans: "No channels yet.", search: "Search a channel", done: "Done", noMatch: "No channel with this name.",
@@ -644,9 +824,10 @@ var EDIT_TEXT = {
           findCat: "Search a category", noCat: "No category with this name.", sel1: "1 selected", seln: "{n} selected", toTop: "To the top", toBottom: "To the bottom",
           moveAfter: "Put after\u2026", placeHint: "Now tap the category they should come after.", cancel: "Cancel",
           hideAll: "Hide all", showAll: "Show all", hideN: "Hide these {n}", showN: "Show these {n}", hideSel: "Hide", showSel: "Show", shownOf: "{n} of {t} shown on the TV",
-          names: "Names", namesHint: "Give a channel the name you want: the TV shows it everywhere (Live TV, the guide, search, Continue) and keeps it when your playlist updates. Leave it empty to get the provider's name back.",
-          renamed: "Renamed", findChan: "Search a channel to rename", newName: "Name of the channel", was: "was {name}", reset: "Provider's name", typeMore: "Type a few letters of the channel." },
-    fr: { sub: "Masque ou d\u00E9place tes cat\u00E9gories, fais tes groupes de cha\u00EEnes, range tes favoris. Puis envoie tout \u00E0 la TV.", cats: "Cat\u00E9gories", groups: "Groupes", favs: "Favoris",
+          names: "Channels", namesHint: "Give a channel the name you want: the TV shows it everywhere (Live TV, the guide, search, Continue) and keeps it when your playlist updates. Leave it empty to get the provider's name back. Hide takes a channel out of Live TV, the guide and search; your favorites and groups keep it.",
+          hideCh: "Hide", showCh: "Show", hiddenCh: "Hidden",
+          renamed: "Renamed", findChan: "Search a channel to rename or hide", newName: "Name of the channel", was: "was {name}", reset: "Provider's name", typeMore: "Type a few letters of the channel." },
+    fr: { sub: "Masque ou d\u00E9place tes cat\u00E9gories, fais tes groupes de cha\u00EEnes, range tes favoris, renomme ou masque tes cha\u00EEnes. Puis envoie tout \u00E0 la TV.", cats: "Cat\u00E9gories", groups: "Groupes", favs: "Favoris",
           live: "TV", movies: "Films", series: "S\u00E9ries", catsHint: "L'interrupteur masque ou affiche une cat\u00E9gorie partout sur la TV ; Tout masquer / Tout afficher font toute la liste, ou seulement ce que trouve ta recherche (\u00AB ar \u00BB, \u00AB adult \u00BB\u2026). Maintiens \u2261 et fais glisser pour en d\u00E9placer une, ou touche des cat\u00E9gories pour les s\u00E9lectionner, puis les d\u00E9placer, masquer ou afficher d'un coup.", none: "Rien ici.",
           groupsHint: "Tes propres listes de cha\u00EEnes, dans la TV en direct et le Guide apr\u00E8s les Favoris. Maintiens \u2261 et fais glisser pour d\u00E9placer une cha\u00EEne.", rename: "Renommer", del: "Supprimer", addChans: "Ajouter des cha\u00EEnes", newGroup: "Nouveau groupe",
           favsHint: "Tes cha\u00EEnes favorites, dans l'ordre o\u00F9 la TV les montre. Maintiens \u2261 et fais glisser pour en d\u00E9placer une.", noChans: "Pas encore de cha\u00EEne.", search: "Chercher une cha\u00EEne", done: "OK", noMatch: "Aucune cha\u00EEne avec ce nom.",
@@ -656,9 +837,10 @@ var EDIT_TEXT = {
           findCat: "Chercher une cat\u00E9gorie", noCat: "Aucune cat\u00E9gorie avec ce nom.", sel1: "1 s\u00E9lectionn\u00E9e", seln: "{n} s\u00E9lectionn\u00E9es", toTop: "Tout en haut", toBottom: "Tout en bas",
           moveAfter: "Placer apr\u00E8s\u2026", placeHint: "Touche maintenant la cat\u00E9gorie apr\u00E8s laquelle les mettre.", cancel: "Annuler",
           hideAll: "Tout masquer", showAll: "Tout afficher", hideN: "Masquer ces {n}", showN: "Afficher ces {n}", hideSel: "Masquer", showSel: "Afficher", shownOf: "{n} sur {t} affich\u00E9es sur la TV",
-          names: "Noms", namesHint: "Donne \u00E0 une cha\u00EEne le nom que tu veux : la TV l'affiche partout (TV en direct, guide, recherche, Reprendre) et le garde quand ta playlist se met \u00E0 jour. Laisse vide pour retrouver le nom du fournisseur.",
-          renamed: "Renomm\u00E9es", findChan: "Chercher une cha\u00EEne \u00E0 renommer", newName: "Nom de la cha\u00EEne", was: "avant : {name}", reset: "Nom du fournisseur", typeMore: "Tape quelques lettres de la cha\u00EEne." },
-    pl: { sub: "Ukrywaj lub przeno\u015B kategorie, tw\u00F3rz grupy kana\u0142\u00F3w i uk\u0142adaj ulubione. Potem wy\u015Blij wszystko do telewizora.", cats: "Kategorie", groups: "Grupy", favs: "Ulubione",
+          names: "Cha\u00EEnes", namesHint: "Donne \u00E0 une cha\u00EEne le nom que tu veux : la TV l'affiche partout (TV en direct, guide, recherche, Reprendre) et le garde quand ta playlist se met \u00E0 jour. Laisse vide pour retrouver le nom du fournisseur. Masquer retire une cha\u00EEne de la TV en direct, du guide et de la recherche ; tes favoris et tes groupes la gardent.",
+          hideCh: "Masquer", showCh: "Afficher", hiddenCh: "Masqu\u00E9es",
+          renamed: "Renomm\u00E9es", findChan: "Chercher une cha\u00EEne \u00E0 renommer ou masquer", newName: "Nom de la cha\u00EEne", was: "avant : {name}", reset: "Nom du fournisseur", typeMore: "Tape quelques lettres de la cha\u00EEne." },
+    pl: { sub: "Ukrywaj lub przeno\u015B kategorie, tw\u00F3rz grupy kana\u0142\u00F3w, uk\u0142adaj ulubione, zmieniaj nazwy kana\u0142\u00F3w lub je ukrywaj. Potem wy\u015Blij wszystko do telewizora.", cats: "Kategorie", groups: "Grupy", favs: "Ulubione",
           live: "TV", movies: "Filmy", series: "Seriale", catsHint: "Prze\u0142\u0105cznik ukrywa lub pokazuje kategori\u0119 wsz\u0119dzie na telewizorze. Przytrzymaj \u2261 i przeci\u0105gnij, aby przenie\u015B\u0107 kategori\u0119, albo stuknij kategorie, aby je zaznaczy\u0107 i przenie\u015B\u0107 wszystkie naraz.", none: "Nic tu nie ma.",
           groupsHint: "Twoje w\u0142asne listy kana\u0142\u00F3w, widoczne w TV na \u017Cywo i w Przewodniku po Ulubionych. Przytrzymaj \u2261 i przeci\u0105gnij, aby przenie\u015B\u0107 kana\u0142.", rename: "Zmie\u0144 nazw\u0119", del: "Usu\u0144", addChans: "Dodaj kana\u0142y", newGroup: "Nowa grupa",
           favsHint: "Twoje ulubione kana\u0142y w kolejno\u015Bci, w jakiej pokazuje je telewizor. Przytrzymaj \u2261 i przeci\u0105gnij, aby przenie\u015B\u0107 kana\u0142.", noChans: "Brak kana\u0142\u00F3w.", search: "Szukaj kana\u0142u", done: "Gotowe", noMatch: "Brak kana\u0142u o tej nazwie.",
@@ -669,7 +851,9 @@ var EDIT_TEXT = {
           moveAfter: "Umie\u015B\u0107 za\u2026", placeHint: "Teraz stuknij kategori\u0119, za kt\u00F3r\u0105 maj\u0105 si\u0119 znale\u017A\u0107.", cancel: "Anuluj",
           hideAll: "Ukryj wszystkie", showAll: "Poka\u017C wszystkie", hideN: "Ukryj znalezione ({n})", showN: "Poka\u017C znalezione ({n})", hideSel: "Ukryj", showSel: "Poka\u017C", shownOf: "Widoczne na telewizorze: {n} z {t}",
           names: "Nazwy", namesHint: "Nadaj kana\u0142owi dowoln\u0105 nazw\u0119: telewizor poka\u017Ce j\u0105 wsz\u0119dzie (TV na \u017Cywo, przewodnik, wyszukiwanie, Kontynuuj ogl\u0105danie) i zachowa j\u0105 po aktualizacji playlisty. Zostaw pole puste, aby przywr\u00F3ci\u0107 nazw\u0119 od dostawcy.",
-          renamed: "Ze zmienion\u0105 nazw\u0105", findChan: "Wyszukaj kana\u0142, aby zmieni\u0107 nazw\u0119", newName: "Nazwa kana\u0142u", was: "wcze\u015Bniej: {name}", reset: "Nazwa od dostawcy", typeMore: "Wpisz kilka liter nazwy kana\u0142u." }
+          hideCh: "Ukryj", showCh: "Poka\u017C", hiddenCh: "Ukryte",
+          renamed: "Ze zmienion\u0105 nazw\u0105", findChan: "Wyszukaj kana\u0142, aby zmieni\u0107 nazw\u0119 lub go ukry\u0107", newName: "Nazwa kana\u0142u", was: "wcze\u015Bniej: {name}", reset: "Nazwa od dostawcy", typeMore: "Wpisz kilka liter nazwy kana\u0142u." },
+    it: {"sub":"Nascondi o sposta le categorie, crea i tuoi gruppi di canali, ordina i preferiti. Poi invia tutto alla TV.","cats":"Categorie","groups":"Gruppi","favs":"Preferiti","live":"TV","movies":"Film","series":"Serie","catsHint":"L'interruttore nasconde o mostra una categoria ovunque sulla TV; Nascondi tutto / Mostra tutto agiscono su tutto l'elenco, o solo su ciò che trova la ricerca (“ar”, “adult”…). Tieni premuto ≡ e trascina per spostarne una, o tocca le categorie per selezionarle, poi spostale, nascondile o mostrale tutte insieme.","none":"Niente qui.","groupsHint":"Le tue liste di canali, in TV in diretta e nella Guida dopo i Preferiti. Tieni premuto ≡ e trascina per spostare un canale.","rename":"Rinomina","del":"Elimina","addChans":"Aggiungi canali","newGroup":"Nuovo gruppo","favsHint":"I tuoi canali preferiti, nell'ordine in cui la TV li mostra. Tieni premuto ≡ e trascina per spostarne uno.","noChans":"Ancora nessun canale.","search":"Cerca un canale","done":"Fine","noMatch":"Nessun canale con questo nome.","groupName":"Nome del gruppo","delGroup":"Eliminare il gruppo “{name}”?","send":"Invia alla TV","sent":"Inviato!","sentHow":"Guarda la TV: le tue modifiche sono lì.","again":"Continua a modificare","expired":"Questo codice è scaduto","expiredHow":"Sulla TV, apri APL TV › Impostazioni › Modifica dal telefono, poi inquadra il nuovo codice.","noAnswer":"La TV non ha risposto. Il telefono è sulla stessa rete Wi-Fi?","error":"Qualcosa è andato storto. Inquadra di nuovo il codice.","loading":"Caricamento della playlist…","findCat":"Cerca una categoria","noCat":"Nessuna categoria con questo nome.","sel1":"1 selezionata","seln":"{n} selezionate","toTop":"In cima","toBottom":"In fondo","moveAfter":"Metti dopo…","placeHint":"Ora tocca la categoria dopo la quale metterle.","cancel":"Annulla","hideAll":"Nascondi tutto","showAll":"Mostra tutto","hideN":"Nascondi queste {n}","showN":"Mostra queste {n}","hideSel":"Nascondi","showSel":"Mostra","shownOf":"{n} su {t} visibili sulla TV","names":"Nomi","namesHint":"Dai a un canale il nome che vuoi: la TV lo mostra ovunque (TV in diretta, guida, ricerca, Continua a guardare) e lo mantiene quando la playlist si aggiorna. Lascia vuoto per tornare al nome del fornitore.","renamed":"Rinominati","findChan":"Cerca un canale da rinominare","newName":"Nome del canale","was":"prima: {name}","reset":"Nome del fornitore","typeMore":"Scrivi qualche lettera del canale.","hideCh":"Nascondi","showCh":"Mostra","hiddenCh":"Nascosti"}
 };
 var EDIT_CSS = ".r{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.08)}.card>.r:first-child{border-top:0}" +
     ".r .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r small{color:rgba(255,255,255,.5);font-size:13px;margin-left:4px}.r.off .n{opacity:.45}" +
@@ -735,6 +919,11 @@ function editScript() {
                 return "<div class=r><span class='n n2'>" + h(D.names[id]) + " <small>" + h(L.was.replace("{name}", byId[id][3] || byId[id][1])) + "</small></span>" +
                     "<button class=sm data-a=nren data-id='" + h(id) + "'>" + h(L.rename) + "</button><button class='mv red' data-a=nreset data-id='" + h(id) + "'>\u2715</button></div>";
             }).join("") + "</div>";
+            var hid = Object.keys(D.hid).filter(function (id) { return byId[id]; });
+            if (hid.length) html += "<p class=cnt>" + h(L.hiddenCh) + "</p><div class=card>" + hid.map(function (id) {
+                return "<div class='r off'><span class='n n2'>" + h(D.names[id] || byId[id][1]) + " <small>" + h(byId[id][2]) + "</small></span>" +
+                    "<button class=sm data-a=nshow data-id='" + h(id) + "'>" + h(L.showCh) + "</button></div>";
+            }).join("") + "</div>";
             html += "<input class=find id=nfind type=search placeholder='" + h(L.findChan) + "' value='" + h(nameQ) + "' autocomplete=off autocorrect=off autocapitalize=off><div id=nres></div>";
         } else {
             html += "<p class=hint>" + h(L.favsHint) + "</p><div class=card data-list=f>" + chanRows(D.favs, "f") + "<button class=add data-a=fadd>+ " + h(L.addChans) + "</button></div>";
@@ -752,9 +941,10 @@ function editScript() {
         if (q.length < 2) { box.innerHTML = "<div class=empty>" + h(L.typeMore) + "</div>"; return; }
         for (var i = 0; i < all.length && out.length < 80; i++) if (fold(all[i][1] + " " + (all[i][3] || "")).indexOf(q) >= 0) out.push(all[i]);
         box.innerHTML = out.length ? "<div class=card>" + out.map(function (c) {
-            var mine = D.names[c[0]];
-            return "<div class=r><span class='n n2'>" + h(mine || c[1]) + " <small>" + h(mine ? L.was.replace("{name}", c[3] || c[1]) : c[2]) + "</small></span>" +
-                "<button class=sm data-a=nren data-id='" + h(c[0]) + "'>" + h(L.rename) + "</button></div>";
+            var mine = D.names[c[0]], off = !!D.hid[c[0]];
+            return "<div class='r" + (off ? " off" : "") + "'><span class='n n2'>" + h(mine || c[1]) + " <small>" + h(mine ? L.was.replace("{name}", c[3] || c[1]) : c[2]) + "</small></span>" +
+                "<button class=sm data-a=nren data-id='" + h(c[0]) + "'>" + h(L.rename) + "</button>" +
+                "<button class=sm data-a=" + (off ? "nshow" : "nhide") + " data-id='" + h(c[0]) + "'>" + h(off ? L.showCh : L.hideCh) + "</button></div>";
         }).join("") + "</div>" : "<div class=empty>" + h(L.noMatch) + "</div>";
     }
     /* The categories of one kind: tap to select (several at once), the switch hides, the handle drags (not while searching) */
@@ -888,7 +1078,7 @@ function editScript() {
     }
     function closePicker() { var ov = $("ov"); if (ov) ov.parentNode.removeChild(ov); picker = null; draw(); }
     function send() {
-        var b = { k: K, data: { kinds: {}, groups: D.groups, favs: D.favs, names: D.names } };
+        var b = { k: K, data: { kinds: {}, groups: D.groups, favs: D.favs, names: D.names, hidden: Object.keys(D.hid) } };
         Object.keys(D.kinds).forEach(function (k) { b.data.kinds[k] = D.kinds[k].map(function (c) { return { key: c.key, off: !!c.off }; }); });
         $("send").disabled = true; $("msg").textContent = "";
         var x = new XMLHttpRequest();
@@ -953,6 +1143,8 @@ function editScript() {
             if (!nv || (c0 && nv === (c0[3] || c0[1]))) delete D.names[id]; else D.names[id] = nv;
         }
         else if (a === "nreset" && id !== null) delete D.names[id];
+        else if (a === "nhide" && id !== null) D.hid[id] = 1;
+        else if (a === "nshow" && id !== null) delete D.hid[id];
         else if (a === "fadd") { openPicker("f"); return; }
         else if (a === "send") { send(); return; }
         else if (a !== "again") return;
@@ -966,6 +1158,7 @@ function editScript() {
         try { D = JSON.parse(x.responseText); } catch (er) { D = null; }
         if (!D || !D.kinds) { app.textContent = L.error; return; }
         D.groups = D.groups || []; D.favs = D.favs || []; D.names = D.names && typeof D.names === "object" ? D.names : {};
+        D.hid = {}; (Array.isArray(D.hidden) ? D.hidden : []).forEach(function (id) { D.hid[id] = 1; });
         (D.chans || []).forEach(function (c) { byId[c[0]] = c; });
         draw();
     };
@@ -1040,7 +1233,7 @@ function ytScript() {
     });
 }
 function editPage(lang, token, ok) {
-    var L = {}, mine = EDIT_TEXT[/^fr/i.test(lang || "") ? "fr" : /^pl/i.test(lang || "") ? "pl" : "en"], k;
+    var L = {}, mine = EDIT_TEXT[/^fr/i.test(lang || "") ? "fr" : /^pl/i.test(lang || "") ? "pl" : /^it/i.test(lang || "") ? "it" : "en"], k;
     for (k in EDIT_TEXT.en) L[k] = mine[k] || EDIT_TEXT.en[k];          // a text not translated yet: in English
     var head = "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>APL TV</title><style>" + phoneCss() + EDIT_CSS + "</style></head><body>";
     if (!ok) return head + "<div class=done><div class=big>\u231B</div><h2>" + L.expired + "</h2><p>" + L.expiredHow + "</p></div></body></html>";
@@ -1056,6 +1249,42 @@ function sessionOk(k) { return !!(session && k && k === session.token && Date.no
 /* A wrong code counts: after 20 the session is closed (the TV shows a new code) */
 function wrongCode() { if (session && ++session.wrong >= 20) { log("too many wrong phone codes: session closed"); session = null; pending = []; } }
 
+/* Stremio's torrent engine (Samsung). Stremio's app for Samsung TVs brings it as a service of its own
+   (IkWsFHtOY9.StremioService, port 11470), which the TV lets only Stremio start; the app (APL TV) is paused as soon
+   as it is in the background, so this service does it: Stremio's app opens, its engine starts (about 4 s), and
+   APL TV comes back to the front. The engine then stays ready until the TV is switched off. */
+var STREMIO_APP = "IkWsFHtOY9.Stremio", stremioWaiting = null;
+function stremioPing(ip, cb) {
+    var done = false, r = http.get({ host: ip, port: 11470, path: "/settings", timeout: 1500 }, function (x) { x.resume(); if (!done) { done = true; cb(x.statusCode === 200); } });
+    r.on("error", function () { if (!done) { done = true; cb(false); } });
+    r.on("timeout", function () { stopRequest(r); });
+}
+function stremioEngine(cb) {
+    if (stremioWaiting) { stremioWaiting.push(cb); return; }
+    stremioWaiting = [cb];
+    var ip = lanAddresses()[0] || "127.0.0.1", t0 = Date.now(), base = "http://" + ip + ":11470";
+    function fin(r) { var l = stremioWaiting || []; stremioWaiting = null; l.forEach(function (f) { try { f(r); } catch (e) {} }); }
+    stremioPing(ip, function (up) {
+        if (up) { fin({ ok: true, base: base, started: false }); return; }
+        var T = typeof tizen !== "undefined" ? tizen : null;
+        if (!T || !T.application) { fin({ ok: false, error: "no tizen" }); return; }
+        var me = "APLTVMedia.TV";
+        try { me = T.application.getCurrentApplication().appInfo.packageId + ".TV"; } catch (e) {}
+        function back() { try { T.application.launch(me, function () {}, function () {}); } catch (e) {} }
+        try {
+            T.application.launch(STREMIO_APP, function () {
+                (function poll() {
+                    stremioPing(ip, function (ok) {
+                        if (ok) { back(); log("stremio engine started in " + (Date.now() - t0) + " ms"); fin({ ok: true, base: base, started: true, ms: Date.now() - t0 }); }
+                        else if (Date.now() - t0 < 25000) setTimeout(poll, 400);
+                        else { back(); fin({ ok: false, error: "the engine did not start" }); }
+                    });
+                })();
+            }, function (e) { fin({ ok: false, missing: true, error: String(e && e.message || e) }); });
+        } catch (e) { fin({ ok: false, error: e.message }); }
+    });
+}
+
 /* ---------- Tizen 5 patch: Pluto TV streams without their separate audio track ----------
    A Pluto TV master playlist lists the English audio twice: inside every video segment (H.264 + AAC) and again as a
    separate audio-only stream (EXT-X-MEDIA TYPE=AUDIO). Samsung's AVPlay on Tizen 5 picks the separate one and plays
@@ -1063,10 +1292,9 @@ function wrongCode() { if (session && ++session.wrong >= 20) { log("too many wro
    are handled here (where the audio is in the video too); another stream's separate audio may be its only audio. */
 var hlsLog = [], hlsOn = false;      // diagnostics (Settings > Tizen 5 diagnostics): what /hls received and answered, read at /hls-debug
 function hlsNote(line) { if (!hlsOn) return; hlsLog.push(new Date().toTimeString().slice(0, 8) + " " + line); if (hlsLog.length > 400) hlsLog.shift(); }
-var PLUTO_HLS = /^https?:\/\/(jmp2\.uk\/plu-[0-9a-f]+\.m3u8|[a-z0-9.-]*\.pluto\.tv\/)/i;
+var PLUTO_HLS = /^https?:\/\/(jmp2\.uk\/plu-[0-9a-f]+\.m3u8(?:[?#]|$)|[a-z0-9.-]*\.pluto\.tv\/)/i;
 function hlsWithoutAltAudio(text, base) {
-    // url.resolve, not "new URL": the Node of a Tizen 5 screen is old and has no global URL (the links would then stay relative)
-    function abs(u) { try { return require("url").resolve(base, u); } catch (e) { return u; } }
+    function abs(u) { try { return urls.resolve(base, u); } catch (e) { return u; } }
     return text.split(/\r?\n/).map(function (line) {
         if (/^#EXT-X-MEDIA/.test(line) && /TYPE=AUDIO/.test(line)) return null;          // the separate audio stream
         if (/^#EXT-X-STREAM-INF/.test(line)) return line.replace(/,?AUDIO="[^"]*"/, "");
@@ -1090,7 +1318,7 @@ function handler(req, res) {
         readBody(req, 100000, function (body) {
             try {
                 var b = JSON.parse(body);
-                if (b.d === 1 || b.d === "1") { if (!hlsOn) { hlsOn = true; hlsNote("diagnostics on; node " + process.version); } (b.lines || []).forEach(function (l) { hlsNote("app: " + String(l).slice(0, 400)); }); }
+                if (b.d === 1 || b.d === "1") { if (!hlsOn) { hlsOn = true; hlsNote("diagnostics on; node " + process.version); } (b.lines || []).forEach(function (l) { hlsNote("app: " + redact(l).slice(0, 400)); }); }
                 else if (hlsOn) { hlsOn = false; hlsLog = []; }
             } catch (e) {}
             send(res, 200, { ok: 1 });
@@ -1098,6 +1326,12 @@ function handler(req, res) {
         return;
     }
     if (path === "/hls-debug") { send(res, 200, hlsLog.join("\n") + "\n", "text/plain; charset=utf-8"); return; }          // diagnostics: empty unless Settings > Tizen 5 diagnostics is on
+
+    if (path === "/stremio/engine") {
+        if (!local) { send(res, 403, { error: "local only" }); return; }
+        stremioEngine(function (r) { send(res, 200, r); });
+        return;
+    }
 
     if (path === "/" || path === "/s") {
         var good = sessionOk(q.k);
@@ -1113,7 +1347,10 @@ function handler(req, res) {
             var item = { type: b.type === "m3u" ? "m3u" : b.type === "stalker" ? "stalker" : b.type === "jellyfin" ? "jellyfin" : b.type === "plex" ? "plex" : b.type === "key" ? "key" : "xtream", name: String(b.name || "").slice(0, 80), epg: String(b.epg || "").slice(0, 2000) };
             if (b.tmdb) item.tmdb = String(b.tmdb).replace(/\s+/g, "").slice(0, 400);          // the TMDB key, with the playlist or alone
             if (item.type === "m3u") item.url = String(b.url || "").slice(0, 4000);
-            else if (item.type === "stalker") { item.portal = String(b.portal || "").slice(0, 400); item.mac = String(b.mac || "").slice(0, 40); }
+            else if (item.type === "stalker") {
+                item.portal = String(b.portal || "").slice(0, 400); item.mac = String(b.mac || "").slice(0, 40);
+                ["sn", "id1", "id2"].forEach(function (k) { if (b[k]) item[k] = String(b[k]).slice(0, 200); });     // a MAG box's serial and device IDs, when the portal checks them
+            }
             else { item.server = String(b.server || "").slice(0, 400); item.user = String(b.user || "").slice(0, 200); item.pass = String(b.pass || "").slice(0, 200); }
             pending.push(item);
             if (pending.length > 5) pending.shift();
@@ -1200,6 +1437,54 @@ function handler(req, res) {
     }
     /* A request with the headers a Stalker (MAG) portal wants: the TV's browser refuses to send a Cookie or
        a User-Agent of its own. Body: { url, headers }. Local only, like everything here. */
+    if (path === "/px/hd" && req.method === "POST") {
+        if (!isLocal(req)) { send(res, 403, { error: "local only" }); return; }
+        readBody(req, 20000, function (body) {
+            var b = null;
+            try { b = JSON.parse(body); } catch (e) {}
+            if (!b || !b.id) { send(res, 400, { error: "bad request" }); return; }
+            var hd = {};
+            Object.keys(b.headers || {}).forEach(function (k) { if (/^(cookie|user-agent|x-user-agent|authorization|referer|accept-language)$/i.test(k)) hd[k] = String(b.headers[k]).slice(0, 2000); });
+            pxHeaders[String(b.id).slice(0, 80)] = hd;
+            send(res, 200, { ok: 1 });
+        });
+        return;
+    }
+    if (path === "/px" || path.indexOf("/px/f/") === 0) { pxServe(req, res, q); return; }
+    if (path === "/hls" || path === "/hls.m3u8") {            // the address ends in .m3u8: Samsung's player takes the stream's type from it
+        if (!local) { send(res, 403, { error: "local only" }); return; }
+        if (!PLUTO_HLS.test(q.u || "")) { send(res, 400, { error: "not a Pluto stream" }); return; }
+        if (q.d === "1") { if (!hlsOn) { hlsOn = true; hlsNote("diagnostics on; node " + process.version + "; URL global: " + (typeof URL)); } }
+
+        hlsNote("request " + req.method + " " + path + " http/" + req.httpVersion + " from " + String(req.socket && req.socket.remoteAddress) +
+                " ua=" + String(req.headers["user-agent"] || "-").slice(0, 70) + " origin=" + String(req.headers.origin || "-") +
+                " accept=" + String(req.headers.accept || "-").slice(0, 40) + " range=" + String(req.headers.range || "-"));
+        res.on("close", function () { hlsNote("connection closed (response finished: " + res.finished + ")"); });
+        // whatever goes wrong, the player is sent on to the stream's own address and plays it as it would without this
+        var replied = false;
+        var asIs = function (why) { if (replied) return; replied = true; hlsNote("sent on to the stream itself: " + why); try { res.writeHead(302, { "Location": q.u, "Cache-Control": "no-store" }); res.end(); } catch (e) {} };
+        get(q.u, 20000, function (err, r) {
+            if (err) { log("hls failed " + redact(q.u) + ": " + err.message); asIs("fetch failed: " + err.message); return; }
+            var chunks = [], size = 0;
+            r.body.on("data", function (c) { size += c.length; if (size < 2000000) chunks.push(c); });
+            r.body.on("error", function (e) { asIs("read failed: " + (e && e.message)); });
+            r.body.on("end", function () {
+                if (replied) return;
+                if (size >= 2000000) { asIs("playlist too large"); return; }
+                var text = Buffer.concat(chunks).toString("utf8");
+                if (r.status !== 200 || text.indexOf("#EXTM3U") !== 0) { asIs("upstream HTTP " + r.status + ", " + text.length + " bytes"); return; }
+                var out = hlsWithoutAltAudio(text, r.url || q.u);
+                var links = out.split("\n").filter(function (l) { return l && l.charAt(0) !== "#"; });
+                hlsNote("answered: " + out.length + " bytes (upstream " + text.length + "), " + links.length + " variants, first link " + String(links[0] || "").replace(/\?.*$/, "?...").slice(0, 110));
+                replied = true;
+                cors(res);
+                res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": Buffer.byteLength(out), "Cache-Control": "no-store", "Connection": "close" });
+                res.end(out);
+            });
+        });
+        return;
+    }
+    if (path.indexOf("/hls/best/") === 0) { hlsBestServe(req, res, q); return; }
     if (path === "/sget" && req.method === "POST") {
         readBody(req, 20000, function (body) {
             var b = null;
@@ -1214,35 +1499,6 @@ function handler(req, res) {
                 r.body.pipe(res);
                 r.body.on("error", function () { try { res.end(); } catch (e) {} });
             }, 0, false, hd);
-        });
-        return;
-    }
-    if (path === "/hls" || path === "/hls.m3u8") {            // the address ends in .m3u8: Samsung's player takes the stream's type from it
-        if (!local) { send(res, 403, { error: "local only" }); return; }
-        if (!PLUTO_HLS.test(q.u || "")) { send(res, 400, { error: "not a Pluto stream" }); return; }
-        if (q.d === "1") { if (!hlsOn) { hlsOn = true; hlsNote("diagnostics on; node " + process.version + "; URL global: " + (typeof URL)); } }
-        else if (hlsOn) { hlsOn = false; hlsLog = []; }
-        hlsNote("request " + req.method + " " + path + " http/" + req.httpVersion + " from " + String(req.socket && req.socket.remoteAddress) +
-                " ua=" + String(req.headers["user-agent"] || "-").slice(0, 70) + " origin=" + String(req.headers.origin || "-") +
-                " accept=" + String(req.headers.accept || "-").slice(0, 40) + " range=" + String(req.headers.range || "-"));
-        res.on("close", function () { hlsNote("connection closed (response finished: " + res.finished + ")"); });
-        // whatever goes wrong, the player is sent on to the stream's own address and plays it as it would without this
-        var asIs = function (why) { hlsNote("sent on to the stream itself: " + why); try { res.writeHead(302, { "Location": q.u, "Cache-Control": "no-store" }); res.end(); } catch (e) {} };
-        get(q.u, 20000, function (err, r) {
-            if (err) { log("hls failed " + redact(q.u) + ": " + err.message); asIs("fetch failed: " + err.message); return; }
-            var chunks = [], size = 0;
-            r.body.on("data", function (c) { size += c.length; if (size < 2000000) chunks.push(c); });
-            r.body.on("error", function (e) { asIs("read failed: " + (e && e.message)); });
-            r.body.on("end", function () {
-                var text = Buffer.concat(chunks).toString("utf8");
-                if (r.status !== 200 || text.indexOf("#EXTM3U") !== 0) { asIs("upstream HTTP " + r.status + ", " + text.length + " bytes, starts " + JSON.stringify(text.slice(0, 20))); return; }
-                var out = hlsWithoutAltAudio(text, r.url || q.u);
-                var links = out.split("\n").filter(function (l) { return l && l.charAt(0) !== "#"; });
-                hlsNote("answered: " + out.length + " bytes (upstream " + text.length + "), " + links.length + " variants, first link " + String(links[0] || "").replace(/\?.*$/, "?...").slice(0, 110));
-                cors(res);
-                res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": Buffer.byteLength(out), "Cache-Control": "no-store", "Connection": "close" });
-                res.end(out);
-            });
         });
         return;
     }
@@ -1364,8 +1620,21 @@ function start() {
         try { if (devHandler(req, res)) return; handler(req, res); }
         catch (e) { log("error " + e.message); try { send(res, 500, { error: e.message }); } catch (e2) {} }
     });
-    server.on("error", function (e) { log("server: " + e.message); });
-    server.listen(PORT, "0.0.0.0", function () { log("listening on " + PORT); });
+    /* 8765 first; when another program holds it, the next free one up to 8769 (#22: on a Samsung on Tizen 9, SmartThings
+       itself listens on 8765). The app looks for the helper on the same ports (js/helper.js). */
+    var tries = 0;
+    server.on("error", function (e) {
+        if (e && e.code === "EADDRINUSE" && tries < 4) {
+            tries++;
+            log("port " + PORT + " is taken by another program: " + (PORT + 1) + " instead");
+            PORT++;
+            setTimeout(function () { try { server.listen(PORT, "0.0.0.0"); } catch (x) { log("server: " + x.message); } }, 50);
+            return;
+        }
+        log("server: " + e.message);
+    });
+    server.on("listening", function () { log("listening on " + PORT); });
+    server.listen(PORT, "0.0.0.0");
     stopLater();
 }
 

@@ -8,17 +8,38 @@
     "use strict";
 
     var TV = global.TV;
-    var SERVICE_ID = "APLTVMedia.Helper", PORT = 8765;
-    var bases = null, baseIndex = 0, starting = null;
+    var PORT = 8765;
+    var bases = null, baseIndex = 0, starting = null, lastAnswer = "";
+    /* A helper that didn't start is not asked to start again for 10 minutes: each try took 17 s of the TV's time, and
+       every guide and every lookup tried again (#27: a Tizen 6.0 TV where it never starts, tried every 20 s) */
+    var deadUntil = 0, deadWhy = null;
 
+    /* Samsung: the service is "<package>.Helper". Apps2Samsung can give the package another id on a TV (#22: an id
+       blocked there, or taken by another app) and rewrites it in the installed files, not in the code that comes
+       later through the automatic updates: the id is the running app's own. */
+    function serviceId() {
+        try { var p = global.tizen.application.getCurrentApplication().appInfo.packageId; if (p) return p + ".Helper"; } catch (e) {}
+        return "APLTVMedia.Helper";
+    }
+    function why(e) { return e ? (e.name && e.name !== "Error" ? e.name + ": " : "") + (e.message || e) : "?"; }
+
+    /* The helper listens on 8765, or the next free port up to 8769 when another program holds it (#22: SmartThings on a
+       Samsung on Tizen 9). The port that answered last time is tried first. */
+    var PORTS = [8765, 8766, 8767, 8768, 8769];
+    try { var lastPort = parseInt(global.localStorage.getItem("apltv.helperPort"), 10); if (PORTS.indexOf(lastPort) > 0) PORTS = [lastPort].concat(PORTS.filter(function (p) { return p !== lastPort; })); } catch (e) {}
     function hosts() {
         if (bases) return bases;
-        var list = ["http://127.0.0.1:" + PORT];
-        try { var ip = global.webapis && global.webapis.network && global.webapis.network.getIp(); if (ip) list.push("http://" + ip + ":" + PORT); } catch (e) {}
-        if (TV.PREVIEW) list = ["http://" + (global.location.hostname || "127.0.0.1") + ":" + PORT];
+        var ip = "", list = [];
+        try { ip = (global.webapis && global.webapis.network && global.webapis.network.getIp()) || ""; } catch (e) {}
+        PORTS.forEach(function (p) {
+            if (TV.PREVIEW) { list.push("http://" + (global.location.hostname || "127.0.0.1") + ":" + p); return; }
+            list.push("http://127.0.0.1:" + p);
+            if (ip) list.push("http://" + ip + ":" + p);
+        });
         bases = list;
         return list;
     }
+    function portOf(base) { var m = /:(\d+)$/.exec(base || ""); return m ? parseInt(m[1], 10) : PORT; }
 
     /* On LG (webOS) the same helper runs as the app's JS service (com.knikt.apltv.service). The app stays
        subscribed to it: webOS keeps a service alive only while someone listens. */
@@ -36,30 +57,62 @@
     }
     function startService() {
         if (starting) return starting;
+        /* After a failure, a minute before trying again (10 minutes before: #62, the attempt that failed had left the
+           report's last lines, and the next ones were refused without a word); said in the log */
+        if (Date.now() < deadUntil) { TV.log("helper: not tried again before " + TV.hhmm(deadUntil) + " (" + ((deadWhy && deadWhy.message) || "unavailable") + ")"); return Promise.reject(deadWhy || new Error("helper unavailable")); }
+        lastAnswer = "";
         starting = new Promise(function (resolve) {
             if (TV.WEBOS) { startWebos(resolve); return; }
             // Android: the helper is part of the app (Helper.java), started with it
             if (TV.ANDROID) { try { global.APLAndroid.startHelper(); } catch (e) {} resolve(); return; }
             var T = global.tizen;
             if (!T || !T.application) { resolve(); return; }
-            function plain() { try { T.application.launch(SERVICE_ID, resolve, resolve); } catch (e) { resolve(); } }
-            try { T.application.launchAppControl(new T.ApplicationControl("http://tizen.org/appcontrol/operation/service"), SERVICE_ID, resolve, plain); }
-            catch (e) { plain(); }
+            var id = serviceId();
+            function plain(e) {
+                if (e) TV.log("helper " + id + ": " + why(e));
+                try { T.application.launch(id, resolve, function (e2) { TV.log("helper " + id + " not started: " + why(e2)); lastAnswer = why(e2); resolve(); }); }
+                catch (e3) { TV.log("helper " + id + " not started: " + why(e3)); lastAnswer = why(e3); resolve(); }
+            }
+            var ok = function () { TV.log("helper " + id + " launched, waiting for its answer"); resolve(); };
+            try { T.application.launchAppControl(new T.ApplicationControl("http://tizen.org/appcontrol/operation/service"), id, ok, plain); }
+            catch (e) { plain(e); }
         }).then(function () { return waitUp(Date.now() + 12000); });
-        starting.then(function () { starting = null; }, function () { starting = null; });
+        starting.then(function () { starting = null; deadUntil = 0; }, function (e) { starting = null; deadUntil = Date.now() + 60000; deadWhy = e; });
         return starting;
     }
+    /* /ping answers 200 from APL TV's helper. Any other answer is another app on the port (#22: Tizenfy's phone page
+       listens on 8765 too), said in the error. */
     function ping(base) {
-        return TV.http(base + "/ping", { timeout: 1500 }).then(function (r) { if (r.status !== 200) throw new Error("no"); return base; });
+        return TV.http(base + "/ping", { timeout: 1500 }).then(function (r) {
+            if (r.status !== 200) { if (r.status) lastAnswer = "port " + portOf(base) + ": HTTP " + r.status + ", another app?"; throw new Error("no"); }
+            // APL TV's own answer ({"ok":1,"v":…}): another program can answer 200 on one of these ports too
+            if (r.text && !/"ok"\s*:\s*1/.test(r.text)) { lastAnswer = "port " + portOf(base) + ": another app answers"; throw new Error("no"); }
+            return base;
+        });
     }
     function waitUp(until) {
         return new Promise(function (resolve, reject) {
             (function again() {
                 var list = hosts(), i = 0;
                 (function tryNext() {
-                    if (i >= list.length) { if (Date.now() > until) reject(new Error("helper unavailable")); else setTimeout(again, 400); return; }
+                    if (i >= list.length) {
+                        if (Date.now() > until) {
+                            // nothing said by the TV nor by another app: it started, or said so, but nothing answers (#62, Tizen 10)
+                            if (!lastAnswer) lastAnswer = "no answer on ports " + list.map(portOf).join(", ");
+                            TV.log("helper unavailable: " + lastAnswer); reject(new Error("helper unavailable, " + lastAnswer));
+                        }
+                        else setTimeout(again, 400);
+                        return;
+                    }
                     var b = list[i++];
-                    ping(b).then(function () { baseIndex = list.indexOf(b); resolve(); }, tryNext);
+                    ping(b).then(function () {
+                        baseIndex = list.indexOf(b);
+                        var p = portOf(b);
+                        if (p !== PORT) TV.log("helper on port " + p + " (8765 is held by another program)");
+                        PORT = p; if (TV.helper) TV.helper.PORT = p;
+                        try { global.localStorage.setItem("apltv.helperPort", String(p)); } catch (e) {}
+                        resolve();
+                    }, tryNext);
                 })();
             })();
         });
@@ -82,6 +135,8 @@
     TV.helper = {
         PORT: PORT,
         start: startService,
+        base: function () { return hosts()[baseIndex]; },
+        ready: function () { return ping(hosts()[baseIndex]).catch(startService); },
         /* A Stalker portal's request with its own headers (Cookie with the MAC, MAG User-Agent, token).
            An installed helper from before 1.0.7 does not know it: "needs the new install". */
         sget: function (url, headers, timeout) {
@@ -90,6 +145,27 @@
                 if (r.status === 404 && /^\s*\{\s*"error"\s*:\s*"not found"\s*\}\s*$/.test(r.text || "")) { var n = new Error("helper too old"); n.old = true; throw n; }
                 if (r.status >= 200 && r.status < 300) return r.text;
                 var e = new Error("HTTP " + r.status); e.status = r.status; e.body = r.text; throw e;
+            });
+        },
+        /* A Stalker portal's movie through the helper, asked with the portal's headers (#30: its server refused the TV's
+           own player, HTTP 403). Gives the address to play; a helper from before 1.4.6 doesn't have it (e.old). */
+        relay: function (url, id, headers) {
+            return call("/px/hd", { method: "POST", body: JSON.stringify({ id: id, headers: headers || {} }), timeout: 5000 }).then(function (r) {
+                if (r.status === 404) { var n = new Error("helper too old"); n.old = true; throw n; }
+                if (r.status !== 200) throw new Error("relay: HTTP " + r.status);
+                var name = String(url).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60) || "x";     // index.m3u8: HLS to the player
+                return hosts()[baseIndex] + "/px/f/" + name + "?h=" + encodeURIComponent(id) + "&u=" + encodeURIComponent(url);
+            });
+        },
+        /* #54: the address of a master playlist with its best picture only, its sound kept (the helper's /hls/best);
+           checked once it answers a playlist, a helper from before 1.4.17 does not (e.old) */
+        best: function (url) {
+            var name = String(url).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60) || "x.m3u8";
+            var path = "/hls/best/" + name + "?u=" + encodeURIComponent(url);
+            return call(path, { timeout: 8000 }).then(function (r) {
+                if (r.status === 404) { var n = new Error("helper too old"); n.old = true; throw n; }
+                if (r.status !== 200 || !/^\s*#EXTM3U/.test(r.text || "")) throw new Error("best: HTTP " + r.status);
+                return hosts()[baseIndex] + path;
             });
         },
         fetch: function (url, timeout) {
@@ -119,6 +195,13 @@
             });
         },
         session: function () { return call("/session", { method: "POST", body: "{}" }).then(json); },
+        /* Stremio's torrent engine started by the service (Samsung): { ok, base } (an older service: not known) */
+        stremioEngine: function () {
+            return call("/stremio/engine", { timeout: 32000 }).then(function (r) {
+                if (r.status === 404) return { ok: false, old: true };
+                return json(r);
+            });
+        },
         /* The phone editor (1.0.11): the playlist goes to the helper, the phone's changes come back */
         editStart: function (data) {
             return call("/edit/start", { method: "POST", timeout: 30000, body: JSON.stringify(data) }).then(function (r) {

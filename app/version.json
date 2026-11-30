@@ -1,11 +1,11 @@
 {
- "version": "1.1.7",
+ "version": "1.4.17",
  "loader": 1,
- "reinstall": "1.0.1",
- "notes": "Tizen 5 fixes, provider controls, sports listings, and season navigation",
+ "reinstall": "1.4.17",
+ "notes": "APL TV 1.4.17 with Tizen 5 compatibility. Install the updated Tizen package once for the new helper.",
  "platforms": {
   "tizen": {
-   "reinstall": "1.0.1"
+   "reinstall": "1.4.17"
   },
   "webos": {
    "reinstall": "1.0.3"
@@ -16,7 +16,9 @@
  },
  "scripts": [
   "js/lang-fr.js",
+  "js/lang-es.js",
   "js/lang-pl.js",
+  "js/lang-it.js",
   "js/i18n.js",
   "js/keys.local.js",
   "js/dev.local.js",
@@ -28,9 +30,12 @@
   "js/smart.js",
   "js/stalker.js",
   "js/media.js",
+  "js/stremio.js",
+  "js/freefilms.js",
   "js/data.js",
   "js/epg.js",
   "js/meta.js",
+  "js/mkv.js",
   "js/player.js",
   "js/ui.js",
   "js/home.js",
@@ -48,6 +53,7 @@
   "js/voice.js",
   "js/saver.js",
   "js/updater.js",
+  "js/crash.js",
   "js/app.js",
   "js/tizen5-patch.js"
  ],

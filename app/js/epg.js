@@ -16,6 +16,7 @@
     var byName = {};              // "srcId|folded name" -> "srcId|epgId"
     var shortDone = {};           // channel id -> time of the last short-guide request
     var extra = {};               // channel id -> programmes from a public guide (channels the provider has none for)
+    var mine = {};                // channel id -> programmes from your own guides (Settings > TV Guide > Your Guides, #26)
     var listeners = [], loading = null, loadedAt = 0;
     var MAX_AGE = 3 * 3600 * 1000;
 
@@ -60,16 +61,48 @@
         return n || (ch.epg ? ch.src + "|" + ch.epg : null);
     }
     /* Whether a channel has programmes, without unpacking them */
+    /* A channel's programmes: your guides first when you chose so, then the provider's, the public guides, yours */
+    function pick(v) {
+        if (!v) return null;
+        var k = keyOf(v), first = TV.pref("myGuidesFirst") && mine[v.id];
+        return first || (k && progs[k]) || progs["id|" + v.id] || extra[v.id] || mine[v.id] || null;
+    }
     function has(ch) {
         if (ch) ch = viaOther(ch);
-        var k = ch && keyOf(ch), c = (k && progs[k]) || (ch && (progs["id|" + ch.id] || extra[ch.id])) || null;
+        var c = pick(ch);
         return !!c && (c.n !== undefined ? c.n > 0 : c.length > 0);
     }
     function list(ch) {
+        var own = ch;
         if (ch) ch = viaOther(ch);
-        var k = ch && keyOf(ch), c = (k && progs[k]) || (ch && (progs["id|" + ch.id] || extra[ch.id])) || null;
-        if (!c) return null;
-        return c.n !== undefined ? (c.n ? expand(c) : null) : c;
+        var c = pick(ch), base = !c ? null : c.n !== undefined ? (c.n ? expand(c) : null) : c;
+        // a channel with replay: its days before, asked when the guide goes back (wantPast), ahead of the rest
+        var p = own && past[own.id];
+        if (!p || !p.length) return base;
+        var first = base && base.length ? base[0][0] : Infinity;
+        return p.filter(function (x) { return x[0] < first; }).concat(base || []);
+    }
+    /* Replay (Reddit: the guide went back two hours, the same provider in another app several days): an Xtream
+       channel's past programmes, asked once when the guide goes back past what it has (get_simple_data_table gives
+       the days the provider keeps). Again after half an hour if asked again. */
+    var past = {}, pastAsked = {};
+    function wantPast(row) {
+        // the row's version with the replay asks (TV.catchup.archOf); its programmes go to the row
+        var ch = row && TV.catchup && TV.catchup.archOf ? TV.catchup.archOf(row) : row;
+        if (!ch || !ch.sid || !ch.arch || off() || (pastAsked[ch.id] && Date.now() - pastAsked[ch.id] < 30 * 60000)) return;
+        var src = TV.data.sourceOf(ch);
+        if (!src || src.type !== "xtream") return;
+        pastAsked[ch.id] = Date.now();
+        var g = gen, days = Math.min(30, ch.arch);
+        TV.data.xApi(src, "get_simple_data_table", "stream_id=" + ch.sid).then(function (j) {
+            var now = Date.now(), lim = now - days * 86400000;
+            var l = (j && j.epg_listings || []).map(function (p) {
+                return [(parseInt(p.start_timestamp, 10) || 0) * 1000, (parseInt(p.stop_timestamp, 10) || 0) * 1000, b64(p.title), b64(p.description)];
+            }).filter(function (p) { return p[0] && p[1] > p[0] && p[0] >= lim && p[0] < now; }).sort(function (a, b) { return a[0] - b[0]; });
+            if (g !== gen) return;
+            TV.log("replay guide: " + l.length + " programmes back to " + (l.length ? new Date(l[0][0]).toISOString().slice(0, 16) : "-") + " for " + ch.name);
+            if (l.length) { past[row.id] = l; fire(); }
+        }).catch(function (e) { TV.log("replay guide " + ch.name + ": " + e.message); });
     }
 
     function at(ch, t) {
@@ -94,15 +127,20 @@
     /* Answers still on their way when the guide is switched off must not come back later: each load keeps
        the number of the guide it was started for, and clear() moves on to the next number. */
     var gen = 0, loadingGen = 0;
-    function clear() { gen++; progs = {}; extra = {}; byName = {}; guideNames = {}; shortDone = {}; queue = []; loadedAt = 0; fire(); }
+    function clear() { gen++; past = {}; pastAsked = {}; progs = {}; extra = {}; mine = {}; byName = {}; guideNames = {}; shortDone = {}; queue = []; loadedAt = 0; fire(); }
     function loadAll(force) {
         if (off()) return Promise.resolve();
         // Off then On while a load was running: its answers are dropped, so a new one starts right after it
         if (loading) return loadingGen === gen ? loading : loading.then(function () { return loadAll(force); });
         var g = loadingGen = gen;
         var cat = TV.data.catalog();
-        if (!cat || !cat.epg.length) return Promise.resolve();
+        if (!cat) return Promise.resolve();
         if (!force && Date.now() - loadedAt < MAX_AGE) return Promise.resolve();
+        if (!cat.epg.length) {                     // no guide from the provider: only the ones you added
+            if (!(TV.pref("myGuides") || []).length) return Promise.resolve();
+            loadedAt = Date.now();
+            return (loading = loadMine(g).then(function () { loading = null; }, function () { loading = null; }));
+        }
         loading = TV.data.sources().reduce(function (p, src) {
             return p.then(function () { if (g === gen) return loadSource(src, cat, force, g); });
         }, Promise.resolve()).then(function () {
@@ -110,7 +148,7 @@
             if (g !== gen) return;
             loadedAt = Date.now(); fire();
             TV.heap("provider guide loaded");
-            loadExtra().then(function () { TV.heap("public guides loaded"); });
+            loadMine(g).then(loadExtra).then(function () { TV.heap("public guides loaded"); });
         }, function (e) { loading = null; TV.log("guide: " + e.message); });
         return loading;
     }
@@ -210,7 +248,7 @@
         kenya: "ke", uganda: "ug", somalia: "so", congo: "cd", mali: "ml", benin: "bj", togo: "tg", gabon: "ga", morocco: "ma", maroc: "ma", algeria: "dz", algerie: "dz",
         tunisia: "tn", tunisie: "tn", egypt: "eg", ethiopia: "et", tanzania: "tz", rwanda: "rw", angola: "ao", mozambique: "mz", zambia: "zm", zimbabwe: "zw" };
     var EPGPW = { fr: 1, gb: 1, us: 1, de: 1, es: 1, br: 1, ca: 1, ru: 1, au: 1, "in": 1, jp: 1, kr: 1, cn: 1 };
-    var LANG_COUNTRY = { fr: "fr", en: "gb", pl: "pl" };
+    var LANG_COUNTRY = { fr: "fr", en: "gb", es: "es", pl: "pl", it: "it" };
     function compact(s) {
         s = String(s || "").toLowerCase();
         try { s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
@@ -225,7 +263,26 @@
         if (!tg && LANG_COUNTRY[TV.lang]) return [LANG_COUNTRY[TV.lang]];      // no country: the screen's
         return [];
     }
+    /* What the helper looks for in a guide, for a channel: its name made compact, and its guide id (its tvg-id, as
+       "#id:" + the id in small letters). A guide whose names differ from the playlist's ("U and GOLD HD" for
+       "UK: U&GOLD HD") still has the channel under the same id (#32). Helpers from before only know the names. */
+    function asked(c, names, byName) {
+        var k = compact(c.cname || c.name);
+        if (k) { names[k] = 1; (byName[k] = byName[k] || []).push(c); }
+        if (c.epg) { var ik = "#id:" + String(c.epg).toLowerCase(); names[ik] = 1; (byName[ik] = byName[ik] || []).push(c); }
+    }
+    var extraBusy = false;
+    /* While a video plays, 10 s between two public guides: each one is a big list to read for the TV, and back to back
+       on top of the video they were in most of the Samsung crash reports */
+    function pace() {
+        var c = TV.player && TV.player.current && TV.player.current();
+        return c ? new Promise(function (r) { setTimeout(r, 10000); }) : Promise.resolve();
+    }
     function loadExtra() {
+        extraBusy = true;
+        return loadExtraNow().then(function () { extraBusy = false; }, function () { extraBusy = false; });
+    }
+    function loadExtraNow() {
         var cat = TV.data.catalog(), g = gen;
         if (!cat || off()) return Promise.resolve();
         var by = {}, total = 0;
@@ -236,7 +293,7 @@
             countriesOf(ct).forEach(function (code) { (by[code] = by[code] || []).push(c); });
             total++;
         });
-        var codes = Object.keys(by).filter(function (k) { return by[k].length >= 3; }).sort(function (a, b) { return by[b].length - by[a].length; }).slice(0, 30);
+        var codes = Object.keys(by).filter(function (k) { return by[k].length >= 3; }).sort(function (a, b) { return by[b].length - by[a].length; }).slice(0, TV.SMALL || TV.LOW_RAM ? 2 : TV.data.big && TV.data.big() ? 12 : 30);   // little memory (Light Mode off too): the 2 main countries; a big account: 12
         if (!codes.length) return Promise.resolve();
         TV.log("extra guides: " + total + " channels without programmes, countries " + codes.join(" "));
         var from = Date.now() - 4 * 3600 * 1000, to = Date.now() + 26 * 3600 * 1000, found = 0;
@@ -244,12 +301,12 @@
             var urls = ["https://iptv-epg.org/files/epg-" + code + ".xml.gz"];
             if (EPGPW[code]) urls.push("https://epg.pw/xmltv/epg_" + code.toUpperCase() + ".xml.gz");
             return urls.reduce(function (p2, url) {
-                return p2.then(function () {
+                return p2.then(pace).then(function () {
                     if (g !== gen) return;
                     var still = by[code].filter(function (c) { return !has(c); });
                     if (!still.length) return;
                     var names = {}, byName = {};
-                    still.forEach(function (c) { var k = compact(c.cname || c.name); if (k) { names[k] = 1; (byName[k] = byName[k] || []).push(c); } });
+                    still.forEach(function (c) { asked(c, names, byName); });
                     return TV.helper.epgMatch(url, Object.keys(names), from, to).then(function (j) {
                         var n = 0;
                         if (g !== gen) return;
@@ -261,6 +318,30 @@
                 });
             }, p);
         }, Promise.resolve()).then(function () { if (g === gen) TV.log("extra guides: " + found + " more channels with programmes"); });
+    }
+
+    /* Your own XMLTV guides (Settings > TV Guide > Your Guides, #26): matched by channel name, like the public ones.
+       They fill the channels without programmes, or come first for every channel they have (Your Guides First). */
+    function loadMine(g) {
+        var urls = (TV.pref("myGuides") || []).filter(Boolean), cat = TV.data.catalog();
+        if (!urls.length || !cat || off()) { mine = {}; return Promise.resolve(); }
+        var first = !!TV.pref("myGuidesFirst"), next = {}, from = Date.now() - 4 * 3600 * 1000, to = Date.now() + 26 * 3600 * 1000;
+        mine = {};                                 // has() below: the provider's and the public guides only
+        return urls.reduce(function (p, url) {
+            return p.then(function () {
+                if (g !== gen) return;
+                var still = cat.live.chans.filter(function (c) { return !next[c.id] && (first || !has(c)) && !TV.data.catOf(c).adult; });
+                if (!still.length) return;
+                var names = {}, byName = {};
+                still.forEach(function (c) { asked(c, names, byName); });
+                return TV.helper.epgMatch(url, Object.keys(names), from, to).then(function (j) {
+                    if (g !== gen) return;
+                    var n = 0;
+                    Object.keys(j.chans || {}).forEach(function (k) { var l = slim(j.chans[k]); (byName[k] || []).forEach(function (c) { next[c.id] = l; n++; }); });
+                    TV.log("your guide " + url.split("/")[2] + ": " + n + " of " + still.length + " channels");
+                }, function (e) { TV.log("your guide " + url.split("/")[2] + ": " + e.message); });
+            });
+        }, Promise.resolve()).then(function () { if (g === gen) { mine = next; fire(); } });
     }
 
     /* ---------- Xtream short guide, for the channels on screen ---------- */
@@ -320,7 +401,7 @@
         var tok = ++scanTok, groups = [], out = [], i, n, g, c, found, s, e;
         for (i = 0; i < chans.length; i++) {
             var ch = chans[i], v = viaOther(ch), k = keyOf(v);
-            c = (k && progs[k]) || progs["id|" + v.id] || extra[v.id];
+            c = pick(v);
             if (!c) continue;
             if (c._scan !== tok) { c._scan = tok; c._g = groups.length; groups.push({ c: c, chans: [ch] }); }
             else groups[c._g].chans.push(ch);
@@ -344,7 +425,7 @@
         (function part1() {
             var t0 = Date.now();
             for (; i < chans.length && Date.now() - t0 < 10; i++) {
-                var ch = chans[i], v = viaOther(ch), k = keyOf(v), c = (k && progs[k]) || progs["id|" + v.id] || extra[v.id];
+                var ch = chans[i], v = viaOther(ch), c = pick(v);
                 if (!c) continue;
                 if (c._scan !== tok) { c._scan = tok; c._g = groups.length; groups.push({ c: c, chans: [ch] }); }
                 else groups[c._g].chans.push(ch);
@@ -366,6 +447,6 @@
         }
     }
 
-    TV.epg = { prune: prune, now: now, at: at, range: range, list: list, has: has, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices,
+    TV.epg = { busy: function () { return extraBusy || !!loading; }, prune: prune, now: now, at: at, range: range, list: list, has: has, wantPast: wantPast, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices,
                chosen: chosen, setChannelGuide: setChannelGuide, guideSearch: guideSearch, hasGuideList: function () { return Object.keys(guideNames).length > 0; } };
 })(window);

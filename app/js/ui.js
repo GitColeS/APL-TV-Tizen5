@@ -308,7 +308,7 @@
     }
     Grid.prototype.set = function (items, index) {
         this.items = items || []; this.index = TV.clamp(index || 0, 0, Math.max(0, this.items.length - 1));
-        this.scroll = 0; this.inner.innerHTML = ""; this.cards = {};
+        this.scroll = 0; this.inner.innerHTML = ""; this.cards = {}; this.marked = -1;     // as VList and HList do (#4)
         this.inner.style.height = Math.ceil(this.items.length / this.cols) * this.ch + "px";
         this.draw();
     };
@@ -576,6 +576,21 @@
         } });
         TV.menu(name, items);
     };
+    /* OK held on a channel: hide it (out of the lists, the guide, Home and search; favorites and groups keep it), or show it
+       again where it still is (Favorites, a group of yours) */
+    TV.channelHideItem = function (ch, after) {
+        var D = TV.data;
+        function done() { if (after) after(); }
+        if (D.isChanHidden(ch)) return { label: T("Show This Channel Again"), icon: "eyeCheck", run: function () {
+            D.setChanHidden(ch, false); TV.toast(T("“{name}” is back", { name: ch.name })); done();
+        } };
+        return { label: T("Hide This Channel"), icon: "eyeOff", run: function () {
+            TV.alert({ title: T("Hide “{name}”?", { name: ch.name }), message: T("It will no longer appear in your channel lists, the guide, Home or search. Your favorites and groups keep it. You can bring it back in Settings, Hidden Channels."), buttons: [
+                { label: T("Cancel") },
+                { label: T("Hide"), run: function () { D.setChanHidden(ch, true); TV.toast(T("“{name}” is hidden", { name: ch.name })); done(); } }
+            ] });
+        } };
+    };
     /* OK held on a category of the playlist (Live TV, Movies, Series): hide it, or everything from its country */
     TV.categoryMenu = function (c, after) {
         if (!c || !c.kind) return;
@@ -588,7 +603,7 @@
             ] });
         } }];
         if (c.grp) {
-            var g = D.offGroups().filter(function (x) { return x.id === c.grp; })[0], country = TV.smart.groupName(c.grp);
+            var g = D.offGroups().filter(function (x) { return x.id === c.grp; })[0], country = D.groupLabel ? D.groupLabel(c.grp) : TV.smart.groupName(c.grp);
             items.push({ label: T("Hide Everything from {name}", { name: country }), icon: "eyeOff", run: function () {
                 TV.alert({ title: T("Hide everything from {name}?", { name: country }), message: T("Its {n} categories will no longer appear anywhere in APL TV, nor the ones it adds later. You can bring them back in Settings, Countries and Categories.", { n: g ? g.cats.length : 1 }), buttons: [
                     { label: T("Cancel") },
@@ -600,17 +615,21 @@
     };
     /* A menu longer than the screen (subtitle languages, versions…) scrolls inside its panel: the title
        stays, the chosen line is always in view, and a half line at the bottom shows there is more. */
-    TV.menu = function (title, items) {
+    TV.menu = function (title, items, o) {
         var root = TV.$("menu"), panel = root.firstChild;
         panel.innerHTML = "";
         if (title) panel.appendChild(el("div", "menu__title", esc(title)));
         var list = el("div", "menu__list");
         panel.appendChild(list);
-        var tiles = items.map(function (it) {
+        // { header: "…" }: a heading between the choices (a playlist's name, Stremio), never focused
+        var tiles = [];
+        items.forEach(function (it) {
+            if (it.header) { list.appendChild(el("div", "menu__head", esc(it.header))); return; }
             var r = el("div", "menu__item" + (it.danger ? " is-danger" : "") + (it.disabled ? " is-disabled" : ""), "<span class='menu__label'>" + esc(it.label) + "</span>" + (it.check ? "<span class='menu__check'>" + TV.icon("check", 30) + "</span>" : (it.icon ? TV.icon(it.icon, 30) : "")));
             list.appendChild(r);
-            return r;
+            tiles.push(r);
         });
+        items = items.filter(function (it) { return !it.header; });
         function inView(t) {
             var top = t.offsetTop, h = t.offsetHeight, view = list.clientHeight, s = list.scrollTop, room = 44;
             if (list.scrollHeight <= view + 1) return;
@@ -620,7 +639,7 @@
         var nav = new TV.Nav({
             onFocus: function (i, t) { inView(t); },
             onSelect: function (i) { close(); if (items[i].run) items[i].run(); },
-            onBack: close
+            onBack: function () { close(); if (o && o.onCancel) o.onCancel(); }
         });
         function close() { root.classList.remove("is-open"); TV.popNav(nav); }
         root.classList.add("is-open");
@@ -660,17 +679,27 @@
         var inp = TV.$("ime"), before = o.value || "";
         inp.type = o.secret ? "password" : (o.url ? "url" : "text");
         inp.value = before;
-        var blocker = { key: function () {} };          // nothing else moves while typing
+        /* Nothing else moves while typing, but Back always ends it (#17): a keyboard that opens in full screen
+           (Fire TV's) can take the field's focus before its blur is listened to, and Back then reached nothing. */
+        var blocker = { key: function (code) { if (TV.isBack(code) || code === TV.KEY.CANCEL) finish(code !== TV.KEY.CANCEL && code !== 27); return true; } };
         TV.pushNav(blocker);
         var finished = false;
-        function finish(keep) {
+        /* Android with a recent .apk: the keyboard types into a field of Android's own (MainActivity typeText), which
+           sends the text here a letter at a time. A keyboard typing into the page waited for the page at every letter,
+           and Fire TV's froze while the page was busy (#40). */
+        var nat = TV.ANDROID && global.APLAndroid && typeof global.APLAndroid.typeText === "function";
+        function finish(keep, fromAndroid) {
             if (finished) return;
             finished = true;
+            if (nat) {
+                global.__aplTyped = global.__aplTypeEnd = null;
+                if (!fromAndroid) { try { global.APLAndroid.typeEnd(); } catch (e) {} }
+            }
             inp.removeEventListener("keydown", onKey);
             inp.removeEventListener("input", onInput);
             inp.removeEventListener("blur", onBlur);
             try { inp.blur(); } catch (e) {}
-            if (TV.ANDROID) { try { global.APLAndroid.editing(false); } catch (e) {} }
+            if (TV.ANDROID && !nat) { try { global.APLAndroid.editing(false); } catch (e) {} }
             TV.popNav(blocker);
             if (keep) { if (o.onDone) o.onDone(inp.value.trim()); }
             else { if (o.onInput) o.onInput(before); if (o.onCancel) o.onCancel(); }
@@ -682,6 +711,13 @@
         }
         function onInput() { if (o.onInput) o.onInput(inp.value); }
         function onBlur() { setTimeout(function () { finish(true); }, 50); }
+        if (nat) {
+            global.__aplTyped = function (v) { if (finished) return; inp.value = String(v || ""); onInput(); };
+            // OK on the keyboard's Done: its key up may still reach the page, which must not open a result
+            global.__aplTypeEnd = function (keep, v) { if (finished) return; inp.value = String(v || ""); if (TV.swallowEnter) TV.swallowEnter(); finish(keep, true); };
+            try { global.APLAndroid.typeText(before, o.secret ? "secret" : (o.url ? "url" : "text")); return; }
+            catch (e) { nat = false; global.__aplTyped = global.__aplTypeEnd = null; }
+        }
         inp.addEventListener("keydown", onKey);
         inp.addEventListener("input", onInput);
         setTimeout(function () { inp.addEventListener("blur", onBlur); }, 300);
@@ -749,6 +785,8 @@
     global.addEventListener("offline", readNet);
 
     /* ---------- clock ---------- */
-    function tick() { var c = TV.$("clock"); if (c) c.textContent = TV.hhmm(new Date()); readNet(); }
+    /* Written only when the minute changes: written again every 10 s, the same time made the whole bar at the top
+       be painted again (40 ms of an LG G5's graphics chip each time) */
+    function tick() { var c = TV.$("clock"), t = TV.hhmm(new Date()); if (c && c.textContent !== t) c.textContent = t; readNet(); }
     tick(); setInterval(tick, 10000);
 })(window);

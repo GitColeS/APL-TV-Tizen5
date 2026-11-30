@@ -15,24 +15,24 @@
     "use strict";
 
     var TV = global.TV, S = TV.smart, T = TV.t;
-    var MAX_AGE = 6 * 3600 * 1000;
+    var MAX_AGE = (TV.SMALL ? 24 : 6) * 3600 * 1000;    // a device with little memory: once a day (core.js TV.SMALL)
     var CATALOG_V = 2;          // raise it when smart.js reads names differently: catalogs are then refreshed
 
     /* ---------- sources ---------- */
-    function sources() { return TV.load("sources", []) || []; }
-    function enabledSources() { return sources().filter(function (s) { return s.enabled !== false; }); }
-    function setSourceEnabled(id, enabled) {
-        var list = sources(), found = false;
-        list.forEach(function (s) { if (s.id === id) { s.enabled = !!enabled; found = true; } });
-        if (!found) return false;
-        saveSources(list);
-        rebuild();
-        if (enabled) {
-            var s = list.filter(function (x) { return x.id === id; })[0], c = cats[id];
-            if (!c || Date.now() - (c.at || 0) > MAX_AGE || (c.v || 1) < CATALOG_V) whenQuiet(function () { refresh([s]); });
-        }
-        return true;
+    function sources() {
+        var list = TV.load("sources", []) || [], migrated = false;
+        list.forEach(function (s) {
+            if (!Object.prototype.hasOwnProperty.call(s, "enabled")) return;
+            if (s.off === undefined && s.enabled === false) s.off = true;
+            delete s.enabled;
+            migrated = true;
+        });
+        if (migrated) saveSources(list);
+        return list;
     }
+    /* Watched: 94 % of an episode; a movie in its last 10 minutes or past 90 % (#42: leaving a movie in its end credits,
+       9 minutes long, kept it in Continue Watching) */
+    function finished(pos, dur, movie) { return !!dur && (pos > dur * (movie ? 0.9 : 0.94) || (movie && dur > 40 * 60 && dur - pos <= 10 * 60)); }
     function saveSources(list) { TV.save("sources", list); }
 
     function normServer(s) {
@@ -63,6 +63,8 @@
         if (src.type === "stalker" && TV.stalker) { src.portal = TV.stalker.normPortal(src.portal); src.mac = TV.stalker.normMac(src.mac) || String(src.mac || "").trim(); }
         if (src.type === "jellyfin" && TV.media) { src.server = TV.media.normServer(src.server); if (!String(src.name || "").trim()) src.autoName = true; }
         src.id = src.id || TV.uid();
+        if (src.type === "stremio" && !String(src.name || "").trim()) src.name = "Stremio";
+        if (src.type === "free" && !String(src.name || "").trim()) src.name = T("Public Domain Movies");
         src.name = String(src.name || "").trim() || hostName(src.type === "xtream" || src.type === "jellyfin" ? src.server : src.type === "stalker" ? src.portal : src.url) || T("My playlist");
         list.push(src);
         saveSources(list);
@@ -112,7 +114,10 @@
         });
     }
 
-    function loadXtream(src, progress) {
+    /* liveOnly (a device with little memory, the automatic refresh): its channels only, the movies and series from before
+       stay. Reading 100,000 movies again while the old ones are still in memory is what Android stopped the page for. */
+    function loadXtream(src, progress, liveOnly) {
+        var prevC = cats[src.id], keepVod = !!(liveOnly && prevC && prevC.movies && prevC.series && (prevC.movies.items.length || prevC.series.items.length));
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "xtream", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
         function lists(what) {
             return function (r) {
@@ -142,21 +147,26 @@
                     logo: c.stream_icon || "", cat: src.id + ":" + c.category_id, epg: c.epg_channel_id || "", arch: parseInt(c.tv_archive, 10) ? (parseInt(c.tv_archive_duration, 10) || 1) : 0
                 });
             });
+            if (keepVod) { out.keptVod = true; TV.log("refresh of " + src.name + ": its channels only (" + (TV.SMALL ? "little memory" : "a big playlist, its movies once a day") + "), its movies and series stay"); return null; }
             progress(T("Loading movies…"));
             return Promise.all([xApi(src, "get_vod_categories"), xApi(src, "get_vod_streams")]).then(lists("movies")).catch(lost("movies"));
         }).then(function (r) {
+            if (!r) return null;
             out.movies.cats = catList(r[0], src.id, "movie");
             (r[1] || []).forEach(function (m) {
                 if (!m || S.isSeparator(m.name)) return;
-                var t = S.title(m.name);
+                var t = S.title(m.name), tm = parseInt(m.tmdb || m.tmdb_id, 10);
                 out.movies.items.push({
-                    id: src.id + "|m" + m.stream_id, src: src.id, sid: m.stream_id, kind: "movie", name: m.name, title: t.title !== m.name ? t.title : undefined, year: t.year || 0,
+                    // the provider's year first, then one in the name (#60); its TMDB id kept, to tell a remake of the same name (#61)
+                    id: src.id + "|m" + m.stream_id, src: src.id, sid: m.stream_id, kind: "movie", name: m.name, title: t.title !== m.name ? t.title : undefined, year: yearOf(m.year || m.releaseDate || m.release_date) || t.year,
+                    tmdb: tm > 0 ? tm : undefined,
                     poster: m.stream_icon || "", cat: src.id + ":" + m.category_id, rating: parseFloat(m.rating) || 0, added: parseInt(m.added, 10) || 0, ext: m.container_extension || "mp4"
                 });
             });
             progress(T("Loading series…"));
             return Promise.all([xApi(src, "get_series_categories"), xApi(src, "get_series")]).then(lists("series")).catch(lost("series"));
         }).then(function (r) {
+            if (!r) return out;
             out.series.cats = catList(r[0], src.id, "series");
             (r[1] || []).forEach(function (s) {
                 if (!s || S.isSeparator(s.name)) return;
@@ -173,16 +183,46 @@
     }
 
     /* ---------- Stalker portal (MAG): js/stalker.js, in the same catalog shape ---------- */
-    function loadStalker(src, progress) {
+    /* A big portal takes minutes (#19; #30: 5,400 pages after the first ones), and closed before the end, nothing was
+       kept: each start began again with no movies at all. What has come in is now saved as it goes (once the first
+       pages are in, then every 3 minutes when it grew by a third), marked unfinished: the next start shows it at
+       once and loads the portal again. Never over a fuller copy from before (a refresh keeps the old one until the
+       end). */
+    var loading = {};            // source id -> { text, share } while a Stalker portal loads
+    function count(c) { return c ? (c.movies && c.movies.items ? c.movies.items.length : 0) + (c.series && c.series.items ? c.series.items.length : 0) : 0; }
+    function loadStalker(src, progress, onFirst) {
         if (!TV.stalker) return Promise.reject(new Error("no Stalker support"));
-        return TV.stalker.load(src, progress, { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} });
+        var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
+        var before = count(cats[src.id]), savedN = 0, timer = null;
+        // how far the loading has got, for Settings (#36): the message, and the share of the background pages
+        var info = loading[src.id] = { text: "", share: 0, at: Date.now() };
+        var shown = progress;
+        progress = function (m) { info.text = m || info.text; shown(m); };
+        progress.share = function (r) { info.share = r; };
+        function snap() {
+            var n = count(out);
+            if (!stillThere(src.id) || n <= before || n < savedN * 1.3) return;
+            savedN = n;
+            saveCatalog({ id: out.id, v: out.v, at: out.at, type: out.type, account: out.account || null, live: out.live, unfinished: true,
+                          movies: { cats: out.movies.cats.slice(), items: out.movies.items.slice() }, series: { cats: out.series.cats.slice(), items: out.series.items.slice() } })
+                .then(function () { TV.log("unfinished catalog of " + src.name + " saved: " + n + " titles so far"); });
+        }
+        var p = TV.stalker.load(src, progress, out, function (c) {
+            if (onFirst) onFirst(c);
+            snap();
+            timer = setInterval(snap, 3 * 60000);
+        });
+        p.then(function () { clearInterval(timer); delete loading[src.id]; }, function () { clearInterval(timer); delete loading[src.id]; });
+        return p;
     }
 
-    /* ---------- media servers (Jellyfin, Emby, Plex): js/media.js, in the same catalog shape ---------- */
-    function isMedia(src) { return !!src && (src.type === "jellyfin" || src.type === "plex"); }
+    /* ---------- media servers (Jellyfin, Emby, Plex: js/media.js), Stremio (js/stremio.js) and the Public Domain
+       Movies (js/freefilms.js): libraries of their own, in the same catalog shape ---------- */
+    function isMedia(src) { return !!src && (src.type === "jellyfin" || src.type === "plex" || src.type === "stremio" || src.type === "free"); }
+    function modOf(src) { return src.type === "stremio" ? TV.stremio : src.type === "free" ? TV.freeFilms : TV.media; }
     function loadMedia(src, progress) {
-        if (!TV.media) return Promise.reject(new Error("no media server support"));
-        return TV.media.load(src, progress, { id: src.id, v: CATALOG_V, at: Date.now(), type: src.type, live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} });
+        if (!modOf(src)) return Promise.reject(new Error("no media server support"));
+        return modOf(src).load(src, progress, { id: src.id, v: CATALOG_V, at: Date.now(), type: src.type, live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} });
     }
 
     /* ---------- M3U ---------- */
@@ -289,19 +329,24 @@
     function fire(what) { if (TV.mark) TV.mark("data:" + (what || "catalog")); listeners.forEach(function (fn) { try { fn(what || "catalog"); } catch (e) { TV.log("listener: " + e.message); } }); }
 
     function rebuild() {
-        var all = sources(), list = enabledSources(), many = all.length > 1;
+        var list = sources(), many = list.length > 1;
         // Settings > Sort the Categories / Tidy the Names (asked at the first start): off = your playlist as it is
         var tidyNames = TV.pref("tidyNames") !== false, tidyCats = TV.pref("tidyCats") !== false;
         var m = { live: { cats: [], chans: [], byId: {}, byCat: {} }, movies: { cats: [], items: [], byId: {}, byCat: {} }, series: { cats: [], items: [], byId: {}, byCat: {} }, epg: [] };
         var myNames = TV.pref("chanNames") || {};
         list.forEach(function (src) {
             var c = cats[src.id];
-            if (!c) return;
+            if (!c || src.off) return;                 // a playlist turned off: its catalog is kept, not shown (#36)
+            // the Public Domain Movies are shown like a playlist's: in Movies, with the other categories
+            var media = isMedia(src) && src.type !== "free";
             ["live", "movies", "series"].forEach(function (k) {
                 var part = c[k], counts = {};
                 (k === "live" ? part.chans : part.items).forEach(function (x) { counts[x.cat] = (counts[x.cat] || 0) + 1; });
                 part.cats.forEach(function (ct) {
-                    if (ct.raw) { var info = S.category(ct.raw); ct.name = info.name; ct.tag = info.tag; ct.lang = info.lang; ct.adult = info.adult; ct.group = info.group; }
+                    /* A media server's libraries are yours: their own group, named after the server, and their names as
+                       they are. Hiding a country or Other Categories of an IPTV playlist left a Jellyfin tab empty (#21). */
+                    if (media) { ct.media = src.id; ct.name = ct.raw || ct.name; ct.tag = ""; ct.lang = ""; ct.adult = false; ct.group = "srv:" + src.id; }
+                    else if (ct.raw) { var info = S.category(ct.raw); ct.name = info.name; ct.tag = info.tag; ct.lang = info.lang; ct.adult = info.adult; ct.group = info.group; }
                     ct.ctag = ct.tag;                                  // the country, for the guides, whatever is shown
                     if (!tidyNames && ct.raw) { ct.name = ct.raw; ct.tag = ""; }
                     ct.count = counts[ct.id] || 0;
@@ -336,36 +381,87 @@
         });
         merged = m;
         applyOff();
-        groupCache = {}; idxCache = {}; topLists = {}; genreLists = {}; trendLists = {};
+        groupCache = {}; idxCache = {}; topLists = {}; genreLists = {}; trendLists = {}; oldMovies = null;
         fire("catalog");
     }
 
     var retryTimers = {};
-    function loadSource(src, progress) {
-        return (src.type === "xtream" ? loadXtream(src, progress) : src.type === "stalker" ? loadStalker(src, progress) : isMedia(src) ? loadMedia(src, progress) : loadM3U(src, progress)).then(function (c) {
-            /* The movies or the series did not come (the provider too slow, an error): the ones from before stay,
-               instead of an empty Movies tab until the next refresh, and APL TV asks again in 10 minutes. */
-            var prev = cats[src.id], failed = c.failed || {}, missed = [];
-            delete c.failed;
-            ["movies", "series"].forEach(function (k) {
-                var had = prev && prev[k] && prev[k].items && prev[k].items.length || 0;
-                if (failed[k] || (had >= 50 && !c[k].items.length)) {
-                    missed.push(k);
-                    if (had) { c[k] = prev[k]; TV.log(k + " of " + src.name + " not received (" + (failed[k] || "empty") + "): the " + had + " from before stay"); }
-                }
+    var behind = {};             // source id -> the end of a Stalker portal's titles still coming in the background
+    function stillThere(id) { return sources().some(function (s) { return s.id === id; }); }
+    /* early: for a screen that waits (adding a playlist, Refresh, the first start). A Stalker portal gives its
+       titles 14 at a time and a big one took minutes (#19): the screen can be used once the channels and the
+       newest titles of every category are in, and the rest arrives in the background. */
+    function loadSource(src, progress, early, liveOnly) {
+        if (behind[src.id]) return behind[src.id];
+        if (!early || src.type !== "stalker") return loadFull(src, progress, liveOnly);
+        return new Promise(function (resolve, reject) {
+            var first = false, done = null;
+            var full = loadStalker(src, function (m) { if (!first) progress(m); }, function (c) {
+                try {
+                    var prev = cats[src.id], part = {};
+                    Object.keys(c).forEach(function (k) { if (k !== "failed") part[k] = c[k]; });
+                    ["movies", "series"].forEach(function (k) {
+                        var had = prev && prev[k] && prev[k].items && prev[k].items.length || 0;
+                        // a refresh: the whole list from before stays until the new one is all here
+                        part[k] = had > c[k].items.length ? prev[k] : { cats: c[k].cats.slice(), items: c[k].items.slice() };
+                    });
+                    // not saved: closed before the end, the next start loads it again
+                    cats[src.id] = part;
+                    updateSource(src.id, { error: "", at: part.at, counts: { live: part.live.chans.length, movies: part.movies.items.length, series: part.series.items.length }, account: part.account || null });
+                } catch (e) { TV.log("first part of " + src.name + ": " + e.message); return; }
+                first = true;
+                behind[src.id] = done;
+                resolve(part);
             });
-            if (missed.length) {
-                if (!retryTimers[src.id]) retryTimers[src.id] = setTimeout(function () { whenQuiet(function () { delete retryTimers[src.id]; refresh([src]); }); }, 10 * 60000);
-                if (missed.indexOf("movies") >= 0 && !c.movies.items.length) TV.toast(T("{name}: the movies did not arrive ({error}). APL TV tries again in 10 minutes.", { name: src.name, error: failed.movies || T("no list") }), true);
-                if (missed.indexOf("series") >= 0 && !c.series.items.length) TV.toast(T("{name}: the series did not arrive ({error}). APL TV tries again in 10 minutes.", { name: src.name, error: failed.series || T("no list") }), true);
-            }
-            cats[src.id] = c;
-            updateSource(src.id, { error: "", at: c.at, counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length }, account: c.account || null });
-            return saveCatalog(c).then(function () { return c; });
-        }, function (e) {
+            done = full.then(function (c) {
+                if (!first) return took(src, c);
+                if (!stillThere(src.id)) return null;
+                return took(src, c).then(function (c2) {
+                    rebuild();
+                    TV.toast(T("“{name}”: all its movies and series are here ({movies} movies, {series} series)", { name: src.name, movies: c2.movies.items.length, series: c2.series.items.length }), true);
+                    return c2;
+                });
+            }, function (e) {
+                if (!first) { updateSource(src.id, { error: e.message }); throw e; }
+                TV.log("background " + src.name + ": " + e.message);
+                return cats[src.id] || null;
+            });
+            done.then(function (c) { delete behind[src.id]; if (!first) resolve(c); }, function (e) { delete behind[src.id]; reject(e); });
+        });
+    }
+    function loadFull(src, progress, liveOnly) {
+        return (src.type === "xtream" ? loadXtream(src, progress, liveOnly) : src.type === "stalker" ? loadStalker(src, progress) : isMedia(src) ? loadMedia(src, progress) : loadM3U(src, progress)).then(function (c) { return took(src, c); }, function (e) {
             updateSource(src.id, { error: e.message });
             throw e;
         });
+    }
+    /* A catalog that came: kept, counted and saved */
+    function took(src, c) {
+        /* The movies or the series did not come (the provider too slow, an error): the ones from before stay,
+           instead of an empty Movies tab until the next refresh, and APL TV asks again in 10 minutes. */
+        var prev = cats[src.id], failed = c.failed || {}, missed = [];
+        delete c.failed;
+        var vodKept = !!(c.keptVod && prev);
+        if (vodKept) { c.movies = prev.movies; c.series = prev.series; }      // a refresh of the channels only (liveOnly)
+        delete c.keptVod;
+        ["movies", "series"].forEach(function (k) {
+            var had = prev && prev[k] && prev[k].items && prev[k].items.length || 0;
+            if (failed[k] || (had >= 50 && !c[k].items.length && src.type !== "stremio")) {
+                missed.push(k);
+                if (had) { c[k] = prev[k]; TV.log(k + " of " + src.name + " not received (" + (failed[k] || "empty") + "): the " + had + " from before stay"); }
+                // nothing from before either: saved as unfinished, so the next start asks again instead of keeping an
+                // empty Movies tab for 6 hours (#30: an empty list was saved and showed until a Refresh by hand)
+                else c.unfinished = true;
+            }
+        });
+        if (missed.length) {
+            if (!retryTimers[src.id]) retryTimers[src.id] = setTimeout(function () { whenQuiet(function () { delete retryTimers[src.id]; refresh([src]); }); }, 10 * 60000);
+            if (missed.indexOf("movies") >= 0 && !c.movies.items.length) TV.toast(T("{name}: the movies did not arrive ({error}). APL TV tries again in 10 minutes.", { name: src.name, error: failed.movies || T("no list") }), true);
+            if (missed.indexOf("series") >= 0 && !c.series.items.length) TV.toast(T("{name}: the series did not arrive ({error}). APL TV tries again in 10 minutes.", { name: src.name, error: failed.series || T("no list") }), true);
+        }
+        cats[src.id] = c;
+        updateSource(src.id, { error: "", at: c.at, counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length }, account: c.account || null });
+        return saveCatalog(c, vodKept).then(function () { return c; });
     }
 
     /* Saved in parts (channels, movies, series) and packed: rows of values instead of objects that repeat
@@ -374,7 +470,7 @@
     var FIELDS = {
         live: ["id", "sid", "url", "num", "name", "raw", "q", "key", "logo", "cat", "epg", "arch", "cx", "cs"],
         // srvDone (watched on your Jellyfin or Emby server) last: the other sources' rows end before it, no bigger
-        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone"],
+        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone", "tmdb"],
         series: ["id", "seriesId", "name", "title", "year", "poster", "cat", "rating", "added", "backdrop", "eps"]
     };
     var PICS = { logo: 1, poster: 1, backdrop: 1 };
@@ -415,8 +511,18 @@
         });
         return kind === "live" ? { cats: cats, chans: list } : { cats: cats, items: list };
     }
-    function saveCatalog(c) {
+    /* One save at a time per source: an unfinished copy still being written can't land after the finished one */
+    var saving = {};
+    function saveCatalog(c, vodKept) {
+        var id = c.id, p = (saving[id] || Promise.resolve()).then(function () { return saveNow(c, vodKept); }, function () { return saveNow(c, vodKept); });
+        saving[id] = p;
+        p.then(function () { if (saving[id] === p) delete saving[id]; }, function () { if (saving[id] === p) delete saving[id]; });
+        return p;
+    }
+    function saveNow(c, vodKept) {
         var id = c.id, saved = { movies: false, series: false };
+        // the movies and series did not change (a refresh of the channels only): their saved copies stay as they are
+        if (vodKept) { saved = { movies: true, series: true }; return saveHead(); }
         // Room first: the previous copy goes before the new one is written
         return Promise.all([TV.idb.del("catm:" + id), TV.idb.del("cats:" + id)]).then(function () {
             return TV.idb.set("catm:" + id, pack(c.movies, "movies", id));
@@ -427,11 +533,15 @@
         }).then(function (r) {
             saved.series = r !== false;
             if (!saved.series) TV.idb.del("cats:" + id);
-            var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3, saved: saved };
-            return TV.idb.set("cat:" + id, head);
-        }).then(function (r) {
-            TV.log("catalog saved: channels " + (r !== false) + ", movies " + saved.movies + ", series " + saved.series);
+            return saveHead();
         });
+        function saveHead() {
+            var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3, saved: saved };
+            if (c.unfinished) head.unfinished = true;
+            return TV.idb.set("cat:" + id, head).then(function (r) {
+                TV.log("catalog saved: channels " + (r !== false) + ", movies " + saved.movies + ", series " + saved.series + (vodKept ? " (as they were)" : "") + (c.unfinished ? ", unfinished" : ""));
+            });
+        }
     }
     function readCatalog(id) {
         return TV.idb.get("cat:" + id).then(function (c) {
@@ -451,11 +561,15 @@
     function start(progress) {
         var list = sources();
         return (TV.epg && TV.epg.prune ? TV.epg.prune() : Promise.resolve()).then(function () { return Promise.all(list.map(function (s) {
-            return readCatalog(s.id).then(function (c) { if (c) cats[s.id] = c; });
+            return readCatalog(s.id).then(function (c) {
+                // a Stremio account gives no catalog (one saved by an earlier version of APL TV is left out)
+                if (c && s.type === "stremio") { c.movies = { cats: [], items: [] }; c.series = { cats: [], items: [] }; }
+                if (c) cats[s.id] = c;
+            });
         })); }).then(function () {
-            var active = enabledSources();
-            var missing = active.filter(function (s) { return !cats[s.id]; });
-            var partial = active.filter(function (s) { return cats[s.id] && (!cats[s.id].movies || !cats[s.id].series); });
+            // a playlist turned off keeps its saved catalog, read here, but is never loaded nor refreshed (#36)
+            var missing = list.filter(function (s) { return !s.off && !cats[s.id]; });
+            var partial = list.filter(function (s) { return !s.off && cats[s.id] && (!cats[s.id].movies || !cats[s.id].series); });
             list.forEach(function (s) { var c = cats[s.id]; if (c) { c.movies = c.movies || { cats: [], items: [] }; c.series = c.series || { cats: [], items: [] }; } });
             if (partial.length) setTimeout(function () {
                 TV.log("movies and series: loading again in the background (" + partial.length + ")");
@@ -463,32 +577,57 @@
             }, 4000);
             rebuild();
             if (!missing.length) return;
-            return sequence(missing, function (s) { return loadSource(s, progress).catch(function (e) { TV.log("load " + s.name + ": " + e.message); TV.toast(s.name + " : " + e.message, true); }); })
+            return sequence(missing, function (s) { return loadSource(s, progress, true).catch(function (e) { TV.log("load " + s.name + ": " + e.message); TV.toast(s.name + " : " + e.message, true); }); })
                 .then(rebuild);
         }).then(function () {
-            var old = enabledSources().filter(function (s) { return cats[s.id] && (Date.now() - (cats[s.id].at || 0) > MAX_AGE || (cats[s.id].v || 1) < CATALOG_V); });
-            if (old.length) whenQuiet(function () { refresh(old, function () {}); });
+            // and the ones saved unfinished (closed while a big portal was loading, or its movies did not come)
+            var old = sources().filter(function (s) { return !s.off && cats[s.id] && (cats[s.id].unfinished || Date.now() - (cats[s.id].at || 0) > MAX_AGE || (cats[s.id].v || 1) < CATALOG_V); });
+            if (!old.length) return;
+            var heavy = old.some(function (s) { return big(cats[s.id]); }), mark = TV.load("bigRefresh", null);
+            if (mark && Date.now() - mark.at < DAY) TV.log("the last full refresh of a big playlist closed APL TV: its channels only today");
+            whenQuiet(function () { refresh(old, function () {}, function (s) { return TV.SMALL || (big(cats[s.id]) && !fullDue(s)); }); }, heavy);
         });
     }
     /* Refreshing a big account is seconds of heavy work for the TV (reading and saving 200,000 titles: up
        to 12 s on the LG G5, the first channel then took 12 s to show). It waits for a quiet moment: the
        remote unused for 45 s (counted from the start too) and no channel starting, so zapping and moving
        around stay quick. After 20 minutes it goes ahead anyway. */
-    var bootAt = Date.now();
-    function whenQuiet(fn) {
+    var bootAt = Date.now(), DAY = 24 * 3600 * 1000;
+    /* A big account (crash reports from Samsung TVs: 40,000 channels and 185,000 movies, or 10,000 and 66,000): its
+       automatic refresh read every movie and series again while the ones from before were still in memory, a minute
+       or two after the start, with a channel playing and the public guides loading, and the TV closed APL TV. Closed
+       before the save, the catalog stayed old and the next start did the same: 8 closings in an hour on one TV.
+       Now its refresh brings its channels, its movies and series once a day only, never while a video plays nor with
+       the public guides loading; and after a full refresh that closed APL TV, its channels only for a day. */
+    function big(c) { return !!c && ((c.live && c.live.chans.length || 0) > 20000 || ((c.movies && c.movies.items.length || 0) + (c.series && c.series.items.length || 0)) > 80000); }
+    function fullDue(s) {
+        var c = cats[s.id], mark = TV.load("bigRefresh", null);
+        if (mark && mark.id === s.id && Date.now() - mark.at < DAY) return false;
+        return !c || !!c.unfinished || Date.now() - (c.at || 0) > DAY || (c.v || 1) < CATALOG_V;
+    }
+    function whenQuiet(fn, heavy) {
         var since = Date.now();
         (function check() {
-            /* Playback is not an idle moment: a large catalog refresh can starve AVPlay or exhaust memory on older TVs.
-               Keep the 20-minute ceiling for idle UI, but never cross it while a stream is open. */
-            var canRefresh = !(TV.player && TV.player.current());
-            var still = canRefresh && Date.now() - Math.max(TV.keyAt || 0, bootAt) > 45000 && !(TV.player && TV.player.isBuffering());
-            if (still || (canRefresh && Date.now() - since > 20 * 60000)) { TV.log("catalog refresh: starting (" + Math.round((Date.now() - bootAt) / 1000) + " s after start)"); fn(); }
+            var still = Date.now() - Math.max(TV.keyAt || 0, bootAt) > 45000 && !(TV.player && TV.player.isBuffering());
+            /* A device with little memory, or a big account: never while a video plays, nor in the background (the
+               refresh on top of a channel was what Android stopped the page for, on a Fire TV Stick), nor while the
+               public guides load, and not after 20 minutes either */
+            if ((TV.SMALL || heavy) && (document.hidden || (heavy && TV.epg && TV.epg.busy && TV.epg.busy()))) { setTimeout(check, 5000); return; }
+            /* Any TV: never while a video plays, even after 20 minutes (the crash reports: Samsung TVs closed APL TV
+               with a refresh started on top of a movie or a channel, on accounts of every size) */
+            if (TV.player && TV.player.current && TV.player.current()) { setTimeout(check, 5000); return; }
+            if (still || Date.now() - since > 20 * 60000) { TV.log("catalog refresh: starting (" + Math.round((Date.now() - bootAt) / 1000) + " s after start)"); fn(); }
             else setTimeout(check, 5000);
         })();
     }
-    function refresh(list, progress) {
-        list = (list || enabledSources()).filter(function (s) { return s.enabled !== false; });
-        return sequence(list, function (s) { return loadSource(s, progress || function () {}).catch(function (e) { TV.log("refresh " + s.name + ": " + e.message); }); }).then(rebuild);
+    function refresh(list, progress, liveOnly) {
+        list = (list || sources()).filter(function (s) { return !s.off; });
+        return sequence(list, function (s) {
+            var only = typeof liveOnly === "function" ? liveOnly(s) : liveOnly, watch = !only && big(cats[s.id]);
+            if (watch) TV.save("bigRefresh", { id: s.id, at: Date.now() });       // still there at the next start: it closed APL TV
+            if (watch) unfold();                    // ~15 MB less at the refresh's peak; made again when Search opens
+            return loadSource(s, progress || function () {}, false, only).then(function () { if (watch) TV.drop("bigRefresh"); }, function (e) { if (watch) TV.drop("bigRefresh"); TV.log("refresh " + s.name + ": " + e.message); });
+        }).then(rebuild);
     }
     function sequence(items, fn) {
         return items.reduce(function (p, it) { return p.then(function () { return fn(it); }); }, Promise.resolve());
@@ -504,6 +643,8 @@
         else if (String(catId).indexOf("grp:") === 0) { var cg = chanGroupOf(catId); src = cg ? cg.ids.map(channel).filter(Boolean) : []; }
         else if (catId === "all") src = merged ? merged.live.chans.filter(function (c) { var ct = catOf(c); return (TV.pref("showAdult") || !ct.adult) && !ct.off; }) : [];
         else src = merged && !catOf({ cat: catId }).off && merged.live.byCat[catId] || [];
+        // a channel you hid: out of every list but your favorites and your own groups (you put it there)
+        if (catId !== "fav" && String(catId).indexOf("grp:") !== 0 && chanHiddenIds()) { var hc = chanHiddenIds(); src = src.filter(function (c) { return !hc[c.id]; }); }
         var out = src;
         if (TV.pref("mergeQuality") && catId !== "fav" && catId !== "recent" && String(catId).indexOf("grp:") !== 0) {
             var seen = {};
@@ -531,8 +672,14 @@
                 return copy;
             });
         }
+        // A to Z (Settings > Channel Order, issue #18): by the name you see, "Canal+ 2" before "Canal+ 10"; Recent stays by time
+        if (TV.pref("chanOrder") === "az" && catId !== "recent") out = byName(out);
         if (catId !== "fav" && catId !== "recent") groupCache[catId] = out;
         return out;
+    }
+    function byName(list) {
+        return list.map(function (c) { return { c: c, k: S.fold(c.name || "").replace(/\d+/g, function (n) { return ("0000000000" + n).slice(-10); }) }; })
+            .sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; }).map(function (x) { return x.c; });
     }
     function catOf(ch) {
         if (!merged) return {};
@@ -543,7 +690,11 @@
     function streamUrl(ch) {
         if (ch.url) return ch.url;
         var src = sourceOf(ch);
-        return src ? xUrl(src, "live", ch.sid, TV.pref("liveFormat") === "m3u8" ? "m3u8" : "ts") : "";
+        if (!src) return "";
+        var f = TV.pref("liveFormat") === "m3u8" ? "m3u8" : "ts", fm = src.account && src.account.formats;
+        // HLS by default (a Fire TV, core.js) for an account that doesn't offer it: MPEG-TS; your own choice stays as it is
+        if (f === "m3u8" && !TV.pref("liveFormatMine") && fm && fm.length && fm.indexOf("m3u8") < 0) f = "ts";
+        return xUrl(src, "live", ch.sid, f);
     }
     function sourceOf(x) { var id = x.src; var list = sources(); for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
 
@@ -605,6 +756,7 @@
     function myList() { return TV.load("mylist", []) || []; }
     function inMyList(id) { return myList().indexOf(id) !== -1; }
     function toggleMyList(id) {
+        keepVirtual(id);
         var l = myList(), i = l.indexOf(id);
         if (i === -1) l.unshift(id); else l.splice(i, 1);
         TV.save("mylist", l);
@@ -612,14 +764,42 @@
         return i === -1;
     }
 
+    /* Channels hidden by you (OK held on a channel > Hide This Channel): every quality of it, out of the channel lists,
+       the guide, Home, Recent and search. Your favorites and your own groups keep it. Settings > Hidden Channels. */
+    var chanIdsMemo = null;
+    function hiddenChans() { return TV.load("hiddenChans", {}) || {}; }
+    function chanHiddenIds() {
+        if (chanIdsMemo === null) {
+            var h = hiddenChans(), ids = {}, n = 0;
+            Object.keys(h).forEach(function (k) { (h[k].ids || [k]).forEach(function (id) { ids[id] = 1; n++; }); });
+            chanIdsMemo = n ? ids : false;
+        }
+        return chanIdsMemo;
+    }
+    function isChanHidden(ch) {
+        var ids = ch && chanHiddenIds();
+        return !!ids && (!!ids[ch.id] || !!(ch.variants && ch.variants.some(function (v) { return ids[v.id]; })));
+    }
+    function setChanHidden(ch, on) {
+        var h = hiddenChans(), ids = ch.variants ? ch.variants.map(function (v) { return v.id; }) : [ch.id];
+        Object.keys(h).forEach(function (k) { if ((h[k].ids || [k]).some(function (id) { return ids.indexOf(id) >= 0; })) delete h[k]; });
+        if (on) h[ch.id] = { t: ch.name, at: Date.now(), ids: ids };
+        TV.save("hiddenChans", h);
+        chanIdsMemo = null; groupCache = {};
+        fire("hidden");
+    }
+    function hiddenChanList() { var h = hiddenChans(); return Object.keys(h).map(function (k) { return { key: k, t: h[k].t, at: h[k].at }; }).sort(function (a, b) { return b.at - a.at; }); }
+    function unhideChan(key) { var h = hiddenChans(); delete h[key]; TV.save("hiddenChans", h); chanIdsMemo = null; groupCache = {}; fire("hidden"); }
+
     /* Titles hidden by you: every version of the title (same name and year) disappears everywhere */
     function hiddenMap() { return TV.load("hidden", {}) || {}; }
     function hideKey(x) { if (!x._hk) x._hk = (x.kind === "series" ? "s:" : "m:") + versionKey(x); return x._hk; }
     function anyTitleHidden() { if (themeCount || themesOn().length) return true; for (var k in hiddenMap()) return true; return false; }
-    function anyHidden() { return offCount > 0 || anyTitleHidden(); }
+    function anyHidden() { return offCount > 0 || anyTitleHidden() || !!chanHiddenIds(); }
     function isHidden(x) {
         if (!x) return false;
         if (offCount && catOf(x).off) return true;
+        if (!x.kind && chanHiddenIds() && chanHiddenIds()[x.id]) return true;      // a channel you hid
         if (!anyTitleHidden()) return false;
         var k = hideKey(x); return !!(hiddenMap()[k] || themeKeys[k] || catHidden(x));
     }
@@ -638,13 +818,19 @@
         ["live", "movies", "series"].forEach(function (k) { merged[k].cats.forEach(function (c) { all.push(c); n[c.group || ""] = (n[c.group || ""] || 0) + 1; }); });
         all.forEach(function (c) {
             // a code APL TV does not know, seen on a single category ("TNT| Sport"), is not a country: Other Categories
-            c.grp = c.group && (S.groupName(c.group) !== c.group || n[c.group] > 1) ? c.group : "";
+            c.grp = c.media ? c.group : c.group && (S.groupName(c.group) !== c.group || n[c.group] > 1) ? c.group : "";
             var key = catKey(c);
             c.off = key in one ? one[key] === 1 : groups.indexOf(c.grp) >= 0;
             if (c.off) offCount++;
         });
     }
     function offChanged() { applyOff(); groupCache = {}; fire("hidden"); }
+    /* A group's name in Settings and in the category lists: a country, Other Categories, or a media server */
+    function groupLabel(g) {
+        if (!g) return T("Other Categories");
+        if (g.indexOf("srv:") === 0) { var s = sourceOf({ src: g.slice(4) }); return s ? s.name || (s.type === "plex" ? "Plex" : s.type === "stremio" ? "Stremio" : s.type === "free" ? T("Public Domain Movies") : s.kind === "emby" ? "Emby" : "Jellyfin") : g.slice(4); }
+        return S.groupName(g);
+    }
     function setCatOff(c, on) {
         var one = TV.pref("hiddenCats") || {}, copy = {}, k;
         for (k in one) copy[k] = one[k];
@@ -671,7 +857,7 @@
             merged[k[0]].cats.forEach(function (c) {
                 if (c.adult && !adult) return;
                 var g = by[c.grp];
-                if (!g) { g = by[c.grp] = { id: c.grp, name: c.grp ? S.groupName(c.grp) : T("Other Categories"), cats: [], off: 0, items: 0 }; list.push(g); }
+                if (!g) { g = by[c.grp] = { id: c.grp, name: groupLabel(c.grp), cats: [], off: 0, items: 0 }; list.push(g); }
                 g.cats.push(c); g.items += c.count || 0; if (c.off) g.off++;
             });
         });
@@ -683,7 +869,7 @@
        What the phone gets: the categories of each kind in their order (hidden or not), your groups, your favorites
        and the channels' names to find them. What comes back: the same, changed. */
     function editData() {
-        var out = { v: 1, kinds: {}, groups: chanGroups(), favs: favIds(), chans: [], names: TV.pref("chanNames") || {} };
+        var out = { v: 1, kinds: {}, groups: chanGroups(), favs: favIds(), chans: [], names: TV.pref("chanNames") || {}, hidden: Object.keys(chanHiddenIds() || {}) };
         if (!merged) return out;
         var adult = TV.pref("showAdult");
         ["live", "movies", "series"].forEach(function (k) {
@@ -729,6 +915,17 @@
         }
         if (Array.isArray(d.favs)) { TV.save("favs", d.favs.map(String).slice(0, 2000)); fire("favs"); }
         if (d.names && typeof d.names === "object") TV.setPref("chanNames", cleanNames(d.names));
+        // the channels hidden on the phone (each quality is its own line there): the TV's list follows it
+        if (Array.isArray(d.hidden)) {
+            var want = {}, h = hiddenChans(), kept = {};
+            d.hidden.slice(0, 20000).forEach(function (id) { want[String(id)] = 1; });
+            Object.keys(h).forEach(function (key) {
+                var ids = (h[key].ids || [key]).filter(function (id) { return want[id]; });
+                if (ids.length) { kept[key] = { t: h[key].t, at: h[key].at, ids: ids }; ids.forEach(function (id) { delete want[id]; }); }
+            });
+            Object.keys(want).forEach(function (id) { var c = channel(id); kept[id] = { t: c ? c.name + (c.q ? " " + c.q : "") : id, at: Date.now(), ids: [id] }; });
+            TV.save("hiddenChans", kept); chanIdsMemo = null;
+        }
         rebuild();
         return true;
     }
@@ -782,7 +979,7 @@
         return Promise.all(on.map(function (t) {
             return Promise.all([TV.meta.themeTitles(t, "movie"), TV.meta.themeTitles(t, "tv")]).then(function (l) {
                 var both = l[0].concat(l[1]);
-                return Promise.all([findTitles("movies", both), findTitles("series", both)]);
+                return Promise.all([findTitles("movies", both, true), findTitles("series", both, true)]);
             }).then(function (r) { r[0].concat(r[1]).forEach(function (x) { setThemeKey(hideKey(x), t); }); });
         })).then(function () {
             groupCache = {};
@@ -819,6 +1016,7 @@
     /* Resume points: id -> { pos, dur, at, item id, series episode } (seconds) */
     function resumes() { return TV.load("resume", {}) || {}; }
     function setResume(id, info) {
+        if (info && info.item) keepVirtual(info.item);
         var r = resumes();
         if (!info) delete r[id];
         else { info.at = Date.now(); r[id] = info; }
@@ -923,6 +1121,7 @@
                 if (seen[e.item] || !merged) return;
                 seen[e.item] = 1;
                 var it = (kind !== "series" && merged.movies.byId[e.item]) || (kind !== "movies" && merged.series.byId[e.item]);
+                if (!it) { var v = virtualById(e.item); if (v && (kind === "series" ? v.kind === "series" : kind === "movies" ? v.kind === "movie" : true)) it = v; }
                 if (it && !isHidden(it)) out.push(it);
             });
         return out.slice(0, 80);
@@ -934,8 +1133,8 @@
             var e = r[k];
             if (!e || !e.item || e.manual) return;
             // a series whose episode is over: its next episode waits here ("up next")
-            if (!e.upNext && (e.pos < 60 || e.done || (e.dur && e.pos > e.dur * 0.94))) return;
-            var it = (merged && (merged.movies.byId[e.item] || merged.series.byId[e.item]));
+            if (!e.upNext && (e.pos < 60 || e.done || finished(e.pos, e.dur, !e.series && !e.ep))) return;
+            var it = (merged && (merged.movies.byId[e.item] || merged.series.byId[e.item])) || virtualById(e.item);
             if (it && !isHidden(it)) out.push({ item: it, resume: e, key: k });
         });
         var seen = {};
@@ -1027,19 +1226,66 @@
         });
         return idxWaiting[kind];
     }
-    /* TMDB titles (t: title, o: original title, y: year) found in your catalog, in the same order */
-    function findTitles(kind, list) {
+    /* A TMDB title your playlist doesn't have, when your Stremio addons have a stream for it that plays here
+       (js/stremio.js asks them in the background): a card of its own, played from Stremio. The same object each time,
+       and kept once played or put in My List, so Continue Watching and My List find it after a restart. */
+    var virt = {}, virtKept = TV.load("virtItems", {}) || {};
+    function virtualOf(kind, r, ask) {
+        var S2 = TV.stremio, a = S2 && S2.account(), type = kind === "series" ? "series" : "movie";
+        if (!a || !r || !r.id) return null;
+        var known = S2.knownHas(type, r.id);
+        if (known === null && ask) S2.wantHas(type, r.id);
+        if (!known) return null;
+        var id = a.id + (type === "series" ? "|st" : "|mt") + r.id;
+        if (virt[id]) return virt[id];
+        var x = { src: a.id, kind: type, name: r.t || r.o, title: r.t || r.o, year: r.y || 0, poster: "", cat: a.id + ":tmdb", rating: 0, added: 0,
+                  tmdb: String(r.id), _ref: { id: r.id, t: r.t, o: r.o, y: r.y }, virtual: true, id: id };
+        if (type === "series") x.seriesId = "tmdb:" + r.id;
+        else { x.sid = "tmdb:" + r.id; x.url = "stremio:" + a.id + ":movie:" + encodeURIComponent("tmdb:" + r.id); }
+        virt[id] = x;
+        return x;
+    }
+    function keepVirtual(id) {
+        var x = virt[id];
+        if (!x || virtKept[id]) return;
+        var k = Object.keys(virtKept);
+        if (k.length > 300) delete virtKept[k[0]];
+        virtKept[id] = { src: x.src, kind: x.kind, name: x.name, title: x.title, year: x.year, tmdb: x.tmdb, seriesId: x.seriesId, sid: x.sid, url: x.url, _ref: x._ref };
+        TV.save("virtItems", virtKept);
+    }
+    function virtualById(id) {
+        if (virt[id]) return virt[id];
+        var k = virtKept[id];
+        if (!k || !TV.stremio || !TV.stremio.account()) return null;
+        var x = {}; Object.keys(k).forEach(function (f) { x[f] = k[f]; });
+        x.id = id; x.virtual = true; x.poster = ""; x.cat = x.src + ":tmdb"; x.rating = 0; x.added = 0;
+        virt[id] = x;
+        return x;
+    }
+    /* TMDB titles (t: title, o: original title, y: year) found in your catalog, in the same order. With a Stremio account,
+       the ones your playlist misses too when your addons play them (only: never, for hiding themes). */
+    var ASK_PER_LIST = 25;
+    function findTitles(kind, list, only) {
         return titleIndex(kind).then(function (idx) {
-            var out = [], used = {};
+            var out = [], used = {}, asked = 0;
             list.forEach(function (r) {
                 var kt = titleKey(r.t), ko = titleKey(r.o);
                 var cands = (kt.length > 1 && idx[kt] || []).concat(ko !== kt && ko.length > 1 && idx[ko] || []), hits = [];
                 cands.forEach(function (x) {
                     if (used[x.id]) return;
                     if (r.y && x.year && Math.abs(x.year - r.y) > 1) return;
+                    // the provider says which TMDB title it is: another film of the same name is not this one (#61: Lady and
+                    // the Tramp of 1955 opened the 2019 remake from its director's row)
+                    if (r.id && x.tmdb && +x.tmdb !== +r.id) return;
                     used[x.id] = 1; hits.push(x);
                 });
-                if (!hits.length) return;
+                if (!hits.length) {
+                    if (only) return;
+                    var v = virtualOf(kind, r, asked < ASK_PER_LIST);
+                    if (TV.stremio && TV.stremio.knownHas(kind === "series" ? "series" : "movie", r.id) === null) asked++;
+                    if (v && !used[v.id]) { used[v.id] = 1; out.push(v); }
+                    return;
+                }
                 hits.sort(function (a, b) { return (catOf(b).lang === TV.lang ? 1 : 0) - (catOf(a).lang === TV.lang ? 1 : 0); });
                 hits.forEach(function (x) { x._ref = r; out.push(x); });
             });
@@ -1048,7 +1294,7 @@
     }
 
     /* A genre: its popular titles found in your catalog, one card per title */
-    var genreLists = {}, genreLoading = {};
+    var genreLists = {}, genreLoading = {}, listSrc = {};
     function oneCardPerTitle(found) {
         var byRef = {}, reps = [];
         found.forEach(function (x) {
@@ -1063,6 +1309,7 @@
         if (genreLists[k]) return Promise.resolve(genreLists[k]);
         if (genreLoading[k]) return genreLoading[k];
         genreLoading[k] = TV.meta.genreTitles(kind === "movies" ? "movie" : "tv", gid).then(function (list) {
+            listSrc["genre|" + k] = { kind: kind, list: list };
             return findTitles(kind, list).then(function (found) {
                 genreLists[k] = oneCardPerTitle(found);
                 delete genreLoading[k];
@@ -1074,6 +1321,39 @@
         return genreLoading[k];
     }
 
+    /* Classic Movies: EVERY movie of your catalog from 1975 or before (the year in its name, or the one the provider
+       gives). The best-known ones first (TMDB's classics found in your catalog, which also brings the ones whose
+       name has no year), then all the others, newest first. */
+    var CLASSIC_UNTIL = 1975, oldMovies = null;
+    function yearOf(v) { var y = parseInt(String(v || "").slice(0, 4), 10); return y > 1880 && y <= new Date().getFullYear() + 1 ? y : 0; }
+    function classicMovies(part, ok) {
+        var famous = genreLists["movies:x:classic"], seen = {}, out = [];
+        if (!famous) genreItems("movies", "x:classic");
+        (famous || []).forEach(function (x) {
+            if (!ok(x)) return;
+            out.push(x);
+            (x.versions || [x]).forEach(function (v) { seen[v.id] = 1; });
+        });
+        if (!oldMovies) oldMovies = part.items.filter(function (x) { return x.year > 0 && x.year <= CLASSIC_UNTIL; });
+        var rest = groupVersions(oldMovies.filter(function (x) { return !seen[x.id] && ok(x); }));
+        rest.sort(function (a, b) { return (b.year - a.year) || (b.added - a.added); });
+        return out.concat(rest);
+    }
+
+    /* Your Stremio addons play new titles of these lists: the lists are made again (in place, no "finding…" on screen) */
+    function remakeLists() {
+        Object.keys(listSrc).forEach(function (key) {
+            var s = listSrc[key], parts = key.split("|"), what = parts[0], k = parts.slice(1).join("|");
+            findTitles(s.kind, s.list).then(function (found) {
+                if (what === "genre") genreLists[k] = oneCardPerTitle(found);
+                else if (what === "trend") trendLists[k] = oneCardPerTitle(found);
+                else if (what === "top") topLists[k] = oneCardPerTitle(found);
+            });
+        });
+        setTimeout(function () { fire("genre"); fire("trend"); fire("top"); fire("virtual"); }, 400);
+    }
+    if (TV.stremio && TV.stremio.onHas) TV.stremio.onHas(remakeLists);
+
     /* "Top Rated": weighted by the number of votes (meta.js), found in your catalog */
     var topLists = {}, topLoading = {};
     function topRatedItems(kind) {
@@ -1084,6 +1364,7 @@
                 var m = kind === "movies" ? 3000 : 1000, C = 7.0;
                 list.forEach(function (r) { r.wr = (r.v * r.n + C * m) / (r.n + m); });
                 list.sort(function (a, b) { return b.wr - a.wr; });
+                listSrc["top|" + kind] = { kind: kind, list: list };
                 return findTitles(kind, list).then(function (found) {
                     // One card per title: its other versions (another language, 4K…) behind it
                     var byRef = {}, reps = [];
@@ -1108,6 +1389,7 @@
         if (!trendLoading[kind] && TV.meta && TV.meta.enabled()) {
             trendLoading[kind] = true;
             TV.meta.trending(kind === "movies" ? "movie" : "tv").then(function (list) {
+                listSrc["trend|" + kind] = { kind: kind, list: list };
                 return findTitles(kind, list).then(function (found) {
                     trendLists[kind] = oneCardPerTitle(found);
                     trendLoading[kind] = false;
@@ -1134,6 +1416,7 @@
             var tr = trendingItems(kind);
             return tr ? tr.filter(ok) : [];
         }
+        if (catId === "g:x:classic" && kind === "movies") return classicMovies(part, ok);
         if (String(catId).indexOf("g:") === 0) {
             var gl = genreLists[kind + ":" + catId.slice(2)];
             if (gl) return gl.filter(ok);
@@ -1145,7 +1428,7 @@
             if (top) return top.filter(ok);
             return [];                       // a second, while the list is being found
         }
-        if (catId === "mylist") return myList().map(function (id) { return part.byId[id]; }).filter(Boolean);
+        if (catId === "mylist") return myList().map(function (id) { var v; return part.byId[id] || ((v = virtualById(id)) && (v.kind === "series") === (kind === "series") ? v : null); }).filter(Boolean);
         if (catId === "all") return part.items.filter(ok);
         return hid ? (part.byCat[catId] || []).filter(ok) : (part.byCat[catId] || []);
     }
@@ -1158,7 +1441,7 @@
     }
     function vodInfo(item) {
         var src = sourceOf(item);
-        if (isMedia(src) && TV.media && item.kind === "movie") return Promise.resolve(TV.media.info(item));
+        if (isMedia(src) && modOf(src) && item.kind === "movie") return Promise.resolve(modOf(src).info(item));
         if (!src || src.type !== "xtream" || item.kind !== "movie") return Promise.resolve(null);
         return xApi(src, "get_vod_info", "vod_id=" + item.sid).catch(function () { return null; });
     }
@@ -1173,7 +1456,7 @@
         var src = sourceOf(item);
         if (!src) return Promise.resolve({ seasons: {}, info: {} });
         if (src.type === "stalker" && TV.stalker) return TV.stalker.seriesInfo(src, item);
-        if (isMedia(src) && TV.media) return TV.media.seriesInfo(src, item);
+        if (isMedia(src) && modOf(src)) return modOf(src).seriesInfo(src, item);
         return xApi(src, "get_series_info", "series_id=" + item.seriesId).then(function (j) {
             var seasons = {};
             var eps = j && j.episodes || {};
@@ -1197,12 +1480,48 @@
         return t.replace(/^[\s\-:|.]+/, "").trim();
     }
 
+    /* Each title's searchable form, made once and kept on it (#40: every letter typed folded the 174,000 titles of an
+       account again, seconds each on a Fire TV 4K Max, and its keyboard froze). Made ahead, a slice at a time, when
+       Search opens (prefold). */
+    function folded(x) {
+        var n = x.title || x.name, o = x.orig || "";
+        if (x._fn !== n || x._fo !== o) { x._f = S.fold(n) + (o ? " " + S.fold(o) : ""); x._fn = n; x._fo = o; }      // a channel you renamed: found by both names
+        return x._f;
+    }
+    var prefolding = null;
+    function prefold() {
+        if (prefolding || !merged) return;
+        var lists = [merged.live.chans, merged.movies.items, merged.series.items], li = 0, i = 0, t0 = Date.now(), m = merged;
+        var me = prefolding = {};
+        (function slice() {
+            if (prefolding !== me) return;                                 // let go (unfold): made again next time
+            if (m !== merged) { prefolding = null; return; }               // a new catalog: started again next time
+            var end = Date.now() + 25;
+            while (li < lists.length && Date.now() < end) {
+                var l = lists[li];
+                for (var k = 0; k < 200 && i < l.length; k++) folded(l[i++]);
+                if (i >= l.length) { li++; i = 0; }
+            }
+            if (li < lists.length) { setTimeout(slice, 0); return; }
+            prefolding = null;
+            TV.log("search ready: " + (lists[0].length + lists[1].length + lists[2].length) + " titles in " + (Date.now() - t0) + " ms");
+        })();
+    }
+    /* The searchable forms let go (a big account's full refresh: its memory peak closed Samsung TVs, crash report
+       #44 with 290,000 titles, and these forms are some 15 MB of it) */
+    function unfold() {
+        if (!merged) return;
+        prefolding = null;
+        [merged.live.chans, merged.movies.items, merged.series.items].forEach(function (l) {
+            for (var i = 0; i < l.length; i++) if (l[i]._f) l[i]._f = l[i]._fn = l[i]._fo = undefined;
+        });
+    }
     function search(q, limit) {
         q = S.fold(q);
         if (!q || !merged) return { live: [], movies: [], series: [] };
         var words = q.split(" "), adult = TV.pref("showAdult"), hid = anyHidden();
-        function match(name, also) {
-            var f = S.fold(name) + (also ? " " + S.fold(also) : "");             // a channel you renamed: found by both names
+        function match(x) {
+            var f = folded(x);
             for (var i = 0; i < words.length; i++) if (f.indexOf(words[i]) === -1) return false;
             return true;
         }
@@ -1210,7 +1529,7 @@
             var out = [];
             for (var i = 0; i < arr.length && out.length < (limit || 40); i++) {
                 var x = arr[i];
-                if ((adult || !catOf(x).adult) && match(x.title || x.name, x.orig) && (!hid || !isHidden(x))) out.push(x);
+                if ((adult || !catOf(x).adult) && match(x) && (!hid || !isHidden(x))) out.push(x);
             }
             return out;
         }
@@ -1235,8 +1554,18 @@
 
     restoreThemes();            // the titles already known for your hidden themes, before anything is drawn
     TV.data = {
-        sources: sources, enabledSources: enabledSources, setSourceEnabled: setSourceEnabled, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
-        loadSource: loadSource, start: start, refresh: refresh, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
+        // the User Agent you gave a playlist (Settings), for the requests and streams of its server
+        uaOfHost: function (h) {
+            var l = sources();
+            for (var i = 0; i < l.length; i++) {
+                var s = l[i], m = !s.off && s.ua && /^https?:\/\/([^\/?#]+)/i.exec(String(s.server || s.url || ""));
+                if (m && m[1].toLowerCase() === h) return s.ua;
+            }
+            return "";
+        },
+        sources: sources, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
+        loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
+        stillComing: function (id) { return !!behind[id]; },
         catalog: function () { return merged; },
         channelsIn: channelsIn, channelsNamed: channelsNamed, channel: channel, streamUrl: streamUrl, catOf: catOf, sourceOf: sourceOf,
         favIds: favIds, isFav: isFav, toggleFav: toggleFav, favChannels: favChannels, moveFav: moveFav,
@@ -1245,7 +1574,7 @@
         myList: myList, inMyList: inMyList, toggleMyList: toggleMyList,
         setResume: setResume, resumeOf: resumeOf, continueWatching: continueWatching, isDone: isDone, watched: watched, markWatched: markWatched, recentlyWatched: recentlyWatched,
         forget: forget, resumeChanged: resumeChanged, syncResumes: syncResumes, serverHas: serverHas,
-        isHidden: isHidden, setHidden: setHidden, preferVersion: preferVersion, setCatOff: setCatOff, setGroupOff: setGroupOff, editData: editData, renameChannel: renameChannel, applyPhoneEdit: applyPhoneEdit, offGroups: offGroups, offCats: offCats, hiddenList: hiddenList, unhide: unhide, versionKey: versionKey,
+        isHidden: isHidden, setHidden: setHidden, preferVersion: preferVersion, setCatOff: setCatOff, setGroupOff: setGroupOff, groupLabel: groupLabel, editData: editData, renameChannel: renameChannel, applyPhoneEdit: applyPhoneEdit, offGroups: offGroups, offCats: offCats, hiddenList: hiddenList, unhide: unhide, isChanHidden: isChanHidden, setChanHidden: setChanHidden, hiddenChanList: hiddenChanList, unhideChan: unhideChan, versionKey: versionKey,
         buildThemes: buildThemes, checkTheme: checkTheme, themesOn: themesOn, catNameHidden: catNameHidden,
         itemsIn: itemsIn, vodUrl: vodUrl, vodInfo: vodInfo, seriesInfo: seriesInfo, search: search,
         xApi: xApi, parseM3U: parseM3U, pack: pack, unpack: unpack, findTitles: findTitles, titleIndex: titleIndex, genreItems: genreItems,

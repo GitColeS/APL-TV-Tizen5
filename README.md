@@ -1,16 +1,13 @@
-# APL TV for Tizen 5 (unofficial fork)
+# APL TV for Tizen 5
 
-An unofficial fork of [Knikt/APL-TV](https://github.com/Knikt/APL-TV) so the Samsung app also runs on **2019 TVs (Tizen 5.0)**. Everything else is the original app; credit for it goes to its author. The original MIT license is kept (see `LICENSE`).
+This fork of [Knikt's APL TV](https://github.com/Knikt/APL-TV) adds support for Samsung TVs running Tizen 5.0, including the 2019 Q60R.
 
-What this fork changes:
-- `config.xml` accepts Tizen 5.0 (`required_version="5.0"`).
-- **Spacing:** Chromium 63 (Tizen 5) has no flex `gap`. `app/css/tizen5-patch.css` adds the margins the generated fallback misses (text next to an element, wrapped lists, a few grids), and `app/js/tizen5-patch.js` shows the header bar again when the focus returns to the tab bar on a page without a banner.
-- **Pluto TV audio:** the Pluto TV playlists list their audio twice (inside the video and as a separate stream) and AVPlay on Tizen 5 plays no sound from the separate one. The helper service (`service/service.js`, route `/hls.m3u8`) serves the same playlist without it, for Pluto TV streams only.
-- **Old Node:** the helper of a Tizen 5 TV runs Node 4.4, which lacks `http.get(url, options, callback)`, the global `URL` and `Buffer.alloc`; the helper's `get()` (guide, ratings, playlists) and the timeshift reader are changed to work there.
-- **Settings > Tizen 5 diagnostics** (off by default): short notes about the Pluto TV route, readable on the home network while it is on.
-- Automatic updates come from this repository (`app/js/boot.js`), not from the original one.
+- The Samsung package accepts Tizen 5.0. The helper supports its Node 4.4 runtime, and the UI has spacing fallbacks for Chromium 63.
+- The Pluto TV audio workaround uses the audio already in the video on Tizen 5. Multiview is disabled on these TVs.
+- **Settings › Tizen 5 Diagnostics** is off by default. When enabled, read the app and Pluto TV helper logs at `http://<tv-ip>:<helper-port>/hls-debug` on your home network. The default port is 8765.
+- Automatic updates come from this fork and wait for playback to finish. A manual check lets you choose **Later** or **Restart Now**.
 
-Tested on a Samsung Q60R (2019) and with [tizen-sim](https://github.com/lucaskfp/tizen-sim) on Chromium 63. This repository contains no playlists, channels, keys or accounts: you add your own sources, as in the original.
+Upgrading from an older fork build to 1.4.17 requires installing the fork's newly signed Tizen package over the existing app once. The helper lives in the installed package. Use the same signing profile to keep your playlists and settings.
 
 ---
 
@@ -27,7 +24,7 @@ Created by **Knikt** (Gero Corp.), the maker of [APL Launcher](https://github.co
 
 ![APL TV: Home, a title's page, Live TV and the player](docs/images/home.jpg)
 
-[Sports](#new-in-11-sports) · [Features](#features) · [Screenshots](#screenshots) · [Your TV](#samsung-lg-or-android) · [Install](#install) · [Add your playlist](#add-your-playlist) · [APL Launcher](#from-the-maker-of-apl-launcher) · [Privacy](#privacy-and-security) · [Français](README.fr.md)
+[Sports](#sports) · [Features](#features) · [Screenshots](#screenshots) · [Your TV](#samsung-lg-or-android) · [Install](#install) · [Add your playlist](#add-your-playlist) · [APL Launcher](#from-the-maker-of-apl-launcher) · [Privacy](#privacy-and-security) · [Français](README.fr.md)
 
 </div>
 
@@ -35,7 +32,22 @@ Created by **Knikt** (Gero Corp.), the maker of [APL Launcher](https://github.co
 
 > **APL TV is only a player.** It comes with no channels, no playlists and no provider: you add your own. Only use it with content you have the right to watch.
 
-## New in 1.1: Sports
+## What's new
+
+- **Stalker portals, big ones too.** The portal's address and a MAC address: the channels and the newest titles of every category in seconds, the rest in the background, kept even if you close APL TV. Series a portal files among its movies show in Series with all their seasons and episodes. Movies from servers that only let a MAG box in play through APL TV's helper, on Samsung and LG.
+- **Stremio in the Versions.** Link your Stremio account with a code: the streams of your addons show in each movie's and episode's Versions, next to your playlist's. On Samsung, torrents play through the Stremio app's own engine.
+- **Public domain movies.** 2,700 movies, shorts and cartoons free of rights, from the Internet Archive and Wikimedia Commons, in Movies.
+- **Send a Report.** When something doesn't work, Settings › About › Send a Report sends the developer what APL TV just did and shows a code to give on GitHub. After an unexpected stop, the next start offers to send a crash report. Never without your OK.
+- **Subtitles with their names.** On Samsung, when the TV gives no language for an .mkv file's subtitles, APL TV reads their language and name from the file itself ("English SDH", "Forced"…).
+- **Trailers.** A Trailer button on each movie's and series' page, in your language first, played inside the app.
+- **Playlists on and off.** Turn a playlist off and its channels, movies and series leave APL TV; turn it on and they come back as they were. Its subscription's end date shows, and how far a big portal's loading has got.
+- **Keep the channel in the guide.** The channel you were watching plays on behind the TV guide while you look at the others.
+- **In Spanish and Italian**, Italian thanks to @beLikeJo.
+- **Light Mode on Android TV and Fire TV**, for devices with 1 GB of memory.
+
+Every change, version by version, is in [Releases](../../releases).
+
+## Sports
 
 ![Sports: your team's next match, with a photo of its stadium](docs/images/sports.jpg)
 
@@ -54,20 +66,23 @@ A whole tab for sports, in the style of Apple TV and Apple Sports: live scores, 
 | ![Results](docs/images/sports-results.jpg) **Results:** your teams first, then each day, competition by competition. | ![A match's page](docs/images/sports-match.jpg) **A match's page:** the score, the video summary, stats, lineups and the table. |
 | ![Calendar](docs/images/sports-calendar.jpg) **Calendar:** your competitions day by day, a star when your team plays. | ![Favorites](docs/images/sports-favorites.jpg) **Favorites:** sports, competitions, clubs and national teams. |
 
-Also new in 1.1: give channels your own names, the provider's replay in the TV guide, genres in one list in Movies and Series, an Arabic search keyboard, Polish, and your watch progress synced with Jellyfin and Emby.
 
 ## Features
 
 The same app on every TV: same look, same features, same updates.
 
-- **Sports.** Live scores, your teams, the channels of your playlist that show each match, official video summaries played in the app, results, a calendar (see [above](#new-in-11-sports)).
+- **Sports.** Live scores, your teams, the channels of your playlist that show each match, official video summaries played in the app, results, a calendar (see [above](#sports)).
 - **Home, Apple TV style.** A large featured title from what everyone watches this week (backdrop, title logo, age rating, IMDb rating, plot), then Continue Watching, Up Next for your series, Favorite Channels with what's on now, My List, Trending Movies and Series, new releases, Top Rated and genre rows (anime, K-drama, studios like Ghibli or Pixar, series from Netflix, HBO…).
 - **Live TV.** The channel you are on plays full screen behind the interface, with its programme, time left and what comes next. Categories (Favorites, Recent, your own groups, then your provider's, your language first, and all of them in a list by country), number keys, previous channel, and the 4K / FHD / HD versions of one channel on one card. Hold OK on a channel to add it to a group of your own, to choose its TV guide or to **rename it** (your name shows everywhere and stays when your playlist updates). **Pause a live channel and go back in it** (timeshift): APL TV keeps the channel from the moment you pause, up to an hour, then ◀ ▶ move 10 s back or forward, and ▲ then OK on **Back to Live** (or Stop) catches up.
+- **Stalker portals (MAG / Ministra).** The portal's address and a MAC address. The channels and the newest titles come in seconds and the rest in the background; series filed among the movies go to Series; a portal that only lets a MAG box into its movies is played through APL TV's helper (Samsung, LG).
+- **Stremio.** Your account linked with a code: your addons' streams in each title's Versions, your addons managed in Settings. Torrents play on Samsung through the Stremio app's engine; elsewhere they need a Stremio streaming server on your network.
+- **Public domain movies.** Settings › Add a Playlist › Public Domain Movies: 2,700 titles free of rights, one press, nothing to type.
 - **Your own media server.** Jellyfin and Emby (the server's address, your user name and password) and Plex (a code you type on plex.tv/link): your movies and series, one category per library, with the server's pictures and plots, played straight from the server. Each server gets **its own tab** after Series (Plex, Jellyfin, Emby), like Home with only that server: its newest titles, Continue Watching, Recently Added and a row per library. Its libraries are also categories in Movies and Series. With Jellyfin and Emby, where you stopped and what you watched sync both ways with the server.
-- **TV guide** as a grid, from your provider's XMLTV guide (or Xtream's short guide), with epg.pw and iptv-epg.org for channels without one. A switch turns it off on a slow TV.
+- **TV guide** as a grid, from your provider's XMLTV guide (or Xtream's short guide), with epg.pw and iptv-epg.org for channels without one, and **your own guides** (Settings › TV Guide › Your Guides: the address of an XMLTV guide, .xml or .xml.gz) for the channels the others miss. A switch turns it off on a slow TV.
 - **The provider's replay (catch-up).** When your provider keeps a channel's past programmes (Xtream's archive, or the catch-up tags of an M3U playlist), they carry a small replay mark in the TV guide: OK plays one, from its start, with pause and seeking. While you watch such a channel, its menu has Start Over.
 - **Movies and series.** New, Top Rated, My List, then the genres (horror, comedy, anime, studios…) and your provider's categories in one list, covers with their IMDb rating, and a page for each title: the real plot in your language (TMDB), seasons and episodes with the ones you watched ticked, the movie's saga, More Like This from your own catalog, the director and the cast, and a page for each actor. Versions of one title (languages, 4K) are grouped together: the one in your language in the best quality your screen shows is picked, and the one you choose is remembered. A Sort button (recently added, A to Z, year, rating).
 - **The player.** Subtitles and Audio menus during playback (movies, series and live channels), OpenSubtitles download with a delay adjustment (never chosen by default), subtitle style, precise seeking (10 s steps, faster when you hold), previous and next episode, a next episode card with a picture that spoils nothing, a sleep timer, Picture Size (fit, fill the screen, original shape), Stream Info (resolution, codec, bitrate, frame rate, sound, connection speed, buffer, dropped frames) and Quality (the 4K / FHD / HD versions of a channel, or the qualities of a stream that has several). Streams with several qualities start at the best one. The Audio menu can make the language you are hearing the one movies and series start in. When a movie or an episode has no sound in your language but another version of it does (VF, MULTI…), APL TV offers to switch to it, at the same moment. Nothing plays by itself unless you turn Autoplay on. On Android, a sound delay (AV sync) from -1000 to +1000 ms. Subtitles and audio tracks are named in your language.
+- **Subtitles that sync themselves.** OpenSubtitles' subtitles made from your very file come first ("Made for this file"), subtitles timed on a copy at another speed are stretched to your video, and Sync to a Line sets the delay: OK the moment you hear the line shown.
 - **Pick up where you left off.** When APL TV opens, it offers the movie or episode you were watching at the minute you stopped, or the last channel.
 - **Screen protection for OLED screens.** APL TV knows when it runs on an OLED TV (LG says so itself; Samsung, Sony and Philips OLED sets by their model) and protects it from burn-in: the interface moves a few pixels every 2 minutes, and after 5 minutes without the remote while nothing plays, a screen saver shows pictures from your catalog, slowly moving, with the time in a corner that changes every few minutes. Settings › Screen Protection (Automatic, On, Off).
 - **Age ratings in your country's own scale** (France -12 / -16, United States PG-13 / R, Germany FSK 16…), converted from nearby countries when yours has none.
@@ -76,8 +91,10 @@ The same app on every TV: same look, same features, same updates.
 - **Search** across channels, movies and series with an on-screen keyboard laid out like a computer's (AZERTY in French, QWERTY otherwise, in alphabetical order, or Arabic), or the TV's own keyboard (Gboard on Android TV). Accents and case don't matter.
 - **Voice with Alexa.** The small [APL TV skill](alexa-skill/) brings your searches and channels to APL TV on any TV: "Alexa, ask APL TV to search Dragon Ball movies" and the results are on screen; "Alexa, ask APL TV to put on M6" and the channel starts. On Samsung, the screen's own Alexa also reaches APL TV directly for "Alexa, pause", play, skip and next episode.
 - **Set up from your phone.** The TV shows a QR code; your phone opens a page served by the TV itself on your Wi-Fi (no outside website), protected by a one-time code. The remote works too. Your phone can also **edit your playlist**: hide and order your categories, make your groups of channels, order your favorites and rename channels, then send it all to the TV (Settings › Edit on Your Phone).
+- **Classic Movies and the platforms.** Classic Movies (every movie of your playlist from 1975 or before), The 70s, 80s and 90s, Classic Series, and rows for Netflix, Apple TV, Prime Video, Disney+, HBO Max, Paramount+ and Canal+, as each service has them in your country. Settings › Display › Sports Tab hides Sports.
+- **Send a Report and crash reports.** Settings › About › Send a Report, and a report offered after an unexpected stop: the last lines of APL TV's log, the TV's model and the app's version, never a password or a provider's address.
 - **Automatic updates.** APL TV checks this repository every 6 hours and updates itself (code, look, texts), then restarts when nothing is playing. Your playlists and settings stay. Each TV only takes the updates that are ready for it; when its installed part changes, it asks once for a new install. Settings › Updates.
-- English, French and Polish (it follows the TV's language).
+- English, French, Spanish, Polish and Italian (it follows the TV's language).
 
 ## Screenshots
 
@@ -102,15 +119,33 @@ The screenshots use demo content only: open movies from the Blender Foundation (
 | Multiview (several channels) | Yes | Not yet | No |
 | APL Launcher's Top Shelf | Yes | No (APL Launcher is for Samsung) | No |
 | Remote | Every key | Every key; the Magic Remote's pointer is not used yet | Every key |
-| Subtitles inside the video | Yes | Yes, drawn by the TV | Yes |
+| Subtitles inside the video | Yes, their names read from the .mkv file when the TV gives none | Yes, drawn by the TV | Yes |
 | Pause live TV (timeshift) | Yes | Yes | Yes |
 | The provider's replay (catch-up) | Yes | Yes | Yes |
 | Sports, video summaries in the app | Yes | Yes | Yes |
 | Sound delay (AV sync) | The TV's own sound settings | The TV's own sound settings | Yes, in APL TV |
 | Plex, Jellyfin, Emby | Yes | Yes | Yes |
-| Tested on | Smart Monitor M8 (Tizen 9) | OLED G5 (webOS 25) | Android TV 14 (emulator) |
+| Stalker portals | Yes | Yes | Yes |
+| A portal's movies for MAG boxes only | Yes, through APL TV's helper | Yes, through APL TV's helper | Not yet |
+| Stremio | Yes, torrents through the Stremio app | Yes; torrents need a Stremio streaming server | Yes; torrents need a Stremio streaming server |
+| Light Mode (1 GB of memory) | No | No | Yes |
 
 Tell us in an [issue](../../issues/new/choose) how it runs on yours: the form asks for your TV, and each issue and pull request gets the label of its TV. Issues for [Samsung](../../issues?q=is%3Aissue+label%3Asamsung), [LG](../../issues?q=is%3Aissue+label%3Alg-webos), [Android TV](../../issues?q=is%3Aissue+label%3Aandroid-tv); pull requests for [Samsung](../../pulls?q=is%3Apr+label%3Asamsung), [LG](../../pulls?q=is%3Apr+label%3Alg-webos), [Android TV](../../pulls?q=is%3Apr+label%3Aandroid-tv).
+
+### Reported to work
+
+What people told us about their own TVs, in issues and on Reddit. Tell us about yours.
+
+| TV | System | What works | Known issues |
+|---|---|---|---|
+| Samsung Smart Monitor M8 | Tizen 9 | Everything (the developer's own screen) | |
+| Samsung QE65S90C | Tizen 7 | Playlists, movies and series; subtitle names from .mkv files | |
+| Samsung Q70C | Tizen 7 | Playlists, live TV | Before the helper could take another port, "helper unavailable" ([#22](../../issues/22)) |
+| Samsung Freestyle+ (projector) | Tizen | Installed and running | |
+| LG OLED G5 | webOS 25 | Everything (the developer's own screen) | |
+| LG 43UR7500PSC | webOS 23 | A big Stalker portal: live TV, movies and series, through APL TV's helper for its MAG-only movies | |
+| Fire TV Stick (3rd gen), 1 GB | Fire OS 7 | Live TV and movies, with Light Mode | |
+| Fire TV Stick 4K Plus | Fire OS | Live TV and movies | MP2 sound has no decoder ([#33](../../issues/33)) |
 
 Optional on every TV, but recommended: a free [TMDB API key](https://www.themoviedb.org/settings/api) for posters, plots, cast, age ratings, Trending and More Like This. Without one APL TV still plays everything, with your provider's covers. Type it in APL TV › Settings › TMDB Key.
 
@@ -222,8 +257,9 @@ If you like APL TV, have a look at APL Launcher, and a star on either repository
 ## Privacy and security
 
 - Your playlists and accounts stay on the TV, in APL TV's own storage. They are only sent to your provider, and never written in logs.
-- APL TV only talks to your provider, to TMDB and Stremio's Cinemeta (to look titles up), to IMDb's public datasets (the ratings file, once a day), to the guide sources, to OpenSubtitles through Stremio's public add-on (only when you look for subtitles), to your own Jellyfin, Emby or Plex server (and plex.tv to link Plex) if you add one, for Sports to ESPN's public scoreboards, 365Scores, the LFP and Wikipedia, and to YouTube (to find the official video summaries, and its embedded player from youtube-nocookie.com when you watch one), to GitHub every 6 hours to look for an update (Settings › Updates turns it off), and, only if you turn on the Alexa skill, to your private ntfy.sh topic (the searched words only).
+- APL TV only talks to your provider, to TMDB and Stremio's Cinemeta (to look titles up), to IMDb's public datasets (the ratings file, once a day), to the guide sources, to OpenSubtitles through Stremio's public add-on (only when you look for subtitles), to your own Jellyfin, Emby or Plex server (and plex.tv to link Plex) if you add one, for Sports to ESPN's public scoreboards, 365Scores, the LFP and Wikipedia, and to YouTube (to find the official video summaries, and its embedded player from youtube-nocookie.com when you watch one), to GitHub every 6 hours to look for an update (Settings › Updates turns it off), and, only if you turn on the Alexa skill, to your private ntfy.sh topic (the searched words only), to Stremio and your Stremio addons if you link a Stremio account, to the Internet Archive and Wikimedia Commons if you add the Public Domain Movies, and to APL TV's crash relay only when you send a report (below).
 - The helper on the TV (port 8765) only answers APL TV itself, and the phone pages while their code is shown. A channel you pause is kept in the TV's temporary memory and deleted when you go back to live. Websites opened in the TV's browser are refused. The code is random, changes each time, and too many wrong codes close it.
+- Crash reports: if APL TV stopped unexpectedly, the next start asks whether to send a report to its developer (Send, Always Send, Show the Report, Don't Send; Settings › About › Crash Reports to change it). The report holds the last lines of APL TV's log, the TV's model and the app's version, never a password or a provider's address. It goes through APL TV's small relay on Cloudflare ([tools/crash-relay](tools/crash-relay)) to a private GitHub repository only the developer reads. Nothing is sent without your OK. Settings › About › Send a Report sends the same kind of report when you choose to, with a code to give on GitHub.
 - No account, no analytics, no ads.
 
 ## Support APL TV
@@ -243,7 +279,7 @@ APL TV is made by **Knikt** (Gero Corp.)
 - TV guides: your provider's XMLTV, [epg.pw](https://epg.pw) and [iptv-epg.org](https://iptv-epg.org).
 - Sports: scores, match photos and broadcasters by ESPN, other sports by 365Scores, Ligue 1 and Ligue 2 channels by the LFP, stadium photos from Wikipedia (Wikimedia Commons, free licences), video summaries on YouTube from the official channels.
 - On Android, video is played by [AndroidX Media3 / ExoPlayer](https://github.com/androidx/media) (Apache License 2.0).
-- The look, the sounds and the fonts come from APL Launcher.
+- The look, the sounds and the fonts come from APL Launcher. Without SF Pro, the [Inter](https://github.com/rsms/inter) Display font (SIL Open Font License 1.1).
 
 APL TV is not affiliated with Apple, Samsung, LG, Google, Amazon, TMDB, IMDb, OpenSubtitles, Stremio, ESPN, 365Scores, the LFP, YouTube, any league or club, or any IPTV provider. Names and logos belong to their owners.
 

@@ -35,7 +35,7 @@
         root.appendChild(cardsBox);
         nextBox = el("div", "lv__next");
         root.appendChild(nextBox);
-        hint = el("div", "lv__hint", esc(T(TV.multiview.available() ? "OK: full screen · Hold OK: favorites, multiview" : "OK: full screen · Hold OK: favorites")));
+        hint = el("div", "lv__hint", esc(TV.multiview.available() ? T("OK: full screen · Hold OK: favorites, multiview") : T("OK: full screen · Hold OK: favorites")));
         root.appendChild(hint);
         cards = new TV.HList({ clip: cardsBox, inner: inner, step: 336, viewW: 1728, render: renderCard, onFocus: onCardFocus,
             onWindow: function (a, b) { for (var i = a; i < b; i++) { var c = cards.items[i]; if (c) TV.prefetchLogo(c.logo); } } });
@@ -71,7 +71,7 @@
         var groups = [], by = {}, curGroup = null;
         all.forEach(function (c) {
             var g = c.grp || "";
-            if (!by[g]) { by[g] = { id: g, name: g && S && S.groupName ? S.groupName(g) : T("Other Categories"), cats: [] }; groups.push(by[g]); }
+            if (!by[g]) { by[g] = { id: g, name: D.groupLabel ? D.groupLabel(g) : g && S && S.groupName ? S.groupName(g) : T("Other Categories"), cats: [] }; groups.push(by[g]); }
             by[g].cats.push(c);
             if (c.id === currentId) curGroup = g;
         });
@@ -126,6 +126,7 @@
 
     /* ---------- channel cards ---------- */
     function renderCard(ch) {
+        if (!ch) return el("div", "lcard");          // a row asked while the list was changing (a report: live.js:130)
         if (TV.mark) TV.mark("card");
         var c = el("div", "lcard" + (playing && playing.id === ch.id ? " is-playing" : "")), art = el("div", "lcard__art"), logo = el("div", "lcard__logo");
         TV.logoBox(logo, ch);
@@ -209,19 +210,46 @@
         D.pushRecent(ch.id);
         TV.setPref("lastChannel", ch.id);
         more = more || {};
-        TV.player.play(url || D.streamUrl(ch), {
+        var addr = String(url || D.streamUrl(ch)), seen = false;
+        /* An Xtream channel in HLS that never started (a provider without HLS): the same channel in MPEG-TS after two
+           tries, not the player's five (20 s). When it plays, the account's channels go back to MPEG-TS, unless you
+           chose HLS yourself in Settings. */
+        function tryTs(later) {
+            var src = D.sourceOf(ch);
+            if (url || seen || !src || src.type !== "xtream" || !/\.m3u8(\?|$)/i.test(addr) || TV.pref("liveFormatMine")) return false;
+            var go = function () {
+                if (playing !== ch || seen) return;
+                TV.log("channel " + ch.name + ": HLS failed, MPEG-TS tried");
+                var back = false;
+                playChannel(ch, rect, addr.replace(/\.m3u8(\?|$)/i, ".ts$1"), { onError: more.onError, onTime: function (ms) {
+                    if (!back && TV.pref("liveFormat") === "m3u8") { TV.setPref("liveFormat", "ts"); TV.setPref("noAutoHls", 1); TV.toast(T("HLS does not play with this provider: back to MPEG-TS"), true); }
+                    back = true;
+                    if (more.onTime) more.onTime(ms);
+                } });
+            };
+            // from onReconnect: after the player has closed the stream that failed (js/player.js reconnect)
+            if (later) setTimeout(go, 0); else go();
+            return true;
+        }
+        TV.player.play(addr, {
             live: true, rect: rect || FULL, uhd: ch.q === "4K",
             onBuffering: function (b) { if (TV.osd.isOpen()) TV.osd.buffering(b); else wait.classList.toggle("is-hidden", !b); },
             onPlaying: function () { wait.classList.add("is-hidden"); if (TV.osd.isOpen()) TV.osd.buffering(false); },
             // the picture moves: no spinner left, in Live TV or full screen
-            onTime: function (ms) { if (!wait.classList.contains("is-hidden")) wait.classList.add("is-hidden"); if (TV.osd.isOpen()) TV.osd.buffering(false); if (more.onTime) more.onTime(ms); },
-            onReconnect: function () { if (TV.osd.isOpen()) TV.osd.buffering(true); else wait.classList.remove("is-hidden"); },
+            onTime: function (ms) { seen = true; if (!wait.classList.contains("is-hidden")) wait.classList.add("is-hidden"); if (TV.osd.isOpen()) TV.osd.buffering(false); if (more.onTime) more.onTime(ms); },
+            onReconnect: function (n) {
+                if (n >= 2 && tryTs(true)) return;
+                if (TV.osd.isOpen()) TV.osd.buffering(true); else wait.classList.remove("is-hidden");
+            },
             onError: function (e) {
                 TV.log("channel " + ch.name + " failed: " + e);
                 if (more.onError && more.onError(e) === true) return;
+                if (tryTs()) return;
                 wait.classList.add("is-hidden");
-                if (TV.osd.isOpen()) TV.osd.error(T("This channel is not available right now."), String(e));
-                else TV.toast(T("This channel is not available right now."));
+                // refused right after a video of the same provider was left (#27): it is the provider still counting it
+                var msg = /^held /.test(String(e)) ? T("Your provider still counts the video you just left. With an account for one screen, wait a few minutes, then try again.") : T("This channel is not available right now.");
+                if (TV.osd.isOpen()) TV.osd.error(msg, String(e));
+                else TV.toast(msg, true);
             }
         });
     }
@@ -274,7 +302,8 @@
                                   } });
                               } });
         if (ch.orig) items.splice(4, 0, { label: T("Provider's Name: {name}", { name: ch.orig }), icon: "restart", run: function () { renamed(ch, ""); } });
-        if (inFav && fav) {
+        var az = TV.pref("chanOrder") === "az";            // A to Z: no order of yours to change
+        if (inFav && fav && !az) {
             items.push({ label: T("Move Up"), icon: "chevron", run: function () { if (D.moveFav(ch.id, -1)) loadCategory(ch.id); } });
             items.push({ label: T("Move Down"), icon: "chevron", run: function () { if (D.moveFav(ch.id, 1)) loadCategory(ch.id); } });
         }
@@ -282,9 +311,17 @@
         if (curCat && curCat.mine) {
             var gid = curCat.id.replace(/^grp:/, "");
             items.push({ label: T("Remove from “{group}”", { group: curCat.name }), icon: "trash", run: function () { D.toggleChanGroup(gid, ch.id); afterGroups(); } });
-            items.push({ label: T("Move Up"), icon: "chevron", run: function () { if (D.moveInChanGroup(gid, ch.id, -1)) loadCategory(ch.id); } });
-            items.push({ label: T("Move Down"), icon: "chevron", run: function () { if (D.moveInChanGroup(gid, ch.id, 1)) loadCategory(ch.id); } });
+            if (!az) {
+                items.push({ label: T("Move Up"), icon: "chevron", run: function () { if (D.moveInChanGroup(gid, ch.id, -1)) loadCategory(ch.id); } });
+                items.push({ label: T("Move Down"), icon: "chevron", run: function () { if (D.moveInChanGroup(gid, ch.id, 1)) loadCategory(ch.id); } });
+            }
         }
+        // hidden: the card goes, the next one takes its place (in Favorites or a group of yours it stays, with Show Again)
+        items.push(TV.channelHideItem(ch, function () {
+            var list = cards.items, i = list.indexOf(ch), next = list[i + 1] || list[i - 1];
+            cats = categories(); buildChips(); paintChips();
+            loadCategory(inFav || (curCat && curCat.mine) ? ch.id : next && next.id);
+        }));
         if (ch.variants && ch.variants.length > 1) items.push({ label: T("Quality"), icon: "quality", run: function () {
             TV.menu(T("Quality"), ch.variants.map(function (v) {
                 return { label: (v.q || T("Standard")) + "  ·  " + (v.raw || v.name), check: playing && playing.id === v.id, run: function () { fullScreen(v); } };
@@ -459,7 +496,19 @@
                 if (infoFor === cards.current()) showInfo(cards.current());
             }, 500);
         },
-        backHandled: function () { if (zone === "chips") { zone = "cards"; cards.setActive(true); paintChips(); return true; } return false; },
+        /* Back (#47, as in TiviMate): deep in a list, to its first channel; there, to All Channels; then out as before */
+        backHandled: function () {
+            if (zone === "chips") { zone = "cards"; cards.setActive(true); paintChips(); return true; }
+            if (cards.items.length && cards.index > 0) { cards.focus(0); TV.sound.tick(); return true; }
+            var all = -1;
+            for (var i = 0; i < cats.length; i++) if (cats[i].id === "all") { all = i; break; }
+            if (all >= 0 && catIndex !== all) {
+                catIndex = all; clearTimeout(chipTimer); paintChips(); loadCategory();
+                zone = cards.items.length ? "cards" : "chips"; cards.setActive(zone === "cards"); paintChips(); TV.sound.tick();
+                return true;
+            }
+            return false;
+        },
         playChannel: function (ch) { fullScreen(ch); }
     };
 
@@ -490,12 +539,27 @@
             .replace(/\{Y\}/g, d.getFullYear()).replace(/\{m\}/g, pad2(d.getMonth() + 1)).replace(/\{d\}/g, pad2(d.getDate()))
             .replace(/\{H\}/g, pad2(d.getHours())).replace(/\{M\}/g, pad2(d.getMinutes())).replace(/\{S\}/g, pad2(d.getSeconds()));
     }
-    function catchupUrl(ch, start, end) {
+    /* An Xtream server's replay has two addresses: /timeshift/<user>/<pass>/<min>/<start>/<id>.ts and
+       /streaming/timeshift.php?... Some servers answer only one (Reddit: the replay never started; the provider closed
+       the first and played the second). The one that played is kept for the playlist (tsFmt), the other is tried at
+       once when the first is refused (playCatchup). */
+    /* A channel shown as one row for its qualities (HD, FHD, 4K): the replay is often on one of them only (seen: 9665
+       with 3 days, its FHD 9666 in the row without any). The version that has it plays the replay. */
+    function archOf(ch) {
+        if (!ch || ch.arch || !ch.variants) return ch;
+        for (var i = 0; i < ch.variants.length; i++) if (ch.variants[i].arch) return ch.variants[i];
+        return ch;
+    }
+    function catchupUrl(ch, start, end, fmt) {
+        ch = archOf(ch);
         var src = D.sourceOf(ch), mins = Math.max(1, Math.round((end - start) / 60000));
         if (!src || !ch.arch) return "";
         if (src.type === "xtream" && ch.sid) {
-            var off = src.account && typeof src.account.tzOff === "number" ? src.account.tzOff : localOff(start);
-            return src.server + "/timeshift/" + encodeURIComponent(src.user) + "/" + encodeURIComponent(src.pass) + "/" + mins + "/" + stamp(start, off) + "/" + ch.sid + ".ts";
+            var off = src.account && typeof src.account.tzOff === "number" ? src.account.tzOff : localOff(start), when = stamp(start, off);
+            if ((fmt || src.tsFmt) === "php")
+                return src.server + "/streaming/timeshift.php?username=" + encodeURIComponent(src.user) + "&password=" + encodeURIComponent(src.pass) +
+                       "&stream=" + ch.sid + "&start=" + when + "&duration=" + mins;
+            return src.server + "/timeshift/" + encodeURIComponent(src.user) + "/" + encodeURIComponent(src.pass) + "/" + mins + "/" + when + "/" + ch.sid + ".ts";
         }
         var u = ch.url || "", t = String(ch.cx || "").toLowerCase(), cs = ch.cs || "", sec = Math.floor(start / 1000);
         if (!/^https?:\/\//i.test(u) || t === "none") return "";
@@ -512,6 +576,7 @@
         return x ? x[1] + "/timeshift/" + x[2] + "/" + x[3] + "/" + mins + "/" + stamp(start, localOff(start)) + "/" + x[4] + ".ts" : "";
     }
     function canCatchup(ch, start) {
+        ch = archOf(ch);
         var days = ch && ch.arch ? Math.min(30, ch.arch) : 0, now = Date.now();
         return !!days && start < now - 30000 && start > now - days * 86400000 && !!catchupUrl(ch, start, start + 3600000);
     }
@@ -521,24 +586,42 @@
         if (!url) { TV.toast(T("This channel has no replay.")); return; }
         TV.log("replay: " + ch.name + " from " + new Date(p[0]).toISOString());
         var day = new Date(p[0]).toLocaleDateString(TV.locale, { weekday: "long", day: "numeric", month: "long" });
+        // an Xtream server's other replay address, tried at once if this one is refused; the one that plays is kept
+        var ac = archOf(ch), src = D.sourceOf(ac), alts = [];
+        if (src && src.type === "xtream" && ac.sid) {
+            var other = src.tsFmt === "php" ? "path" : "php";
+            alts.push({ url: catchupUrl(ch, p[0], p[1], other), fmt: other });
+        }
         TV.osd.vod({ url: url, item: { id: "replay:" + ch.id, name: p[2] || ch.name, kind: "replay" }, title: p[2] || ch.name, sub: ch.name + " · " + day + " · " + TV.hhmm(p[0]),
-                     start: 0, noResume: true, onClose: onClose || function () {} });
+                     start: 0, noResume: true, onClose: onClose || function () {}, alts: alts,
+                     onAlt: function (a) { TV.log("replay: " + (a.fmt === "php" ? "/streaming/timeshift.php" : "/timeshift/") + " tried, the other address was refused"); },
+                     onAltPlays: function (a) { if (src && src.tsFmt !== (a.fmt === "php" ? "php" : undefined)) { D.updateSource(src.id, { tsFmt: a.fmt === "php" ? "php" : "" }); TV.log("replay: this server's address kept"); } } });
     }
-    TV.catchup = { url: catchupUrl, can: canCatchup, play: playCatchup };
+    TV.catchup = { url: catchupUrl, can: canCatchup, play: playCatchup, archOf: archOf };
 
-    /* Android: the sound goes on but the picture stays still. Seen on a Fire TV with an Xtream account's MPEG-TS
-       channels, fine in HLS: the account's channels go to HLS (Settings > Live Stream Format) and this one starts again.
-       Still frozen, or already HLS (a 4K stream a Fire TV Stick cannot keep up with): the channel's next lower quality,
-       and 4K no longer comes first on this device. */
+    /* Android: the sound goes on but the picture stays still (Player.java says it after 5 s).
+       - The first time on a channel, or just after the box woke up: the channel starts again as it is. Each standby
+         of a KickPi box froze the picture once and turned the account to HLS, which its provider does not have.
+       - Frozen again within 2 minutes, on an Xtream account's MPEG-TS: HLS for the account's channels (a Fire TV froze
+         MPEG-TS channels that were fine in HLS), unless you chose the format yourself in Settings, the account says it
+         has no HLS, or HLS already failed with this provider (js/live.js playChannel goes back to MPEG-TS then).
+       - Still frozen, or already HLS (a 4K stream a Fire TV Stick cannot keep up with): the channel's next lower
+         quality, and 4K no longer comes first on this device. */
+    var frozeAt = {};
     TV.player.onVideoStall = function (dropped) {
         var ch = playing;
         TV.log("picture frozen" + (ch ? " on " + ch.name + " " + (ch.q || "") : "") + " (" + dropped + " frames dropped)");
         if (!ch) return;
+        var cur = TV.player.current(), rect = (cur && cur.opts && cur.opts.rect) || FULL, now = Date.now();
+        var again = frozeAt[ch.id] && now - frozeAt[ch.id] < 120000;
+        frozeAt[ch.id] = now;
+        if (!again || now - TV.player.backAt() < 60000) { TV.log("picture frozen: " + ch.name + " starts again"); playChannel(ch, rect); return; }
         var src = D.sources().filter(function (s) { return s.id === ch.src; })[0];
-        if (src && src.type === "xtream" && TV.pref("liveFormat") !== "m3u8") {
+        var formats = (src && src.account && src.account.formats) || [];
+        if (src && src.type === "xtream" && TV.pref("liveFormat") !== "m3u8" && !TV.pref("liveFormatMine") && !TV.pref("noAutoHls") && (!formats.length || formats.indexOf("m3u8") >= 0)) {
             TV.setPref("liveFormat", "m3u8");
             TV.toast(T("Picture frozen: switching to {quality}", { quality: "HLS" }));
-            playChannel(ch, FULL);
+            playChannel(ch, rect);
             return;
         }
         var group = null;
@@ -548,7 +631,7 @@
         if (ch.q === "4K" && TV.noUhd) { TV.noUhd(); D.regroup(); }
         if (!next) return;
         TV.toast(T("Picture frozen: switching to {quality}", { quality: next.q || T("Standard") }));
-        playChannel(next, FULL);
+        playChannel(next, rect);
     };
     TV.live = { play: function (ch, ctx) { fullScreen(ch, ctx); }, findNumber: findNumber, playChannel: function (ch, rect, url, more) { playChannel(ch, rect, url, more); }, pickCategory: pickCategory, guideMenu: guideMenu };
 })(window);

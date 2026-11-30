@@ -1,13 +1,7 @@
 /* ============================================================
-   tizen5-patch.js: a small layer over the official APL TV code. boot.js loads it LAST, over the
-   installed version or over an automatic update; an update never replaces it. ES5.
+   tizen5-patch.js: loaded last in the installed and downloaded bundles.
 
-   1. Header bar: on Home and Library, "in-rows" (set while a row is focused) hides the top bar.
-      When a page has no banner, leaving the rows for the tab bar kept the state, and the bar stayed
-      hidden with the focus on it. Whenever the focus is on the tab bar, the state is cleared.
-      (A class that is already set and stays set fires no change event, so this is checked by timer.)
-
-   2. Pluto TV audio: a Pluto TV playlist lists its English audio twice, inside the video segments and as a
+   1. Pluto TV audio: a Pluto TV playlist lists its English audio twice, inside the video segments and as a
       separate audio-only stream. AVPlay on Tizen 5 picks the separate one and plays no sound. A Pluto stream is
       therefore opened through the helper service's /hls (service.js), which hands over the same playlist without
       the separate audio entry. If the helper is not answering, or anything fails, the stream is opened as it comes.
@@ -15,25 +9,16 @@
 (function (global) {
     "use strict";
 
-    /* ---------- 1. header ---------- */
-    function fix() {
-        try {
-            var TV = global.TV, b = document.body;
-            if (b && TV && TV.shell && TV.shell.focusOn && b.classList.contains("in-rows") && TV.shell.focusOn() === "tabs") {
-                b.classList.remove("in-rows");
-            }
-        } catch (e) {}
-    }
-    setInterval(fix, 150);
-    document.addEventListener("keydown", function () { setTimeout(fix, 60); }, true);
+    if (!global.TV.TIZEN || global.TV.TIZEN_MAJOR >= 6) return;
 
-    /* ---------- 2. Pluto TV audio ---------- */
-    var PLUTO = /^https?:\/\/(jmp2\.uk\/plu-[0-9a-f]+\.m3u8|[a-z0-9.-]*\.pluto\.tv\/)/i;
+    var PLUTO = /^https?:\/\/(jmp2\.uk\/plu-[0-9a-f]+\.m3u8(?:[?#]|$)|[a-z0-9.-]*\.pluto\.tv\/)/i;
+    function isPluto(url) { return typeof url === "string" && PLUTO.test(url); }
+    global.TV.tizen5Pluto = isPluto;
     var helperUp = false, viaHelper = false, hooked = false, blockedUntil = 0;
 
     function base() {
         var TV = global.TV;
-        return "http://127.0.0.1:" + ((TV && TV.helper && TV.helper.PORT) || 8765);
+        return TV.helper.base();
     }
 
     /* Is the helper answering? If not, start it (the app does the same whenever it needs it). A /ping also
@@ -41,18 +26,13 @@
     function check() {
         var TV = global.TV;
         if (!TV || !TV.http || !TV.helper || !TV.helper.start) return;
-        TV.http(base() + "/ping", { timeout: 1500 }).then(function (r) {
-            if (r.status !== 200) throw new Error("no");
-            helperUp = Date.now() >= blockedUntil;
-        }).then(null, function () {
-            return TV.helper.start().then(function () { helperUp = Date.now() >= blockedUntil; }, function () { helperUp = false; });
-        });
+        TV.helper.ready().then(function () { helperUp = Date.now() >= blockedUntil; }, function () { helperUp = false; });
     }
 
     function hasPluto() {
         try {
             var c = global.TV.data.catalog(), chans = (c && c.live && c.live.chans) || [];
-            for (var i = 0; i < chans.length; i++) if (PLUTO.test(chans[i].url || "")) return true;
+            for (var i = 0; i < chans.length; i++) if (isPluto(chans[i].url)) return true;
         } catch (e) {}
         return false;
     }
@@ -66,7 +46,7 @@
             var u = url;
             viaHelper = false;
             try {
-                if (typeof url === "string" && PLUTO.test(url)) {
+                if (isPluto(url)) {
                     if (helperUp) { u = base() + "/hls.m3u8?u=" + encodeURIComponent(url) + (global.TV && global.TV.pref && global.TV.pref("t5debug") ? "&d=1" : ""); viaHelper = true; }
                     else check();                                    // asleep: woken for the next channel, this one plays as before
                 }
@@ -92,14 +72,11 @@
     // then every few minutes: keeps the helper awake while the app runs, and notices if it stopped
     setInterval(function () { if (hasPluto()) check(); }, 4 * 60 * 1000);
 
-    /* ---------- 3. diagnostics: the app's own log, readable from a PC on the home network ---------- */
+    /* ---------- 2. diagnostics: the app's own log, readable from a PC on the home network ---------- */
     // While Settings > Tizen 5 Diagnostics is on, the lines TV.log keeps (updates, errors, playback) are sent to the helper
-    // every few seconds; it shows them at http://<screen>:8765/hls-debug. Off: nothing is sent and the helper clears its notes.
+    // every few seconds; it shows them at http://<screen>:<helper port>/hls-debug. Off: nothing is sent and the helper clears its notes.
     // TV.log already hides passwords in addresses (TV.redact).
     var sentTotal = -1, wasOn = false, sending = false;
-    function errLine(prefix, m) { try { global.TV.log(prefix + ": " + String(m).slice(0, 300)); } catch (e) {} }
-    global.addEventListener("error", function (ev) { errLine("js error", (ev && ev.message) + " @" + String(ev && ev.filename || "").split("/").pop() + ":" + (ev && ev.lineno)); });
-    global.addEventListener("unhandledrejection", function (ev) { errLine("unhandled rejection", ev && ev.reason && (ev.reason.message || ev.reason)); });
     function flush() {
         var TV = global.TV;
         if (!TV || !TV.pref || !TV.http || sending) return;

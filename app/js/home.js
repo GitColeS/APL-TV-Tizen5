@@ -12,7 +12,7 @@
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
     var HOME_GENRES = [{ kind: "movies", id: 28 }, { kind: "movies", id: 35 }, { kind: "series", id: 18 }, { kind: "series", id: "x:anime" }, { kind: "movies", id: 53 },
                        { kind: "movies", id: 878 }, { kind: "series", id: "x:kdrama" }, { kind: "movies", id: 16 }, { kind: "series", id: 35 }, { kind: "movies", id: 27 },
-                       { kind: "series", id: "x:netflix" }, { kind: "movies", id: "x:anime" }];
+                       { kind: "series", id: "x:netflix" }, { kind: "movies", id: "x:anime" }, { kind: "movies", id: "x:classic" }];
     var genreNames = {}, genresAsked = false;
     var root, page, heroEl, rowsEl, heroNav, strips = [], zone = -1, featured = [], heroIndex = 0, heroTimer = null, visible = false, dirty = true;
 
@@ -30,13 +30,6 @@
         page.innerHTML = "";
         var e = el("div", "empty");
         e.style.top = "300px";
-        if (D.sources().length && !D.enabledSources().length) {
-            e.innerHTML = "<div class='empty__title'>" + esc(T("No providers enabled")) + "</div><div class='empty__text'>" + esc(T("Turn a provider on in Settings. Your saved channels and favorites will return.")) + "</div>";
-            var settings = el("div", "btn btn--primary", TV.icon("settings", 30) + esc(T("Open Settings")));
-            e.appendChild(settings); page.appendChild(e);
-            heroNav = new TV.Nav({ onSelect: function () { TV.shell.go("settings", true); } }); heroNav.setTiles([settings]); heroNav.blur();
-            strips = []; TV.bg(""); return;
-        }
         e.innerHTML = "<div class='empty__title'>" + esc(T("Welcome to APL TV")) + "</div><div class='empty__text'>" +
             esc(T("Add your M3U playlist or your Xtream account: scan a QR code with your phone, or type it with the remote. Or your own media server: Jellyfin, Emby, Plex.")) + "</div>";
         var b1 = el("div", "btn btn--primary", TV.icon("phone", 30) + esc(T("Add from Your Phone")));
@@ -65,9 +58,13 @@
     }
     function pickFeatured() {
         why = {};
-        var out = interleave(D.itemsIn("movies", "trend").slice(0, 12), D.itemsIn("series", "trend").slice(0, 8), "trend");
+        // little memory (core.js TV.SMALL): the new releases only (the trending titles need the whole catalog indexed)
+        var out = TV.SMALL ? [] : interleave(D.itemsIn("movies", "trend").slice(0, 12), D.itemsIn("series", "trend").slice(0, 8), "trend");
         if (out.length < 6) out = out.concat(interleave(D.itemsIn("movies", "new").slice(0, 12), D.itemsIn("series", "new").slice(0, 8), "new").filter(function (x) { return out.indexOf(x) < 0; }));
         // titles already known to have an adult rating stay out of the banner (see TV.meta.bannerSafe)
+        // and not what you already watched or put in My List (#57): the banner is for what you haven't seen
+        var fresh = out.filter(function (x) { return !D.inMyList(x.id) && !(x.kind === "movie" && D.watched(x)); });
+        if (fresh.length >= 3) out = fresh;
         return out.filter(function (x) { return !TV.meta.bannerKnown || TV.meta.bannerKnown(x) !== false; }).slice(0, 12);
     }
     /* The backdrop of a banner title, only once its rating is known to be fine; an adult-rated one leaves */
@@ -107,7 +104,9 @@
         var dots = el("div", "hero__dots");
         featured.forEach(function (f, i) { dots.appendChild(el("i", i === heroIndex ? "is-on" : "")); });
         heroEl.appendChild(dots);
-        heroNav = new TV.Nav({ onSelect: function (i) { if (i === 0 && item.kind === "movie") TV.detail.play(item); else TV.detail.open(item); } });
+        // Left before Play and Right after More Info: the previous or next title, the rotation going on (#57)
+        heroNav = new TV.Nav({ onSelect: function (i) { if (i === 0 && item.kind === "movie") TV.detail.play(item); else TV.detail.open(item); },
+                               onEdge: function (dir) { if ((dir !== "left" && dir !== "right") || featured.length < 2) return false; heroStep(dir === "left" ? -1 : 1); return true; } });
         heroNav.setTiles([play, more], heroNav && zone === -1 ? 0 : 0);
         if (zone !== -1) heroNav.blur();
         heroBg(item, item.backdrop);
@@ -128,6 +127,13 @@
             if (m.overview) desc.textContent = m.overview;
             if (m.backdrop) heroBg(item, m.backdrop);
         });
+    }
+    function heroStep(d) {
+        heroIndex = (heroIndex + d + featured.length) % featured.length;
+        TV.sound.tick();
+        drawHero(featured[heroIndex]);
+        heroNav.refocus();
+        rotate();                                               // the next one 10 s after your choice, not sooner
     }
     function rotate() {
         clearInterval(heroTimer);
@@ -197,22 +203,25 @@
         var ml = D.itemsIn("movies", "mylist").concat(D.itemsIn("series", "mylist"));
         addRow(T("My List"), ml, "poster");
         addRow(T("Recently Watched"), D.recentlyWatched().slice(0, 30), "poster");
-        addRow(T("Trending Movies"), D.itemsIn("movies", "trend").slice(0, 30), "poster", { sub: T("This week") });
-        addRow(T("Trending Series"), D.itemsIn("series", "trend").slice(0, 30), "poster", { sub: T("This week") });
-        addRow(T("New Movies"), D.itemsIn("movies", "new").slice(0, 30), "poster");
-        addRow(T("New Shows"), D.itemsIn("series", "new").slice(0, 30), "poster");
-        addRow(T("Top Rated Movies"), D.itemsIn("movies", "top").slice(0, 30), "poster", { genreKey: "topmovies" });
-        addRow(T("Top Rated Series"), D.itemsIn("series", "top").slice(0, 30), "poster", { genreKey: "topseries" });
+        /* A device with little memory (core.js TV.SMALL): 2 catalogs, New Movies and New Shows, 20 covers each; no
+           trending, top rated nor genre rows (each one is TMDB's list matched against the whole catalog, and its covers) */
+        var small = TV.SMALL, N = small ? 20 : 30;
+        if (!small) addRow(T("Trending Movies"), D.itemsIn("movies", "trend").slice(0, 30), "poster", { sub: T("This week") });
+        if (!small) addRow(T("Trending Series"), D.itemsIn("series", "trend").slice(0, 30), "poster", { sub: T("This week") });
+        addRow(T("New Movies"), D.itemsIn("movies", "new").slice(0, N), "poster");
+        addRow(T("New Shows"), D.itemsIn("series", "new").slice(0, N), "poster");
+        if (!small) addRow(T("Top Rated Movies"), D.itemsIn("movies", "top").slice(0, 30), "poster", { genreKey: "topmovies" });
+        if (!small) addRow(T("Top Rated Series"), D.itemsIn("series", "top").slice(0, 30), "poster", { genreKey: "topseries" });
         var cat2 = D.catalog();
         if (cat2) {
-            var liveCats = cat2.live.cats.filter(function (c) { return !c.adult && !c.off && c.count >= 3; }).slice(0, favs.length ? 2 : 4);
+            var liveCats = cat2.live.cats.filter(function (c) { return !c.adult && !c.off && c.count >= 3; }).slice(0, small ? 1 : favs.length ? 2 : 4);
             liveCats.forEach(function (c) { addRow(c.name, D.channelsIn(c.id).slice(0, 24), "channel", { sub: T("Live now") }); });
             // Genre rows (TMDB genres found in your catalog): loaded once, then Home is drawn again
-            HOME_GENRES.forEach(function (g) {
+            if (!small) HOME_GENRES.forEach(function (g) {
                 var items = D.itemsIn(g.kind, "g:" + g.id).slice(0, 30);
                 if (items.length && genreNames[g.kind + g.id]) addRow(genreNames[g.kind + g.id], items, "poster", { sub: g.kind === "series" ? T("Series") : "", genreKey: g.kind + g.id });
             });
-            if (!genresAsked) {
+            if (!genresAsked && !small) {
                 genresAsked = true;
                 Promise.all([TV.meta.genres("movie"), TV.meta.genres("tv")]).then(function (r) {
                     r[0].forEach(function (g) { genreNames["movies" + g.id] = g.name; });
@@ -243,7 +252,7 @@
     function render() {
         dirty = false;
         var cat = D.catalog();
-        if (!D.enabledSources().length || !cat) { empty(); return; }
+        if (!D.sources().length || !cat) { empty(); return; }
         page.innerHTML = ""; page.appendChild(heroEl); page.appendChild(rowsEl);
         var had = featured.length;
         featured = pickFeatured();
@@ -260,7 +269,10 @@
     function scrollTo() {
         var inRows = zone >= 0 && !!strips[zone];
         page.classList.toggle("is-rows", inRows && featured.length > 0);
-        document.body.classList.toggle("in-rows", inRows && visible);
+        /* The top bar hides only while you are in the rows: with the focus on the tabs it stays (#37, #36: a Home with no
+           featured title yet, a big catalog still loading, kept the rows' zone and hid the bar over the tabs) */
+        // and with no featured title, the first row stays under the bar (the start lands there)
+        document.body.classList.toggle("in-rows", inRows && visible && !!TV.shell && TV.shell.focusOn() === "view" && (featured.length > 0 || zone > 0));
         if (!inRows) { page.style.transform = "translateY(0)"; return; }
         var top = strips[zone].root.offsetTop;
         page.style.transform = "translateY(" + Math.min(0, -(top - (featured.length ? 360 : 170))) + "px)";
@@ -298,7 +310,7 @@
         blur: function () { if (featured.length) zone = -1; paint(false); },
         key: function (code) {
             var K = TV.KEY;
-            if (!D.enabledSources().length || !D.catalog()) { if (code === K.UP) return false; return heroNav ? (heroNav.key(code), true) : false; }
+            if (!D.sources().length || !D.catalog()) { if (code === K.UP) return false; return heroNav ? (heroNav.key(code), true) : false; }
             if (code === K.UP) {
                 if (zone === -1 || (zone === 0 && !featured.length)) return false;
                 zone--; TV.sound.tick(); paint(true); return true;
@@ -316,7 +328,7 @@
             return false;
         },
         ok: function () {
-            if (!D.enabledSources().length || !D.catalog()) { if (heroNav) heroNav.ok(); return; }
+            if (!D.sources().length || !D.catalog()) { if (heroNav) heroNav.ok(); return; }
             if (zone === -1) { if (heroNav) heroNav.ok(); return; }
             var s = strips[zone];
             activate(s.current(), s.kindOf);
@@ -329,7 +341,8 @@
                 var fav = D.isFav(it.id);
                 TV.menu(it.name, [
                     { label: fav ? T("Remove from Favorites") : T("Add to Favorites"), icon: fav ? "starLine" : "star", run: function () { D.toggleFav(it.id); } },
-                    TV.multiview.menuItem(it)
+                    TV.multiview.menuItem(it),
+                    TV.channelHideItem(it)
                 ]);
             } else {
                 TV.titleMenu(it.item || it, function () { view.invalidate(); }, { continueRow: !!it.item });

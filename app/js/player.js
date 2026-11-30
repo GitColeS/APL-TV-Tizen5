@@ -123,28 +123,78 @@
        A live stream that stops moving for 10 s (a movie for 20 s), or that breaks, is opened again by itself,
        up to 5 times in a row (0.8, 2, 4, 6, 8 s apart), a movie at the place it had reached. After a minute
        of good playback the count starts again. Nothing is reopened while the picture moves. */
-    var tickAt = 0, started = false, attempts = 0, goodSince = 0, stallTimer = null, retryTimer = null;
+    var tickAt = 0, started = false, attempts = 0, goodSince = 0, stallTimer = null, retryTimer = null, bufAt = 0, userPaused = false;
     var DELAYS = [800, 2000, 4000, 6000, 8000];
+    /* The provider refused the connection (#27: an account for one screen, the stream just closed still counted by the
+       provider for a while, at the next episode or after a stutter): longer waits, about a minute in all */
+    var BUSY_DELAYS = [3000, 6000, 10000, 15000, 20000];
+    function refusedConn(why) { return /CONNECTION_FAILED|InvalidAccess|CONNECTION/i.test(String(why || "")); }
+    /* #27 again: an episode left before its end (Next pressed), and the provider counted it some five minutes more. The
+       next episode was refused, then every channel of that provider, until then; APL TV gave up after a minute. Right
+       after a video of the same server was left, a refusal is tried again for about five minutes, and said. */
+    var LEFT_DELAYS = [3000, 7000, 15000, 25000, 40000, 60000, 60000, 60000];
+    var left = null;                                           // { host, at }: the last video that played, when it was closed
+    function hostOf(u) { var m = /^https?:\/\/([^\/?#]+)/i.exec(String(u || "")); return m ? m[1].toLowerCase() : ""; }
+    function noteLeft() { if (cur && started && !cur.failed && hostOf(cur.url)) left = { host: hostOf(cur.url), at: Date.now() }; }
+    function justLeft(u) { return !!left && Date.now() - left.at < 6 * 60000 && left.host === hostOf(u); }
+    var retrying = null;          // the stream a retry is already planned for: its other errors of the moment count once
+    /* A stream given up: Samsung's player is closed at once, never left open behind the message. A player left in
+       error could keep the TV's decoder, and every app failed to play until the TV was restarted (#27). */
+    function fail(why) {
+        if (cur && cur.failed) return;                         // one message for one stream given up
+        if (cur) cur.failed = true;
+        clearTimeout(watchdog); clearTimeout(retryTimer);
+        closeAv();
+        emit("onError", why);
+    }
     function reconnect(why) {
         if (!cur) return;
         var c = cur;
-        if (attempts >= DELAYS.length) { TV.log("giving up after " + attempts + " reconnections (" + why + ")"); emit("onError", why); return; }
-        var wait = DELAYS[attempts++];
+        // Samsung's player says one failure two or three times (an error, then the prepare failing): one try (#27: the five
+        // tries were used up in 8 s)
+        if (retrying === c || c.failed) return;               // and once given up, the rest of its errors are not said again
+        // another address is waiting for this video (a replay's other format): given up at once, the other one is tried
+        if (c.opts && c.opts.quickFail) { TV.log("not playing (" + why + "): its other address next"); fail(why); return; }
+        var held = refusedConn(why) && justLeft(c.url), list = held ? LEFT_DELAYS : refusedConn(why) ? BUSY_DELAYS : DELAYS;
+        if (attempts >= list.length) { TV.log("giving up after " + attempts + " reconnections (" + why + ")"); fail(held ? "held " + why : why); return; }
+        if (held && !c.heldSaid) {
+            c.heldSaid = true;
+            TV.log("refused right after a video of this server was left: the provider may still count it, trying for about 5 minutes");
+            TV.toast(TV.t("Your provider still counts the video you just left. APL TV keeps trying for a few minutes."));
+        }
+        var wait = list[attempts++];
+        retrying = c;
         TV.log("reconnecting (" + why + "), attempt " + attempts + " in " + wait + " ms");
         emit("onReconnect", attempts);
         closeAv();
         clearTimeout(retryTimer);
         retryTimer = setTimeout(function () {
+            retrying = null;
             if (cur !== c) return;
             var o = c.opts;
             if (!o.live && lastTime > 0) o.start = lastTime / 1000;
+            /* A portal's stream is asked for again: its link's token was spent or ran out, and reopening it gave "start
+               timeout" five times (#36: a channel or an episode stopped, and only changing channel and back played it) */
+            if (/^stalker:/.test(o._via || "")) { TV.log("asking the portal for a new link"); play(o._via, o); return; }
             open(c.url, o, true);
         }, wait);
     }
     function watchStall() {
         clearInterval(stallTimer);
         stallTimer = setInterval(function () {
-            if (!cur || !started) return;
+            // hidden (another app, standby): the player is paused, no picture is expected (it reopened the channel in the background)
+            if (!cur || !started || document.hidden) return;
+            /* The spinner itself: on, without the picture moving, for 15 s (a movie 30 s), the stream is opened again,
+               whatever the TV says. An LG UR7500 kept a channel "buffering" for good on a black screen while its
+               player said the video was paused or seeking, which the check below leaves alone (#30). Never after
+               a pause of yours. */
+            var now = Date.now();
+            bufAt = buffering ? bufAt || now : 0;
+            if (bufAt && !userPaused && now - Math.max(bufAt, tickAt) > (cur.opts.live ? 15000 : 30000)) {
+                reconnect("spinner for " + Math.round((now - bufAt) / 1000) + " s");
+                bufAt = 0;
+                return;
+            }
             if (useAv) { var st = "NONE"; try { st = av.getState(); } catch (e) {} if (st !== "PLAYING") return; }
             else if (!video || video.paused || video.ended || video.seeking) return;
             var limit = cur.opts.live ? 10000 : 20000;
@@ -180,6 +230,13 @@
     function fp(url) { var h = 0, s = String(url); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
     function knownUhd(url) { return !!(TV.load("uhd", {}) || {})[fp(url)]; }
     function rememberUhd(url) { var m = TV.load("uhd", {}) || {}, k = Object.keys(m); if (k.length > 400) delete m[k[0]]; m[fp(url)] = 1; TV.save("uhd", m); }
+    /* And the ones Samsung's player refused in 4K mode ("prepare failed InvalidAccessError" five times, #27: M6 and
+       France 2, named 4K, on a UA50AU7000) but played without it: opened without it next time */
+    function knownNoUhd(url) { return !!(TV.load("noUhd", {}) || {})[fp(url)]; }
+    function rememberNoUhd(url) {
+        var m = TV.load("noUhd", {}) || {}, k = Object.keys(m); if (k.length > 400) delete m[k[0]]; m[fp(url)] = 1; TV.save("noUhd", m);
+        var u = TV.load("uhd", {}) || {}; if (u[fp(url)]) { delete u[fp(url)]; TV.save("uhd", u); }
+    }
     /* LG: channels whose MPEG-TS it refused are opened in HLS straight away next time */
     function toHls(url) { return String(url).replace(/\.ts(\?|$)/i, ".m3u8$1"); }
     function knownHls(url) { return !!(TV.load("hlsOnly", {}) || {})[fp(url)]; }
@@ -187,31 +244,64 @@
     function play(url, opts) {
         opts = opts || {};
         loggedTracks = false;
-        // A Stalker portal's channel or movie, or a media server's (Jellyfin, Emby, Plex): its real link is asked
-        // first (a portal's lasts a short time only; a server's carries its key)
-        var via = /^stalker:/.test(url) ? TV.stalker : /^media:/.test(url) ? TV.media : null;
+        if (!cur || cur.url !== url) noteLeft();
+        // A Stalker portal's channel or movie, a media server's (Jellyfin, Emby, Plex), a Stremio title or a public
+        // domain movie: its real link is asked first (a portal's lasts a short time only; a server's carries its key;
+        // Stremio's addons are asked for their streams, chosen in a list)
+        var via = /^stalker:/.test(url) ? TV.stalker : /^media:/.test(url) ? TV.media : /^stremio:/.test(url) ? TV.stremio : /^free:/.test(url) ? TV.freeFilms : null;
         if (via) {
             var my = ++token;
             clearTimeout(watchdog); clearTimeout(retryTimer);
+            opts._via = url;                                   // a portal's link is asked again after a while in the background (unshelve)
             cur = { url: url, opts: opts, token: my };
             buffering = true; emit("onBuffering", true);
             via.resolve(url).then(function (real) { if (cur && cur.token === my) play(real, opts); },
-                function (e) { if (cur && cur.token === my) { TV.log("link: " + e.message); emit("onError", e.message); } });
+                function (e) { if (cur && cur.token === my) { TV.log("link: " + e.message); emit("onError", e.cancel ? "cancelled" : e.message); } });
             return;
         }
         attempts = 0;
         if (!opts.uhd && knownUhd(url)) opts.uhd = true;
+        if (opts.uhd && TV.TIZEN && knownNoUhd(url)) { opts.uhd = false; opts._was4k = true; }
         if (TV.WEBOS && /\.ts(\?|$)/i.test(url) && knownHls(url)) { opts._hls = true; url = toHls(url); }
+        // A movie or an episode in .mkv: its tracks' languages and names read from the file first, the player closed
+        // meanwhile, so the provider sees one connection at a time (js/mkv.js, #34)
+        if (useAv && TV.mkv && TV.mkv.wanted(url, opts)) {
+            var mine = ++token;
+            clearTimeout(watchdog); clearTimeout(retryTimer);
+            closeAv();
+            cur = { url: url, opts: opts, token: mine };
+            buffering = true; emit("onBuffering", true);
+            TV.mkv.read(url).then(function () { if (cur && cur.token === mine) open(url, opts, false); });
+            return;
+        }
+        // a link already seen keeping its smallest picture (#54): straight to the helper's copy with the best one
+        if (useAv && bestOf[url]) { opts._best = true; open(bestOf[url], opts, false); return; }
         open(url, opts, false);
+    }
+    /* A movie that showed nothing in 40 s: what its link answers, in the log (#30: a portal's movies on an LG ended in
+       "start timeout" with nothing to say why). Only the status and the first line, never the address. */
+    function probeLink(url, opts) {
+        // an HLS playlist only (a few lines): a film's own file would be downloaded whole
+        if (!/^https?:\/\/[^?#]+\.m3u8([?#]|$)/i.test(String(url)) || !TV.fetchText) return;
+        TV.fetchText(url, { timeout: 10000 }).then(function (t) {
+            TV.log("start timeout: the link answers, " + String(t || "").length + " characters, first line: " + TV.redact(String(t || "").split(/\r?\n/)[0]).slice(0, 80));
+        }, function (e) {
+            TV.log("start timeout: the link answers " + (e && e.status ? "HTTP " + e.status : (e && e.message) || "nothing") + (e && e.body ? ": " + TV.redact(String(e.body)).slice(0, 80) : ""));
+            /* A portal's movie refused to the TV's own player, without the helper's relay (installed before 1.4.6): the new
+               install is what plays it (#30) */
+            if (e && e.status === 403 && /^stalker:/.test((opts && opts._via) || "") && String(url).indexOf("/px/f/") < 0)
+                TV.toast(TV.t("This portal's movies only open for a MAG box. Install the latest APL TV once (LG: the .ipk or the Homebrew Channel; Samsung: APL Launcher Setup), then they play."), true);
+        });
     }
     function open(url, opts, again) {
         if (TV.mark) TV.mark("player");
         var my = ++token;
         clearTimeout(watchdog); clearTimeout(retryTimer);
         closeAv();
+        shelved = null;
         cur = { url: url, opts: opts, token: my };
         if (!again) lastTime = 0;
-        buffering = true; started = false; tickAt = Date.now(); goodSince = 0;
+        buffering = true; started = false; tickAt = Date.now(); goodSince = 0; bufAt = 0; userPaused = false;
         setVideoState();
         emit("onBuffering", true);
         TV.log((again ? "reopen " : "play ") + (opts.live ? "live " : "") + (opts.uhd ? "4K " : "") + url.replace(/^(https?:\/\/[^\/]+).*?([^\/]*)$/, "$1/…/$2"));
@@ -219,6 +309,7 @@
         watchdog = setTimeout(function () {
             if (cur && cur.token === my && !started) {
                 TV.log("start timeout");
+                if (!opts.live) probeLink(url, opts);
                 if (again || opts.live) reconnect("start timeout"); else emit("onError", "timeout");
             }
         }, opts.live ? 25000 : 40000);                     // a movie or an episode: some providers are slow to start them
@@ -254,7 +345,9 @@
                         started = true; goodSince = Date.now();
                         var si = streamInfo();
                         if (si) TV.log("picture " + si.w + "x" + si.h + " " + si.codec + " " + si.fps + "fps");
-                        if (si && si.w >= 3000 && !opts.uhd && canUhd() && TV.TIZEN) {
+                        if (si && si.h) bestPicture(url, opts, si.h, my, ms);
+                        if (opts._try2k) { opts._try2k = false; rememberNoUhd(url); TV.log("plays without the 4K mode: remembered"); }
+                        if (si && si.w >= 3000 && !opts.uhd && !opts._was4k && canUhd() && TV.TIZEN) {
                             // a 4K picture without Samsung's 4K mode: opened again in 4K mode, where it was
                             TV.log("4K stream without the 4K mode: opened again in 4K mode");
                             opts.uhd = true; rememberUhd(url);
@@ -263,6 +356,8 @@
                             return;
                         }
                         if (si && si.w >= 3000) rememberUhd(url);
+                        // opened again after the background while it was paused: paused again on its first picture
+                        if (opts._paused) { opts._paused = false; userPaused = true; try { av.pause(); } catch (e) {} }
                     }
                     if (ms !== lastTime) tickAt = Date.now();
                     lastTime = ms; emit("onTime", ms);
@@ -271,7 +366,8 @@
                 onerror: function (type) {
                     if (!cur || cur.token !== my) return;
                     TV.log("avplay error " + type);
-                    if (started || opts.live) reconnect(String(type)); else { clearTimeout(watchdog); emit("onError", String(type)); }
+                    // a movie's first open the provider refused (the episode before still counted): tried again too (#27)
+                    if (started || opts.live || refusedConn(type)) reconnect(String(type)); else fail(String(type));
                 },
                 onevent: function (type, data) { if (type !== "PLAYER_MSG_RESOLUTION_CHANGED") TV.log("avplay event " + type + " " + (data || "")); },
                 onsubtitlechange: function (dur, text) { if (cur && cur.token === my) emit("onSubtitle", { text: text, dur: +dur || 0 }); },
@@ -295,13 +391,15 @@
                 if (!cur || cur.token !== my) return;
                 if (opts.start && !opts.live) { try { av.seekTo(Math.floor(opts.start * 1000)); } catch (e) {} }
                 emit("onReady");                                   // audio tracks and subtitles are known now
-                try { av.play(); emit("onPlaying"); } catch (e) { emit("onError", "play: " + e.message); }
+                try { av.play(); emit("onPlaying"); } catch (e) { fail("play: " + e.message); }
             }, function (err) {
                 if (!cur || cur.token !== my) return;
                 var why = String(err && (err.name || err.message) || err);
                 TV.log("prepare failed " + why);
+                // refused in 4K mode: the next try without it, once; remembered if it plays then (#27)
+                if (opts.uhd && TV.TIZEN && !opts._was4k) { opts.uhd = false; opts._was4k = true; opts._try2k = true; TV.log("next try without the 4K mode"); }
                 // a movie that cannot open: its error stays, the start timer does not add a "timeout" later
-                if (again || opts.live) reconnect("prepare " + why); else { clearTimeout(watchdog); emit("onError", why); }
+                if (again || opts.live || refusedConn(why)) reconnect("prepare " + why); else fail(why);
             });
         } catch (e) {
             TV.log("open failed " + e.message);
@@ -310,9 +408,11 @@
     }
 
     function stop() {
+        noteLeft();
         token++;
         clearTimeout(watchdog); clearTimeout(retryTimer); clearInterval(stallTimer);
         closeAv();
+        shelved = null;
         if (video) {
             video._token = 0; textOff(); lgShow(false);
             try { video.pause(); video.removeAttribute("src"); while (video.firstChild) video.removeChild(video.firstChild); video.load(); } catch (e) {}
@@ -326,8 +426,8 @@
         if (useAv) { try { return av.getState(); } catch (e) { return "NONE"; } }
         return video && !video.paused ? "PLAYING" : "PAUSED";
     }
-    function pause() { try { if (useAv) av.pause(); else video.pause(); } catch (e) {} }
-    function resume() { try { if (useAv) av.play(); else video.play(); } catch (e) {} }
+    function pause() { userPaused = true; try { if (useAv) av.pause(); else video.pause(); } catch (e) {} }
+    function resume() { userPaused = false; try { if (useAv) av.play(); else video.play(); } catch (e) {} }
     function toggle() { if (state() === "PLAYING") { pause(); return false; } resume(); return true; }
     function position() { return lastTime / 1000; }
     function duration() {
@@ -454,11 +554,13 @@
         try {
             var list = (av.getTotalTrackInfo() || []).filter(function (t) { return t.type === "AUDIO" || t.type === "TEXT"; });
             if (!loggedTracks && list.length) { loggedTracks = true; TV.log("tracks as the TV gives them: " + list.map(function (t) { return t.type + " " + String(t.extra_info || "").slice(0, 160); }).join(" | ")); }
-            return list.map(function (t) {
+            var out = list.map(function (t) {
                 var x = trackInfo(t.extra_info);
                 return { index: t.index, type: t.type, lang: x.language || x.track_lang || x.lang || x.Language || "", name: x.label || x.track_name || x.name || x.title || "",
                          codec: x.fourCC || "", channels: x.channels || "" };
             });
+            // What the TV leaves empty, from the .mkv file itself (#34: no subtitle languages on a QE65S90C)
+            return TV.mkv ? TV.mkv.fill(out, cur.url) : out;
         } catch (e) { return []; }
     }
     function currentTrack(type) {
@@ -565,6 +667,32 @@
         out.forEach(function (q, k) { q.id = k; });
         return out.length > 1 ? out : null;
     }
+    /* #54: an HLS master whose sound is a separate track (RAI 1: EXT-X-MEDIA TYPE=AUDIO). Samsung's player keeps its
+       smallest picture with it (720x408 while it says 5.6 Mb/s). When the picture shown is well below the master's best,
+       it is opened again through the helper's copy with the best picture only, its sound kept (/hls/best: seen on the
+       M8, 1920x1080 with the sound); remembered for that link. A helper from before 1.4.17 can't: left as it is. */
+    var bestOf = {}, bestTried = {};
+    function bestPicture(url, opts, h, my, ms) {
+        if (!useAv || opts._best || adaptiveKind(url) !== "m3u8" || bestTried[url] || !TV.helper || !TV.helper.best) return;
+        // The Tizen 5 Pluto workaround uses the sound already in the video.
+        if (TV.tizen5Pluto && TV.tizen5Pluto(url)) return;
+        bestTried[url] = 1;
+        TV.http(url, { timeout: 6000 }).then(function (r) {
+            var t = r && r.status >= 200 && r.status < 300 ? String(r.text || "") : "";
+            if (!/#EXT-X-MEDIA:[^\n]*TYPE=AUDIO[^\n]*URI=/i.test(t)) return;
+            var top = 0;
+            t.replace(/RESOLUTION=\d+x(\d+)/gi, function (m, y) { top = Math.max(top, +y); return m; });
+            if (top < h + 200) return;
+            return TV.helper.best(url).then(function (b) {
+                if (!cur || cur.token !== my) return;
+                TV.log("sound apart and " + h + "p shown of " + top + "p: the best picture through the helper");
+                bestOf[url] = b;
+                opts._best = true;
+                if (!opts.live) opts.start = ms / 1000;
+                open(b, opts, true);
+            });
+        }).catch(function (e) { TV.log("best picture: " + ((e && e.message) || e)); });
+    }
     function readMaster(url) {
         return TV.http(url, { timeout: 8000 }).then(function (r) {
             if (r.status >= 200 && r.status < 300 && r.text) return parseMaster(r.text, r.url || url, true);
@@ -608,13 +736,67 @@
     /* The video plane under the page: setting the window does not restart the stream */
     function setRect(r) { if (cur) cur.opts.rect = r; place(r); }
 
+    /* Android: a live channel back from standby, or from another app after a while, starts again live. The stream
+       paused for minutes or hours came back as a still picture, and the frozen picture made APL TV take HLS for the
+       whole account (a KickPi box on Android TV 14, whose provider has no HLS). */
+    var hiddenAt = 0, aliveAt = Date.now(), backAt = 0;
+    function backLive(gap) {
+        backAt = Date.now();
+        if (!TV.ANDROID || !cur || !cur.opts.live || cur.opts.onHide) return false;
+        TV.log("back after " + Math.round(gap / 1000) + " s: the channel starts again live");
+        open(cur.url, cur.opts, true);
+        return true;
+    }
+    // the page's timers stop while the box sleeps: a gap between two ticks is the box waking up
+    if (TV.ANDROID) setInterval(function () {
+        var now = Date.now(), gap = now - aliveAt;
+        aliveAt = now;
+        if (gap > 30000 && !document.hidden && now - backAt > 10000) backLive(gap);
+    }, 5000);
+
+    /* Samsung: in the background or in standby the player is closed, not only suspended. A suspended player kept the
+       TV's decoder, and restored hours later, or after an error, it could leave Samsung's player stuck for every app
+       until the TV was restarted (#27, a 2021 AU7000 on Tizen 6.0). Back in front, the video opens again where it
+       was, paused if it was; a channel starts again live; a portal's link is asked again. */
+    var shelved = null;
+    function shelve() {
+        var st = "NONE";
+        try { st = av.getState(); } catch (e) {}
+        clearTimeout(watchdog); clearTimeout(retryTimer);
+        if (cur.failed) { closeAv(); return; }            // given up: nothing to open again
+        if (!cur.opts.live && lastTime > 0) cur.opts.start = lastTime / 1000;
+        shelved = { paused: st === "PAUSED" || userPaused };
+        closeAv();
+        TV.log("in the background: player closed");
+    }
+    function unshelve() {
+        var s = shelved, c = cur;
+        shelved = null;
+        if (!c) return;
+        TV.log("back in front: the " + (c.opts.live ? "channel" : "video") + " opens again");
+        attempts = 0;
+        c.opts._paused = s.paused;
+        emit("onReconnect", 0);
+        /* a link still being asked for (Stremio's app opened for its engine hides APL TV for a few seconds) is asked
+           again; a portal's link, which lasts a short time only, too */
+        var again = /^(stalker|media|stremio|free):/.test(c.url) ? c.url : /^stalker:/.test(c.opts._via || "") ? c.opts._via : "";
+        if (again) play(again, c.opts);
+        else open(c.url, c.opts, true);
+    }
+
     document.addEventListener("visibilitychange", function () {
+        var now = Date.now();
+        if (document.hidden) hiddenAt = now;
+        else tickAt = now;                  // the picture is given time to come back before "no picture" counts
         if (document.hidden && cur) {
             if (cur.opts.onHide) emit("onHide");
+            else if (useAv && TV.TIZEN) shelve();
             else if (useAv) { try { av.suspend(); } catch (e) {} }
             else if (video && TV.WEBOS) { try { video.pause(); } catch (e) {} }
-        } else if (!document.hidden && cur && useAv) {
-            try { av.restore(); } catch (e) {}
+        } else if (!document.hidden && cur && useAv && shelved) {
+            unshelve();
+        } else if (!document.hidden && cur && useAv && !TV.TIZEN) {
+            if (!(hiddenAt && now - hiddenAt > 30000 && now - backAt > 10000 && backLive(now - hiddenAt))) { try { av.restore(); } catch (e) {} }
         } else if (!document.hidden && cur && video && TV.WEBOS) {
             // Back in front on LG: a channel starts again live, a movie goes on where it was
             if (cur.opts.live) open(cur.url, cur.opts, true);
@@ -626,6 +808,7 @@
         play: play, stop: stop, state: state, pause: pause, resume: resume, toggle: toggle, position: position, duration: duration, seekTo: seekTo,
         tracks: tracks, currentTrack: currentTrack, selectTrack: selectTrack, subtitlesOff: subtitlesOff, subtitleDelay: subtitleDelay, setRect: setRect, setPicture: setPicture,
         current: function () { return cur; }, isBuffering: function () { return buffering; }, FULL: FULL, native: useAv,
+        backAt: function () { return backAt; },
         streamInfo: function () { return useAv && cur ? streamInfo() : null; },
         stats: stats, qualities: qualities, setQuality: setQuality
     };

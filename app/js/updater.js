@@ -69,7 +69,7 @@
                     TV.setPref("updateNotified", v.version);
                     TV.toast(TV.WEBOS ? T("APL TV {v} is out: install its new .ipk once", { v: v.version })
                            : TV.ANDROID ? T("APL TV {v} is out: install its new .apk once", { v: v.version })
-                                      : T("APL TV {v} is out: install it once with APL Launcher Setup on the PC", { v: v.version }));
+                                      : T("APL TV {v} is out: install the new Tizen 5 package once", { v: v.version }));
                 }
                 return;
             }
@@ -95,7 +95,7 @@
         ] });
     }
     function restartNow(version) {
-        var apply = function () { if (TV.player) TV.player.stop(); global.location.reload(); };
+        var apply = function () { if (TV.player && TV.player.current()) TV.player.stop(); global.location.reload(); };
         if (TV.player && TV.player.current()) {
             TV.alert({ title: T("Restart to Apply"), message: T("Restarting now will stop playback and apply APL TV {v}. Continue?", { v: version }), buttons: [
                 { label: T("Later") },

@@ -15,14 +15,15 @@ A = os.path.join(ROOT, "app")
 
 # Load order (boot.js loads them one by one, in this order). *.local.js are never downloaded.
 SCRIPTS = [
-    "js/lang-fr.js", "js/lang-pl.js", "js/i18n.js", "js/keys.local.js", "js/dev.local.js", "js/core.js", "js/android.js", "js/nav.js", "js/qr.js", "js/helper.js",
-    "js/smart.js", "js/stalker.js", "js/media.js", "js/data.js", "js/epg.js", "js/meta.js", "js/player.js", "js/ui.js", "js/home.js", "js/live.js", "js/guide.js",
+    "js/lang-fr.js", "js/lang-es.js", "js/lang-pl.js", "js/lang-it.js", "js/i18n.js", "js/keys.local.js", "js/dev.local.js", "js/core.js", "js/android.js", "js/nav.js", "js/qr.js", "js/helper.js",
+    "js/smart.js", "js/stalker.js", "js/media.js", "js/stremio.js", "js/freefilms.js", "js/data.js", "js/epg.js", "js/meta.js", "js/mkv.js", "js/player.js", "js/ui.js", "js/home.js", "js/live.js", "js/guide.js",
     "js/sports.js", "js/vod.js", "js/library.js", "js/detail.js", "js/person.js", "js/search.js", "js/settings.js", "js/multiview.js", "js/osd.js", "js/voice.js",
-    "js/saver.js", "js/updater.js", "js/app.js", "js/tizen5-patch.js",
+    "js/saver.js", "js/updater.js", "js/crash.js", "js/app.js", "js/tizen5-patch.js",
 ]
-STYLES = ["css/tv.css", "css/tv2.css", "css/tizen5-patch.css"]
+COMPAT_STYLE = "css/tv2.css"
+STYLES = ["css/tv.css", COMPAT_STYLE, "css/tizen5-patch.css"]
 LOADER = 1           # raise it when boot.js changes: the screens then ask for APL Launcher Setup, once
-REINSTALL = "1.0.1"  # minimum installed version: raise it when config.xml or service/service.js change
+REINSTALL = "1.4.17"  # minimum installed version: raise it when config.xml or service/service.js change
 
 # Each TV checks the part of version.json that is its own ("platforms"): the app's code is the same
 # everywhere, but each TV has its own installed part.
@@ -88,7 +89,7 @@ def compat_css():
     return "\n".join(out) + "\n"
 
 def write_compat():
-    path = os.path.join(A, "css/tv2.css")      # the generated spacing rules live in tv2.css, not in the last style
+    path = os.path.join(A, COMPAT_STYLE)
     css = open(path, encoding="utf-8").read()
     if COMPAT_BEGIN in css:
         css = css[:css.index(COMPAT_BEGIN)]

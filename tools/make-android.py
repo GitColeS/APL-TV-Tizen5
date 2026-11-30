@@ -45,7 +45,8 @@ def skip(rel):
         return True
     if rel in ("js/keys.local.js", "js/dev.local.js", "js/keys.example.js"):
         return True
-    if release and (rel.startswith("fonts/") or rel.startswith("sounds/")) and not rel.endswith((".css", ".md", ".txt")):
+    # SF Pro (Apple's license) and the sounds stay out; Inter Display (free, fonts/Inter-OFL.txt) goes everywhere
+    if release and ((rel.startswith("fonts/") and rel.lower().endswith((".otf", ".ttf"))) or (rel.startswith("sounds/") and not rel.endswith((".css", ".md", ".txt")))):
         return True
     return False
 for base, dirs, files in os.walk(A):
@@ -77,7 +78,7 @@ helper_dir = os.path.join(assets, "helper")
 os.makedirs(helper_dir)
 js = (
     "global.APLTV_NO_START = true; var s = require(process.argv[1]); var fs = require('fs'), path = require('path'), out = process.argv[2];"
-    "[['en', 'en-US'], ['fr', 'fr-FR'], ['pl', 'pl-PL']].forEach(function (l) {"
+    "[['en', 'en-US'], ['fr', 'fr-FR'], ['pl', 'pl-PL'], ['it', 'it-IT']].forEach(function (l) {"
     " fs.writeFileSync(path.join(out, 'phone-' + l[0] + '.html'), s.phonePage(l[1], '__APLTV_TOKEN__', true));"
     " fs.writeFileSync(path.join(out, 'expired-' + l[0] + '.html'), s.phonePage(l[1], '', false));"
     " fs.writeFileSync(path.join(out, 'edit-' + l[0] + '.html'), s.editPage(l[1], '__APLTV_TOKEN__', true));"
@@ -86,7 +87,7 @@ js = (
     "process.exit(0);"          # service.js keeps a timer running: leave right away
 )
 subprocess.check_call(["node", "-e", js, os.path.join(A, "service", "service.js"), helper_dir])
-for name in ("phone-en.html", "phone-fr.html", "phone-pl.html", "edit-en.html", "edit-fr.html", "edit-pl.html"):
+for name in ("phone-en.html", "phone-fr.html", "phone-pl.html", "phone-it.html", "edit-en.html", "edit-fr.html", "edit-pl.html", "edit-it.html"):
     if '"__APLTV_TOKEN__"' not in open(os.path.join(helper_dir, name), encoding="utf-8").read():
         sys.exit(name + ": the code placeholder is missing, update tools/make-android.py")
 
