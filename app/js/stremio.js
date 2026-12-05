@@ -339,6 +339,8 @@
                 (seasons[s] = seasons[s] || []).push({ id: v.id, season: s, episode: e, title: v.title || v.name || "", url: "stremio:" + src.id + ":series:" + encodeURIComponent(v.id),
                     image: v.thumbnail || "", plot: v.overview || v.description || "" });
             });
+            // specials (season 0) are not a season to start from: left out when the series has real seasons (as line 629 does)
+            if (seasons[0] && Object.keys(seasons).length > 1) delete seasons[0];
             Object.keys(seasons).forEach(function (s) { seasons[s].sort(function (a, b) { return a.episode - b.episode; }); });
             if (!Object.keys(seasons).length) throw new Error(T("No episodes for this series in your Stremio addons."));
             return { seasons: seasons, info: { plot: (m && m.description) || item.plot || "", tmdb: "" } };

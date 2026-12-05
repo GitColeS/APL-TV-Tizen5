@@ -1,8 +1,8 @@
 {
- "version": "1.4.18",
+ "version": "1.4.19",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Stremio: an addon that is busy (HTTP 429) is asked again after two minutes, with a clear message instead of the torrent one",
+ "notes": "Stremio series start at the first real season (specials, season 0, are left out)",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
