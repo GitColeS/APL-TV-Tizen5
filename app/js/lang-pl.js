@@ -1020,6 +1020,7 @@ window.TV_LANG_PL = {
     "Stremio refused the access. Link the screen again.": "Stremio odmówiło dostępu. Połącz ekran ponownie.",
     "No episodes for this series in your Stremio addons.": "Brak odcinków tego serialu w twoich dodatkach Stremio.",
     "Your Stremio addons only found torrents. Set a Stremio streaming server in this playlist's settings to play them.": "Twoje dodatki Stremio znalazły tylko torrenty. Ustaw serwer strumieniowania Stremio w ustawieniach tej playlisty, aby je odtwarzać.",
+    "{name} is busy right now (it asks to wait). Try again in a minute.": "{name} jest teraz zajęty (prosi o chwilę przerwy). Spróbuj ponownie za minutę.",
     "Your Stremio addons found nothing that plays on a TV for this title.": "Twoje dodatki Stremio nie znalazły dla tego tytułu niczego, co działa na telewizorze.",
     "Featured": "Polecane",
     "How It Works": "Jak to działa",

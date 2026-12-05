@@ -1,8 +1,8 @@
 {
- "version": "1.4.17",
+ "version": "1.4.18",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "APL TV 1.4.17 with Tizen 5 compatibility. Install the updated Tizen package once for the new helper.",
+ "notes": "Stremio: an addon that is busy (HTTP 429) is asked again after two minutes, with a clear message instead of the torrent one",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

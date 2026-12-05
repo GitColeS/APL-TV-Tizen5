@@ -1049,6 +1049,7 @@ window.TV_LANG_ES = {
     "The list of public domain movies did not arrive.": "No ha llegado la lista de películas de dominio público.",
     "Popular": "Populares",
     "Stremio account": "Cuenta de Stremio",
+    "{name} is busy right now (it asks to wait). Try again in a minute.": "{name} está ocupado ahora (pide esperar). Inténtalo de nuevo en un minuto.",
     "Free of rights, from Wikidata": "Libres de derechos, según Wikidata",
     "Account": "Cuenta",
     "Addons": "Complementos",

@@ -23,7 +23,7 @@ var os = require("os");
 var crypto = require("crypto");
 var urls = require("url");
 
-var PORT = 8765, VERSION = "1.4.17";
+var PORT = 8765, VERSION = "1.4.18";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 

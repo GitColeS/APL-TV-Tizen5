@@ -457,8 +457,12 @@
         }
         return "";
     }
+    /* An addon that answered "too many requests" (HTTP 429) is left alone for two minutes: asking again at once only
+       gets the same answer. Its name goes to the screen, so the message says it is busy rather than "torrents only". */
+    var busyUntil = {};
     function streams(src, type, id, onPart) {
         var list = (src.addons || []).filter(function (a) { return gives(a, "stream", type, id); }), got = list.map(function () { return []; });
+        var limited = [];
         function sortOut(all) {
             var out = [], others = [];
             all.forEach(function (l) { l.forEach(function (x) { x.link = linkOf(src, x.s); if (x.link) out.push(x); else if (x.s.infoHash) { x.why = "torrent"; others.push(x); } else if (x.s.url && /^https?:/i.test(x.s.url)) { x.why = "headers"; others.push(x); } }); });
@@ -466,11 +470,16 @@
             return { playable: out, others: others, any: all.some(function (l) { return l.length; }) };
         }
         return Promise.all(list.map(function (a, n) {
+            if ((busyUntil[a.url] || 0) > Date.now()) { limited.push(a.m.name || "addon"); return []; }
             return getJSON(a.url + "/stream/" + type + "/" + pathId(id) + ".json", 15000).then(function (r) {
                 got[n] = ((r && r.streams) || []).map(function (s, i) { return { s: s, addon: a.m.name || "", order: n * 1000 + i }; });
                 if (onPart) { try { onPart(sortOut(got)); } catch (e) {} }
                 return got[n];
-            }, function (e) { TV.log("stremio streams " + (a.m.name || a.url) + ": " + e.message); return []; });
+            }, function (e) {
+                TV.log("stremio streams " + (a.m.name || a.url) + ": " + e.message);
+                if (/429/.test(e.message)) { busyUntil[a.url] = Date.now() + 120000; limited.push(a.m.name || "addon"); }
+                return [];
+            });
         })).then(function (all) {
             // others: what an addon gives that the screen cannot play by itself (a torrent, a link needing headers)
             // without a streaming server; shown too, so you see what each addon has
@@ -487,7 +496,7 @@
                 TV.log("stremio " + (list[n].m.name || "addon") + ": " + l.length + " streams, " + ok + " play here" + (tor ? ", " + tor + " torrents" : ""));
             });
             out.sort(function (a, b) { return a.order - b.order; });
-            return { playable: out, others: others, any: all.some(function (l) { return l.length; }) };
+            return { playable: out, others: others, any: all.some(function (l) { return l.length; }), limited: limited };
         });
     }
     /* ---------- the streams as versions ----------
@@ -586,7 +595,8 @@
         if (c && Date.now() - c.at < 600000) return Promise.resolve(c.r);
         return engine(false).then(function () { return streams(u.src, u.type, u.id, onPart ? function (p) { onPart(finish(p, u.type, u.id, u.src)); } : null); }).then(function (r) {
             finish(r, u.type, u.id, u.src);
-            cache[url] = { at: Date.now(), r: r };
+            // a busy addon's answer is not kept: the next open asks again (after its two minutes)
+            if (!(r.limited && r.limited.length)) cache[url] = { at: Date.now(), r: r };
             return r;
         });
     }
@@ -632,6 +642,7 @@
         return versions(url).then(function (r) {
             var list = r.playable;
             if (!list.length) {
+                if (r.limited && r.limited.length) throw new Error(T("{name} is busy right now (it asks to wait). Try again in a minute.", { name: r.limited.join(", ") }));
                 throw new Error(r.any && r.noServer ? T("Your Stremio addons only found torrents. Set a Stremio streaming server in this playlist's settings to play them.")
                                                     : T("Your Stremio addons found nothing that plays on a TV for this title."));
             }
