@@ -1,8 +1,8 @@
 {
- "version": "1.4.20",
+ "version": "1.4.21",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Restores the Search keyboard and buttons on Tizen 5. Xtream series can load by category when the full list times out.",
+ "notes": "Reduces memory use when refreshing Xtream series on Tizen 5.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

@@ -84,12 +84,14 @@
     }
 
     /* ---------- Xtream ---------- */
+    var tizen5 = TV.TIZEN && !(TV.TIZEN_MAJOR >= 6);
     function xApi(src, action, extra, timeout) {
         var u = src.server + "/player_api.php?username=" + encodeURIComponent(src.user) + "&password=" + encodeURIComponent(src.pass);
         if (action) u += "&action=" + action;
         if (extra) u += "&" + extra;
         // the full lists of a big account (100,000 movies) can take minutes to arrive on a TV
-        return TV.fetchJSON(u, { provider: true, timeout: timeout || (!action ? 20000 : /_streams$|^get_series$/.test(action) ? 240000 : 90000) });
+        return TV.fetchJSON(u, { provider: true, timeout: timeout || (!action ? 20000 : /_streams$|^get_series$/.test(action) ? 240000 : 90000),
+            maxBytes: tizen5 && action === "get_series" ? 12 * 1024 * 1024 : 0 });
     }
     function xAuth(src) {
         return xApi(src, "").then(function (j) {
@@ -168,18 +170,20 @@
         }).then(function (r) {
             if (!r) return out;
             out.series.cats = r[0].length ? catList(r[0], src.id, "series") : prevC && prevC.series ? prevC.series.cats : [];
-            (r[1] || []).forEach(function (s) {
-                if (!s || S.isSeparator(s.name)) return;
-                var t = S.title(s.name), y = t.year || parseInt(String(s.releaseDate || s.release_date || "").slice(0, 4), 10) || 0;
-                out.series.items.push({
-                    id: src.id + "|s" + s.series_id, src: src.id, seriesId: s.series_id, kind: "series", name: s.name, title: t.title !== s.name ? t.title : undefined, year: y,
-                    poster: s.cover || "", cat: src.id + ":" + s.category_id, rating: parseFloat(s.rating) || 0,
-                    added: parseInt(s.last_modified, 10) || 0,
-                    backdrop: (s.backdrop_path && s.backdrop_path[0]) || undefined
-                });
-            });
+            out.series.items = r[1];
+            TV.log("series catalog ready: " + r[1].length + " titles");
             return out;
         });
+    }
+
+    function xtreamSeriesItem(item, srcId, category) {
+        if (!item || item.series_id === undefined || item.series_id === null || S.isSeparator(item.name)) return null;
+        var t = S.title(item.name), y = t.year || parseInt(String(item.releaseDate || item.release_date || "").slice(0, 4), 10) || 0;
+        return {
+            id: srcId + "|s" + item.series_id, src: srcId, seriesId: item.series_id, kind: "series", name: item.name, title: t.title !== item.name ? t.title : undefined, year: y,
+            poster: item.cover || "", cat: srcId + ":" + category, rating: parseFloat(item.rating) || 0, added: parseInt(item.last_modified, 10) || 0,
+            backdrop: (item.backdrop_path && item.backdrop_path[0]) || undefined
+        };
     }
 
     /* Some panels time out on the full series list but answer smaller category requests. */
@@ -192,7 +196,11 @@
             return /timeout|timed out|^bad JSON$/i.test(e.message) || [408, 500, 502, 503, 504, 524].indexOf(e.status) >= 0;
         }
         function bulk(timeout) {
-            return xApi(src, "get_series", null, timeout).then(valid);
+            TV.log("requesting full series catalog");
+            return xApi(src, "get_series", null, timeout).then(valid).then(function (rows) {
+                TV.log("received full series catalog: " + rows.length + " rows");
+                return rows.map(function (item) { return xtreamSeriesItem(item, src.id, item && item.category_id); }).filter(Boolean);
+            });
         }
         function byCategory(categories) {
             var ids = [], requested = Object.create(null), seen = Object.create(null), titles = [];
@@ -202,15 +210,16 @@
                 if (!requested[id]) { requested[id] = true; ids.push(id); }
             });
             if (!ids.length) return Promise.reject(new Error(T("no list")));
+            TV.log("requesting series catalog by category: " + ids.length + " categories");
             return sequence(ids, function (id) {
                 return xApi(src, "get_series", "category_id=" + encodeURIComponent(id), 60000).then(valid).then(function (rows) {
                     rows.forEach(function (item) {
                         if (!item || item.series_id === undefined || item.series_id === null) return;
-                        if (item.category_id === undefined || item.category_id === null || item.category_id === "") item.category_id = id;
-                        if (String(item.category_id) !== id) throw new Error(T("no list"));
+                        var category = item.category_id;
+                        if (category !== undefined && category !== null && category !== "" && String(category) !== id) throw new Error(T("no list"));
                         if (seen[item.series_id]) return;
-                        seen[item.series_id] = true;
-                        titles.push(item);
+                        var title = xtreamSeriesItem(item, src.id, id);
+                        if (title) { seen[item.series_id] = true; titles.push(title); }
                     });
                 });
             }).then(function () {
@@ -222,10 +231,13 @@
             TV.log("series categories: " + e.message);
             return [];
         });
-        if (src.seriesByCategory) return categories.then(function (cats) {
+        if (tizen5 || src.seriesByCategory) return categories.then(function (cats) {
+            if (tizen5 && !cats.length) return bulk(90000).then(function (titles) { return [cats, titles]; });
             return byCategory(cats).catch(function (e) {
-                TV.log("series category requests: " + e.message + "; trying the full list");
-                return bulk(240000).then(function (titles) {
+                TV.log("series category requests: " + e.message);
+                // A legacy screen only tries the bounded bulk request when filtering isn't supported.
+                if (tizen5 && !e.categoryIgnored && e.status !== 400 && e.status !== 404) throw e;
+                return bulk(tizen5 ? 90000 : 240000).then(function (titles) {
                     if (!titles.length) throw e;
                     updateSource(src.id, { seriesByCategory: false });
                     return titles;

@@ -316,12 +316,24 @@
                 x.open(opts.method || "GET", url, true);
                 if (opts.type) x.responseType = opts.type;
                 if (opts.headers) Object.keys(opts.headers).forEach(function (h) { x.setRequestHeader(h, opts.headers[h]); });
+                function tooLarge() {
+                    if (done) return;
+                    done = true; clearTimeout(timer);
+                    try { x.abort(); } catch (e) {}
+                    var limit = new Error("series response too large"); limit.tooLarge = true;
+                    reject(limit);
+                }
                 x.onreadystatechange = function () {
                     if (x.readyState !== 4 || done) return;
+                    var text = opts.type ? null : x.responseText;
+                    if (opts.maxBytes && text && text.length > opts.maxBytes) { tooLarge(); return; }
                     done = true; clearTimeout(timer);
-                    resolve({ status: x.status, text: opts.type ? null : x.responseText, body: opts.type ? x.response : null, url: x.responseURL || url });
+                    resolve({ status: x.status, text: text, body: opts.type ? x.response : null, url: x.responseURL || url });
                 };
-                if (opts.onprogress) x.onprogress = opts.onprogress;
+                if (opts.maxBytes || opts.onprogress) x.onprogress = function (e) {
+                    if (opts.maxBytes && e.loaded > opts.maxBytes) { tooLarge(); return; }
+                    if (opts.onprogress) opts.onprogress.call(x, e);
+                };
                 x.send(opts.body || null);
             } catch (e) { done = true; clearTimeout(timer); reject(e); }
         });
@@ -377,7 +389,7 @@
             }
             var ua = tries[i++];
             if (ua && old) return next();                  // a helper from before 1.0.7: only its own request
-            return (ua ? TV.helper.sget(url, { "User-Agent": ua }, opts.timeout) : TV.helper.fetch(url, opts.timeout)).then(function (text) {
+            return (ua ? TV.helper.sget(url, { "User-Agent": ua }, opts.timeout, opts.maxBytes) : TV.helper.fetch(url, opts.timeout, opts.maxBytes)).then(function (text) {
                 rememberUa(url, ua || helperUa());
                 return text;
             }, function (e) {
@@ -391,7 +403,7 @@
     }
     // Through the helper's own request; refused there too, as the players that panels let in
     function viaHelper(url, opts) {
-        return TV.helper.fetch(url, opts.timeout).catch(function (e) {
+        return TV.helper.fetch(url, opts.timeout, opts.maxBytes).catch(function (e) {
             if (cut(e)) {
                 TV.log("the server cut the connection, even through the helper: asked again as a player");
                 return askAgain(url, opts, 0, "", true).catch(function (e2) { throw e2.status && e2.status !== 502 ? e2 : e; });
@@ -414,7 +426,7 @@
             }
             throw refusedError(r.status, r.text, opts.provider);
         }, function (e) {
-            if (proxy && e.message !== "timeout") return viaHelper(url, opts);
+            if (proxy && !e.tooLarge && e.message !== "timeout") return viaHelper(url, opts);
             throw e;
         });
     }
@@ -423,7 +435,7 @@
         var proxy = !!(TV.helper && !opts.noProxy);
         // A server known to refuse the screen's own request: straight the way that worked
         if (proxy && TV.uaFor(url)) return askAgain(url, opts, 0, "").catch(function (e) {
-            if (e.status) throw e;
+            if (e.status || e.tooLarge) throw e;
             TV.log("helper: " + e.message + "; direct again");
             return direct(url, opts, false);
         });
