@@ -864,6 +864,7 @@ window.TV_LANG_FR = {
     "France": "France",
     "Belgium": "Belgique",
     "Switzerland": "Suisse",
+    "Direct Feeds": "Flux directs",
     "Canada": "Canada",
     "Quebec": "Québec",
     "Africa": "Afrique",

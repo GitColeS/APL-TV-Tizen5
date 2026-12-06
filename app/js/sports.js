@@ -694,11 +694,16 @@
             var out = [];
             ((j && j.gameWeek) || []).forEach(function (d) {
                 (d.games || []).forEach(function (g) {
-                    var tv = (g.tvBroadcasts || []).filter(function (b) { return b.countryCode === "CA"; }).sort(function (a, b) {
+                    var tv = { CA: [], US: [] };
+                    (g.tvBroadcasts || []).slice().sort(function (a, b) {
                         return (a.market === "N" ? 0 : 1) - (b.market === "N" ? 0 : 1) || (a.sequenceNumber || 0) - (b.sequenceNumber || 0);
-                    }).map(function (b) { var n = String(b.network || "").trim(); return NHL_CA[n] || n; });
+                    }).forEach(function (b) {
+                        if (b.countryCode !== "CA" && b.countryCode !== "US") return;
+                        var names = tv[b.countryCode], code = String(b.network || "").trim(), name = b.countryCode === "CA" ? NHL_CA[code] || code : code;
+                        if (name && names.indexOf(name) < 0) names.push(name);
+                    });
                     function side(x) { return x ? ((x.placeName && x.placeName["default"]) || "") + " " + ((x.commonName && x.commonName["default"]) || "") : ""; }
-                    out.push({ t: Date.parse(g.startTimeUTC), h: side(g.homeTeam), a: side(g.awayTeam), tv: tv.filter(function (n, k) { return n && tv.indexOf(n) === k; }) });
+                    out.push({ t: Date.parse(g.startTimeUTC), h: side(g.homeTeam), a: side(g.awayTeam), tv: tv.CA, us: tv.US });
                 });
             });
             return out.filter(function (x) { return x.t; });
@@ -714,7 +719,10 @@
         var cc = rights().cc;
         function take(m, l) {
             var hit = l.filter(function (x) { return Math.abs(x.t - m.start) < 15 * 60000 && (sameClub(x.h, m.home) || sameClub(x.a, m.away)); })[0];
-            if (hit && hit.tv.length) { m.tv = hit.tv.slice(0, 4); m.tvCc = cc; tvSoon(); }
+            if (hit && (hit.tv.length || (hit.us && hit.us.length))) {
+                m.tv = hit.tv; m.tvCc = cc; m.tvUS = hit.us || [];
+                tvSoon();
+            }
         }
         list.forEach(function (m) {
             if (m.tvAsked === cc) return;
@@ -766,8 +774,33 @@
         for (i = 0; i < list.length; i++) if ((" " + list[i][2] + " ").indexOf(" " + slug + " ") >= 0) return { net: list[i][0], pats: list[i][1].split("|") };
         return null;
     }
-    function tvPat(p) { var star = p.slice(-1) === "*"; return { key: tvKey(star ? p.slice(0, -1) : p), star: star }; }
+    function tvPat(p, canadian) {
+        var star = p.slice(-1) === "*", name = star ? p.slice(0, -1) : p;
+        return { key: canadian ? networkKey(name) : tvKey(name), star: star };
+    }
     var HOW = { guide: 3, tv: 3, name: 2, rights: 1 };
+    var FEEDS = ["ca-feed", "us-feed", "direct-feed"];
+    var COUNTRY_PREFIX = /^\s*\|?\s*\[?(ca|can|canada|qc|quebec|us|usa|united states)(?=\s|[\]\|:\-–·])(?:\s*[\]\|:\-–·]\s*|\s+)/i;
+    var COUNTRY_SUFFIX = /\s*(?:[\[(]|[|·:]\s*)(ca|can|canada|qc|quebec|us|usa|united states)\s*[\])]?\s*\|?\s*$/i;
+    function channelCountry(ch) {
+        var raw = ch.raw || ch.name || "", tag = COUNTRY_PREFIX.exec(raw) || COUNTRY_SUFFIX.exec(raw);
+        var ct = D.catOf(ch) || {}, group = tag ? tag[1].toUpperCase() : ct.group || ct.tag;
+        if (/^(CA|CAN|CANADA|QC|QUEBEC)$/.test(group)) return "ca-feed";
+        if (/^(US|USA|UNITED STATES)$/.test(group)) return "us-feed";
+        return "";
+    }
+    var NETWORK_ALIAS = { sn:"sportsnet", sn1:"sportsnetone", sportsnet1:"sportsnetone", snone:"sportsnetone",
+        sn360:"sportsnet360", sne:"sportsneteast", sneast:"sportsneteast", sno:"sportsnetontario", snontario:"sportsnetontario",
+        snp:"sportsnetpacific", snpacific:"sportsnetpacific", snw:"sportsnetwest", snwest:"sportsnetwest",
+        "sn+":"sportsnet+", tvas:"tvasports", tvas2:"tvasports2" };
+    function networkKey(name) {
+        var key = tvKey(String(name || "").replace(COUNTRY_PREFIX, "").replace(COUNTRY_SUFFIX, ""));
+        return Object.prototype.hasOwnProperty.call(NETWORK_ALIAS, key) ? NETWORK_ALIAS[key] : key;
+    }
+    function canadianBroadcasters(m) {
+        var us = (m.tvUS && m.tvUS.length) ? m.tvUS : m.bc || [];
+        return { ca: tvOf(m), us: us };
+    }
 
     var where = {}, findTimer = null, findTok = 0, finding = false;
     function findSoon(ms) { clearTimeout(findTimer); findTimer = setTimeout(findAll, ms || 300); }
@@ -775,10 +808,10 @@
     /* The channels for every match still to come or in play, in small steps (the remote keeps answering) */
     var namedMemo = null, findDone = false;
     function findAll() {
-        var cat = D.catalog(), tok = ++findTok;
+        var cat = D.catalog(), tok = ++findTok, canadian = rights().cc === "CA";
         var seenIds = {}, pool = matches.concat(mine, sheet.open && sheet.m ? [sheet.m] : []).filter(function (m) { if (seenIds[m.id]) return false; seenIds[m.id] = 1; return true; });
         var ms = pool.filter(function (m) {
-            return m.state !== "post" && !/CANCEL|POSTPONED|ABANDON/.test(m.status) && (m.start < guideEnd() || ((tvOf(m).length || tvRights(m)) && m.start < Date.now() + 17 * 86400000)) && Date.now() - m.start < 5 * 3600000;
+            return m.state !== "post" && !/CANCEL|POSTPONED|ABANDON/.test(m.status) && (m.start < guideEnd() || ((tvOf(m).length || tvRights(m) || (canadian && canadianBroadcasters(m).us.length)) && m.start < Date.now() + 17 * 86400000)) && Date.now() - m.start < 5 * 3600000;
         });
         if (!cat || !ms.length) { ms.forEach(function (m) { where[m.id] = { langs: {}, order: [], n: 0 }; }); refreshShown(); return; }
         finding = true;
@@ -788,10 +821,16 @@
         ms.forEach(function (m) { if (m.start < guideEnd()) { from = Math.min(from, m.start - 50 * 60000); to = Math.max(to, m.start + 3 * 3600000); } });
         // 0. the official broadcaster, by its name in your lists (weeks ahead, guide or not); in your language
         // the channels by their broadcaster's name: read once per playlist (21 000 names took a moment each time)
-        if (!namedMemo || namedMemo.cat !== cat || namedMemo.n !== chans.length) {
-            var nm = {};
-            chans.forEach(function (ch) { var k = tvKey(ch.cname || ch.name); if (k) (nm[k] = nm[k] || []).push(ch); });
-            namedMemo = { cat: cat, n: chans.length, named: nm };
+        if (!namedMemo || namedMemo.cat !== cat || namedMemo.n !== chans.length || namedMemo.canadian !== canadian) {
+            var nm = Object.create(null);
+            chans.forEach(function (ch) {
+                var name = ch.cname || ch.name, k = canadian ? networkKey(name) : tvKey(name);
+                if (k) (nm[k] = nm[k] || []).push(ch);
+                if (!canadian || !ch.raw) return;
+                var raw = networkKey(ch.raw);
+                if (raw && raw !== k) (nm[raw] = nm[raw] || []).push(ch);
+            });
+            namedMemo = { cat: cat, n: chans.length, named: nm, canadian: canadian };
         }
         var named = namedMemo.named;
         var keys = Object.keys(named), nets = {}, want = rights().cc === "US" ? "en" : TV.lang;
@@ -807,14 +846,39 @@
         function index(m) { aliasInto(idx, m); }
         function broadcaster(m) {
             var ok = function (ch) { var l = langOf(ch); return !l || l === want; };
-            tvOf(m).forEach(function (n) { (named[tvKey(n)] || []).forEach(function (ch) { if (ok(ch)) found[m.id].push({ ch: ch, how: "tv" }); }); });
+            if (canadian) {
+                var broadcasts = canadianBroadcasters(m);
+                function add(names, feed) {
+                    names.forEach(function (n) {
+                        var key = networkKey(n);
+                        function match(k, how) {
+                            (named[k] || []).forEach(function (ch) {
+                                var region = channelCountry(ch);
+                                if (!region || region === feed) found[m.id].push({ ch: ch, how: how, feed: feed });
+                            });
+                        }
+                        match(key, "tv");
+                        // A national Sportsnet listing can be carried by regional Sportsnet channels.
+                        if (feed === "ca-feed") {
+                            var regional = ["sportsneteast", "sportsnetontario", "sportsnetwest", "sportsnetpacific"];
+                            if (key === "sportsnet") regional.forEach(function (k) { match(k, "rights"); });
+                            else if (regional.indexOf(key) >= 0) match("sportsnet", "rights");
+                        }
+                    });
+                }
+                add(broadcasts.ca, "ca-feed");
+                add(broadcasts.us, "us-feed");
+                if (broadcasts.ca.length) return;
+            } else tvOf(m).forEach(function (n) { (named[tvKey(n)] || []).forEach(function (ch) { if (ok(ch)) found[m.id].push({ ch: ch, how: "tv" }); }); });
             // the network that has the competition where you live: its channels, until the guide says which one
             var r = tvRights(m);
             if (!r) return;
             nets[m.id] = r.net;
-            r.pats.map(tvPat).forEach(function (p) {
+            r.pats.map(function (p) { return tvPat(p, canadian); }).forEach(function (p) {
                 (p.star ? keys.filter(function (k) { return k.indexOf(p.key) === 0; }) : named[p.key] ? [p.key] : []).forEach(function (k) {
-                    named[k].forEach(function (ch) { if (ok(ch)) found[m.id].push({ ch: ch, how: "rights" }); });
+                    named[k].forEach(function (ch) {
+                        if (canadian ? channelCountry(ch) !== "us-feed" : ok(ch)) found[m.id].push({ ch: ch, how: "rights", feed: canadian ? "ca-feed" : "" });
+                    });
                 });
             });
         }
@@ -866,9 +930,13 @@
             finding = false; findDone = true;
             ms.forEach(function (m) {
                 var l = found[m.id], sure = l.some(function (x) { return x.how === "guide" || x.how === "tv"; });
-                where[m.id] = arrange(sure ? l.filter(function (x) { return x.how !== "rights"; }) : l);
+                var confirmedCA = canadian && l.some(function (x) {
+                    return x.how !== "rights" && (x.feed === "ca-feed" || (x.how === "guide" && channelCountry(x.ch) === "ca-feed"));
+                });
+                if (sure) l = l.filter(function (x) { return x.how !== "rights" || (canadian && x.feed === "ca-feed" && !confirmedCA); });
+                where[m.id] = arrange(l, canadian);
                 where[m.id].net = nets[m.id] || "";
-                where[m.id].guess = !sure && l.some(function (x) { return x.how === "rights"; });
+                where[m.id].guess = !sure && !!nets[m.id] && l.some(function (x) { return x.how === "rights"; });
             });
             TV.log("sports: channels found for " + ms.filter(function (m) { return where[m.id].n; }).length + " of " + ms.length + " matches");
             refreshShown();
@@ -876,15 +944,23 @@
         sliced(ms, index, function () { sliced(ms, broadcaster, byName); });
     }
     /* One line per channel and quality, grouped by language, yours first */
-    function arrange(list) {
-        var byKey = {}, langs = {}, order = [], n = 0, now = Date.now();
+    function arrange(list, canadian) {
+        var byKey = Object.create(null), langs = {}, order = [], n = 0, now = Date.now(), feeds = Object.create(null);
+        if (canadian) {
+            var direct = Object.create(null);
+            list.forEach(function (x) { if (x.how === "name") direct[x.ch.id] = true; });
+            list.forEach(function (x) {
+                var id = x.ch.id, group = x.feed || (direct[id] ? "direct-feed" : channelCountry(x.ch));
+                if (group && (!feeds[id] || FEEDS.indexOf(group) < FEEDS.indexOf(feeds[id]))) feeds[id] = group;
+            });
+        }
         list.forEach(function (x) {
             // one line per channel and quality: its 4K beside its HD (#38), each the best way it was found
-            var k = (x.ch.key || x.ch.id) + "|" + (x.ch.q || ""), o = byKey[k];
+            var k = (feeds[x.ch.id] || "") + "|" + (x.ch.key || x.ch.id) + "|" + (x.ch.q || ""), o = byKey[k];
             if (!o || HOW[x.how] > HOW[o.how] || (HOW[x.how] === HOW[o.how] && S.qualityRank(x.ch.q) > S.qualityRank(o.ch.q))) byKey[k] = x;
         });
         Object.keys(byKey).forEach(function (k) {
-            var x = byKey[k], l = langOf(x.ch);
+            var x = byKey[k], l = feeds[x.ch.id] || langOf(x.ch);
             if (!langs[l]) { langs[l] = []; order.push(l); }
             langs[l].push(x); n++;
         });
@@ -894,13 +970,23 @@
                 return bo - ao || HOW[b.how] - HOW[a.how] || S.qualityRank(b.ch.q) - S.qualityRank(a.ch.q) || (a.ch.num || 0) - (b.ch.num || 0);
             });
         });
-        order.sort(function (a, b) { return (b === TV.lang) - (a === TV.lang) || (b === "en") - (a === "en") || langs[b].length - langs[a].length; });
+        function feedRank(l) { var i = FEEDS.indexOf(l); return i < 0 ? FEEDS.length : i; }
+        order.sort(function (a, b) {
+            return (canadian ? feedRank(a) - feedRank(b) : 0) || (b === TV.lang) - (a === TV.lang) || (b === "en") - (a === "en") || langs[b].length - langs[a].length;
+        });
+        if (canadian && n) langs["all-feeds"] = order.reduce(function (out, l) { return out.concat(langs[l]); }, []);
         return { langs: langs, order: order, n: n };
     }
     var LANGS = { fr: "French", en: "English", es: "Spanish", pt: "Portuguese", it: "Italian", de: "German", nl: "Dutch", sq: "Albanian", ar: "Arabic", tr: "Turkish",
                   pl: "Polish", ro: "Romanian", el: "Greek", ru: "Russian", sr: "Serbo-Croatian", hi: "Hindi", ur: "Urdu", fa: "Persian", sv: "Swedish", no: "Norwegian",
                   da: "Danish", fi: "Finnish", zh: "Chinese", ja: "Japanese", ko: "Korean", ku: "Kurdish", af: "Africa", multi: "Multi-Language" };
-    function langName(l) { return LANGS[l] ? T(LANGS[l]) : l ? l.toUpperCase() : T("Other"); }
+    function langName(l) {
+        if (l === "ca-feed") return T("Canada");
+        if (l === "us-feed") return T("United States");
+        if (l === "direct-feed") return T("Direct Feeds");
+        if (l === "all-feeds") return T("All Channels");
+        return LANGS[l] ? T(LANGS[l]) : l ? l.toUpperCase() : T("Other");
+    }
 
     /* ---------- pictures and colours ---------- */
     function logo(u, w) {
@@ -2148,7 +2234,7 @@
         var m = sheet.m, r = sheet.el, st = statusOf(m), two = sides(m), w = where[m.id], dc = details[m.id], d = dc && dc.d;
         var keepZone = sheet.zone, keepBtn = sheet.nav ? sheet.nav.index : 0, keepCh = sheet.strip ? sheet.strip.index : 0, keepLang = sheet.lang;
         // "" is a language too: Other, the channels with none (#53: Others chosen, English came back, as if nothing was)
-        if (w && (sheet.lang === null || !w.langs[sheet.lang])) sheet.lang = w.order.length ? w.order[0] : null;
+        if (w && (sheet.lang === null || !w.langs[sheet.lang])) sheet.lang = w.langs["all-feeds"] ? "all-feeds" : w.order.length ? w.order[0] : null;
         var list = w && w.langs[sheet.lang] ? w.langs[sheet.lang] : [];
         sheet.list = list;
         r.innerHTML = "";
@@ -2377,7 +2463,7 @@
     function versions() {
         var w = where[sheet.m.id];
         if (!w) return;
-        TV.menu(T("Versions"), w.order.map(function (l) {
+        TV.menu(T("Versions"), (w.langs["all-feeds"] ? ["all-feeds"].concat(w.order) : w.order).map(function (l) {
             var n = w.langs[l].length;
             return { label: langName(l) + " · " + (n > 1 ? T("{n} channels", { n: n }) : T("1 channel")), check: l === sheet.lang, focus: l === sheet.lang,
                      run: function () { sheet.lang = l; sheet.zone = "btns"; sheet.tab = "where"; sheet.draw(); } };

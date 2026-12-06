@@ -926,6 +926,7 @@ window.TV_LANG_ES = {
     "France": "Francia",
     "Belgium": "Bélgica",
     "Switzerland": "Suiza",
+    "Direct Feeds": "Señales directas",
     "Canada": "Canadá",
     "Quebec": "Quebec",
     "Africa": "África",
