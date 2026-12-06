@@ -31,3 +31,9 @@
 
 /* Live TV: "No channels here." sat at left:0, against the edge of the screen */
 .no-gap .lv__empty { left: 96px; }
+
+/* Search's remote-operated keyboard sits above the results until a result has focus. */
+.has-remote-keyboard .search__results { padding-top: 610px; }
+.has-remote-keyboard .kb { transition: transform 360ms var(--glide), opacity 240ms ease; }
+.has-remote-keyboard.is-results .kb { opacity: 0; transform: translateY(-30px); }
+.no-gap .has-remote-keyboard .kb__key--tv > span { margin-left: 12px; }

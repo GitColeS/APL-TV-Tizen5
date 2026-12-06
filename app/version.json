@@ -1,8 +1,8 @@
 {
- "version": "1.4.19",
+ "version": "1.4.20",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Stremio series start at the first real season (specials, season 0, are left out)",
+ "notes": "Restores the Search keyboard and buttons on Tizen 5. Xtream series can load by category when the full list times out.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

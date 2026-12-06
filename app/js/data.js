@@ -84,12 +84,12 @@
     }
 
     /* ---------- Xtream ---------- */
-    function xApi(src, action, extra) {
+    function xApi(src, action, extra, timeout) {
         var u = src.server + "/player_api.php?username=" + encodeURIComponent(src.user) + "&password=" + encodeURIComponent(src.pass);
         if (action) u += "&action=" + action;
         if (extra) u += "&" + extra;
         // the full lists of a big account (100,000 movies) can take minutes to arrive on a TV
-        return TV.fetchJSON(u, { provider: true, timeout: !action ? 20000 : /_streams$|^get_series$/.test(action) ? 240000 : 90000 });
+        return TV.fetchJSON(u, { provider: true, timeout: timeout || (!action ? 20000 : /_streams$|^get_series$/.test(action) ? 240000 : 90000) });
     }
     function xAuth(src) {
         return xApi(src, "").then(function (j) {
@@ -164,10 +164,10 @@
                 });
             });
             progress(T("Loading series…"));
-            return Promise.all([xApi(src, "get_series_categories"), xApi(src, "get_series")]).then(lists("series")).catch(lost("series"));
+            return loadXtreamSeries(src).catch(lost("series"));
         }).then(function (r) {
             if (!r) return out;
-            out.series.cats = catList(r[0], src.id, "series");
+            out.series.cats = r[0].length ? catList(r[0], src.id, "series") : prevC && prevC.series ? prevC.series.cats : [];
             (r[1] || []).forEach(function (s) {
                 if (!s || S.isSeparator(s.name)) return;
                 var t = S.title(s.name), y = t.year || parseInt(String(s.releaseDate || s.release_date || "").slice(0, 4), 10) || 0;
@@ -179,6 +179,72 @@
                 });
             });
             return out;
+        });
+    }
+
+    /* Some panels time out on the full series list but answer smaller category requests. */
+    function loadXtreamSeries(src) {
+        function valid(raw) {
+            if (!Array.isArray(raw)) throw new Error(raw && raw.error ? String(raw.error) : T("no list"));
+            return raw;
+        }
+        function recoverable(e) {
+            return /timeout|timed out|^bad JSON$/i.test(e.message) || [408, 500, 502, 503, 504, 524].indexOf(e.status) >= 0;
+        }
+        function bulk(timeout) {
+            return xApi(src, "get_series", null, timeout).then(valid);
+        }
+        function byCategory(categories) {
+            var ids = [], requested = Object.create(null), seen = Object.create(null), titles = [];
+            categories.forEach(function (c) {
+                if (!c || c.category_id === undefined || c.category_id === null || String(c.category_id) === "") return;
+                var id = String(c.category_id);
+                if (!requested[id]) { requested[id] = true; ids.push(id); }
+            });
+            if (!ids.length) return Promise.reject(new Error(T("no list")));
+            return sequence(ids, function (id) {
+                return xApi(src, "get_series", "category_id=" + encodeURIComponent(id), 60000).then(valid).then(function (rows) {
+                    rows.forEach(function (item) {
+                        if (!item || item.series_id === undefined || item.series_id === null) return;
+                        if (item.category_id === undefined || item.category_id === null || item.category_id === "") item.category_id = id;
+                        if (String(item.category_id) !== id) throw new Error(T("no list"));
+                        if (seen[item.series_id]) return;
+                        seen[item.series_id] = true;
+                        titles.push(item);
+                    });
+                });
+            }).then(function () {
+                if (!titles.length) throw new Error(T("no list"));
+                return titles;
+            });
+        }
+        var categories = xApi(src, "get_series_categories").then(valid).catch(function (e) {
+            TV.log("series categories: " + e.message);
+            return [];
+        });
+        if (src.seriesByCategory) return categories.then(function (cats) {
+            return byCategory(cats).catch(function (e) {
+                TV.log("series category requests: " + e.message + "; trying the full list");
+                return bulk(240000).then(function (titles) {
+                    if (!titles.length) throw e;
+                    updateSource(src.id, { seriesByCategory: false });
+                    return titles;
+                });
+            }).then(function (titles) { return [cats, titles]; });
+        });
+        return Promise.all([categories, bulk(90000).then(function (titles) { return { titles: titles }; }, function (error) { return { error: error }; })]).then(function (r) {
+            var cats = r[0], result = r[1];
+            if (!result.error) return [cats, result.titles];
+            if (!recoverable(result.error)) throw result.error;
+            if (!cats.length) return bulk(240000).then(function (titles) { return [cats, titles]; });
+            TV.log("full series list: " + result.error.message + "; trying one category at a time");
+            return byCategory(cats).then(function (titles) {
+                updateSource(src.id, { seriesByCategory: true });
+                return [cats, titles];
+            }, function (e) {
+                TV.log("series category requests: " + e.message);
+                throw result.error;
+            });
         });
     }
 

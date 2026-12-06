@@ -10,7 +10,20 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    var root, field, results, resIn, strips = [], zone = "field", query = "", visible = false, first = "";
+    // Tizen 5 keeps the remote-operated keyboard as well as Samsung's native input.
+    var remoteKeyboard = TV.TIZEN && !(TV.TIZEN_MAJOR >= 6), entry = remoteKeyboard ? "kb" : "field";
+    var root, field, results, resIn, kbEl, kbNav, strips = [], zone = entry, query = "", visible = false, first = "";
+
+    var ROWS = { qwerty: ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-"], azerty: ["1234567890", "azertyuiop", "qsdfghjklm", "wxcvbn'-"],
+                 abc: ["1234567890", "abcdefghij", "klmnopqrst", "uvwxyz'-"],
+                 /* Arabic, in the alphabet's order read from the right (alif next to Delete): the 28 letters; their
+                    other forms (hamza and madda alef, taa marbuta, alef maqsura) are found by the plain ones (S.fold) */
+                 arabic: ["1234567890", "\u0631\u0630\u062F\u062E\u062D\u062C\u062B\u062A\u0628\u0627", "\u0641\u063A\u0639\u0638\u0637\u0636\u0635\u0634\u0633\u0632", "\u064A\u0648\u0647\u0646\u0645\u0644\u0643\u0642"] };
+    // the layout key's turn: your computer's layout, then ABC, then Arabic
+    function computer() { return TV.lang === "fr" ? "azerty" : "qwerty"; }
+    function nextLayout(l) { return l === "abc" ? "arabic" : l === "arabic" ? computer() : "abc"; }
+    function layoutName(l) { return l === "abc" ? "ABC" : l === "arabic" ? "\u0639\u0631\u0628\u064A" : l.toUpperCase(); }
+    function layout() { var l = TV.pref("kbLayout"); return ROWS[l] ? l : computer(); }
 
     function build() {
         root = TV.$("v-search");
@@ -19,8 +32,36 @@
         results = el("div", "search__results");
         resIn = el("div", "search__in");
         results.appendChild(resIn);
-        root.appendChild(field); root.appendChild(results);
+        root.appendChild(field);
+        if (remoteKeyboard) {
+            root.classList.add("has-remote-keyboard");
+            kbEl = el("div", "kb");
+            root.appendChild(kbEl);
+            kbNav = new TV.Nav({ cross: 20, onSelect: function (i, tile) { type(tile._k); } });
+            drawKeys();
+            kbNav.blur();
+        }
+        root.appendChild(results);
         drawField();
+    }
+    /* The keys, in four rows (figures, then the letters as on a computer's keyboard, or in alphabetical order);
+       on the right Delete, Clear, Space and the TV's own keyboard; bottom left, the other layout */
+    function drawKeys(keepOn) {
+        var lay = layout(), tiles = [], focusAt = 0, sw = null, cur = kbNav.current(), was = cur && cur._k;
+        var acts = [["del", "⌫ " + esc(T("Delete"))], ["clear", esc(T("Clear"))], ["space", esc(T("Space"))], ["tvkb", TV.icon("keyboard", 30) + "<span>" + esc(T("TV Keyboard")) + "</span>"]];
+        kbEl.innerHTML = "";
+        kbEl.className = "kb kb--" + lay;
+        function key(k, label, cls, parent) { var t = el("div", "kb__key" + (cls ? " " + cls : ""), label); t._k = k; parent.appendChild(t); tiles.push(t); return t; }
+        ROWS[lay].forEach(function (r, i) {
+            var row = el("div", "kb__row");
+            kbEl.appendChild(row);
+            if (i === 3) sw = key("layout", esc(layoutName(nextLayout(lay))), "kb__key--alt", row);
+            r.split("").forEach(function (k) { key(k, k.toUpperCase(), lay === "arabic" && i > 0 ? "kb__key--ar" : "", row); });
+            key(acts[i][0], acts[i][1], "kb__key--act" + (acts[i][0] === "tvkb" ? " kb__key--tv" : ""), row);
+        });
+        if (keepOn === "layout") focusAt = tiles.indexOf(sw);
+        else if (was) tiles.forEach(function (t, i) { if (t._k === was) focusAt = i; });
+        kbNav.setTiles(tiles, focusAt);
     }
     /* The TV's own keyboard (Gboard, Samsung's, LG's): what you type there searches as you type */
     function tvKeyboard() {
@@ -45,10 +86,17 @@
     }
     /* A real keyboard (PC, Bluetooth) types into the field too */
     function type(k) {
+        if (k === "tvkb") { tvKeyboard(); return; }
+        if (k === "layout") {
+            TV.setPref("kbLayout", nextLayout(layout()));
+            drawKeys("layout"); paint();
+            return;
+        }
+        if (zone !== entry) { zone = entry; paint(); }
         if (k === "del") query = query.slice(0, -1);
         else if (k === "clear") query = "";
         else if (k === "space") { if (query && query.slice(-1) !== " ") query += " "; }
-        else query += k;
+        else query = (query + k).slice(0, 60);
         drawField();
         runSoon();
     }
@@ -130,18 +178,19 @@
         var active = TV.shell.focusOn() === "view";
         var si = typeof zone === "number" ? zone : -1;
         strips.forEach(function (s, i) { s.setActive(active && i === si); s.root.classList.toggle("is-above", si >= 0 && i < si); });
+        if (kbNav) { if (zone === "kb" && active) kbNav.refocus(); else kbNav.blur(); }
         field.classList.toggle("is-focused", zone === "field" && active);
         root.classList.toggle("is-results", si >= 0);
         document.body.classList.toggle("in-results", si >= 0 && visible);
         var y = 0;
-        if (si >= 0) y = 170 - 290 - (strips[si].root.offsetTop - strips[0].root.offsetTop);
+        if (si >= 0) y = 170 - (remoteKeyboard ? 610 : 290) - (strips[si].root.offsetTop - strips[0].root.offsetTop);
         resIn.style.transform = "translateY(" + y + "px)";
     }
 
     var view = {
-        show: function () { if (!root) build(); visible = true; TV.bg("", "dark"); paint(); if (D.prefold) D.prefold(); },
+        show: function () { if (!root) build(); else if (kbEl && kbEl.className !== "kb kb--" + layout()) drawKeys(); visible = true; TV.bg("", "dark"); paint(); if (D.prefold) D.prefold(); },
         hide: function () { visible = false; TV.$("bg").classList.remove("is-dark"); document.body.classList.remove("in-results"); },
-        enter: function () { zone = "field"; paint(); },
+        enter: function () { zone = entry; paint(); },
         blur: function () { paint(); },
         key: function (code) {
             var K = TV.KEY;
@@ -149,6 +198,12 @@
             if (code >= 48 && code <= 57) { type(String.fromCharCode(code)); return true; }
             if (code === 32) { type("space"); return true; }
             if (code === 8) { type("del"); return true; }
+            if (zone === "kb") {
+                if (code === K.UP && kbNav.neighbour("up") === -1) return false;
+                if (code !== K.DOWN || kbNav.neighbour("down") !== -1) { kbNav.key(code); return true; }
+                if (strips.length) { zone = 0; TV.sound.tick(); paint(); } else TV.sound.edge();
+                return true;
+            }
             if (zone === "field") {
                 if (code === K.UP) return false;
                 if (code === K.DOWN) { if (strips.length) { zone = 0; TV.sound.tick(); paint(); } else TV.sound.edge(); return true; }
@@ -156,18 +211,19 @@
             }
             var s = strips[zone];
             if (code === K.LEFT || code === K.RIGHT) { if (!s.move(code === K.LEFT ? -1 : 1)) TV.sound.edge(); return true; }
-            if (code === K.UP) { if (zone === 0) zone = "field"; else zone--; TV.sound.tick(); paint(); return true; }
+            if (code === K.UP) { if (zone === 0) zone = entry; else zone--; TV.sound.tick(); paint(); return true; }
             if (code === K.DOWN) { if (zone < strips.length - 1) { zone++; TV.sound.tick(); paint(); } else TV.sound.edge(); return true; }
-            if (TV.isBack(code)) { zone = "field"; paint(); return true; }
+            if (TV.isBack(code)) { zone = entry; paint(); return true; }
             return false;
         },
         ok: function () {
+            if (zone === "kb") { kbNav.ok(); return; }
             if (zone === "field") { tvKeyboard(); return; }
             var s = strips[zone], it = s.current();
             if (!it) return;
             if (s.kindOf === "channel") TV.live.play(it, s.items); else TV.detail.open(it);
         },
-        backHandled: function () { if (zone !== "field") { zone = "field"; paint(); return true; } return false; },
+        backHandled: function () { if (zone !== entry) { zone = entry; paint(); return true; } return false; },
         canHold: function () { return typeof zone === "number" && strips[zone] && !!strips[zone].current(); },
         longOk: function () {
             var s = strips[zone], it = s && s.current();
@@ -189,7 +245,7 @@
         drawField();
         run();
         first = "";
-        zone = strips.length ? 0 : "field";
+        zone = strips.length ? 0 : entry;
         paint();
     }
 
