@@ -272,6 +272,9 @@
             return;
         }
         if (!retry) attempts = 0;
+        // A portal's channel named "4K" is often 1080p, and Samsung's 4K mode on it is suspected of putting the sound
+        // out of step: the mode waits for a real 4K picture (reopened in it then, as for any 4K stream).
+        if (!retry && opts.live && samsungPortal(opts) && !knownUhd(url)) opts.uhd = false;
         if (!opts.uhd && knownUhd(url)) opts.uhd = true;
         if (opts.uhd && TV.TIZEN && knownNoUhd(url)) { opts.uhd = false; opts._was4k = true; }
         if (TV.WEBOS && /\.ts(\?|$)/i.test(url) && knownHls(url)) { opts._hls = true; url = toHls(url); }

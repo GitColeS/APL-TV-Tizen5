@@ -872,8 +872,13 @@
     }
     function catOf(ch) {
         if (!merged) return {};
-        if (!merged._catMap) { merged._catMap = {}; ["live", "movies", "series"].forEach(function (k) { merged[k].cats.forEach(function (c) { merged._catMap[c.id] = c; }); }); }
-        return merged._catMap[ch.cat] || {};
+        /* A portal numbers its channel genres and its movie categories apart: the same id is used by both. One map
+           for all gave a channel category the movie category's "hidden": its count shown, "No channels here". */
+        if (!merged._catMap) {
+            merged._catMap = { live: {}, vod: {} };
+            ["live", "movies", "series"].forEach(function (k) { merged[k].cats.forEach(function (c) { merged._catMap[k === "live" ? "live" : "vod"][c.id] = c; }); });
+        }
+        return merged._catMap[ch.kind === "movie" || ch.kind === "series" ? "vod" : "live"][ch.cat] || {};
     }
     function channel(id) { return merged && merged.live.byId[id] || null; }
     function streamUrl(ch) {

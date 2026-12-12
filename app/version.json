@@ -1,8 +1,8 @@
 {
- "version": "1.4.34",
+ "version": "1.4.35",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Restores shorter Samsung playback buffers so streams start sooner, and records refill progress and freezes in diagnostics.",
+ "notes": "Fixes live categories showing a count but no channels, and tries portal channels named 4K without Samsung 4K mode until the picture is really 4K.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
