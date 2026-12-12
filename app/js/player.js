@@ -360,7 +360,7 @@
         }
         try {
             var vod = portal && !opts.live;
-            var bufferStart = Date.now(), phase = "startup";
+            var bufferStart = Date.now(), phase = "startup", lastBufferProgress = -1;
             function bufferNote(event) {
                 if (!portal || !TV.pref("t5debug")) return;
                 TV.log("stalker playback: " + (opts.live ? "live " : "vod ") + phase + " " + event + " elapsed=" + (Date.now() - bufferStart) +
@@ -373,6 +373,7 @@
             av.setListener({
                 onbufferingstart: function () {
                     if (!cur || cur.token !== my) return;
+                    lastBufferProgress = -1;
                     bufferStart = Date.now();
                     phase = started ? "buffer" : "startup";
                     bufAt = bufferStart;
@@ -381,7 +382,12 @@
                     bufferNote("start");
                 },
                 onbufferingprogress: function (percent) {
-                    if (!cur || cur.token !== my || started || !(+percent > filled && +percent <= 100)) return;
+                    if (!cur || cur.token !== my) return;
+                    if (TV.pref("t5debug") && portal && Math.floor(+percent / 25) > lastBufferProgress) {
+                        lastBufferProgress = Math.floor(+percent / 25);
+                        bufferNote("progress=" + percent + "%");
+                    }
+                    if (started || !(+percent > filled && +percent <= 100)) return;
                     filled = +percent;
                     lastProgress = Date.now();
                 },
@@ -444,11 +450,12 @@
             if (/\.(m3u8|mpd)(\?|$)|\/hls\/|format=m3u8/i.test(url)) {
                 try { av.setStreamingProperty("ADAPTIVE_INFO", (opts.live || vod) ? "STARTBITRATE=AVERAGE" : "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
             }
-            // Keep live recovery short. VOD can afford a larger refill after a stall.
+            // Keep enough media after a refill to tolerate delivery jitter.
             try {
-                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 5 : vod ? 8 : 4);
-                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? (portal ? 8 : 15) : vod ? 15 : 10);
-            } catch (e) {}
+                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 10 : vod ? 10 : 4);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 15 : vod ? 15 : 10);
+                if (portal) TV.log("stalker buffer targets: play=10s resume=15s");
+            } catch (e) { TV.log("buffer configuration failed: " + e.message); }
             if (opts.live) { try { av.setTimeoutForBuffering(20); } catch (e) {} }
             av.prepareAsync(function () {
                 if (!cur || cur.token !== my) return;

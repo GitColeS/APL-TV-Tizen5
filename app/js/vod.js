@@ -172,6 +172,7 @@
             catId = id;
             TV.setPref(key + "Cat", id);
             var items = sorted(D.itemsIn(key, id));
+            countEl.textContent = T(kind === "movies" ? "{n} movies" : "{n} series", { n: items.length.toLocaleString(TV.locale) });
             if (keep) grid.update(items); else grid.set(items, 0);
             grid.setActive(zone === "grid" && TV.shell.focusOn() === "view");
             
@@ -205,7 +206,7 @@
             refreshJob = TV.calm(function () {
                 if (!visible) { dirty = true; return; }
                 if (!grid.items.length) { load(catId); return; }        // was showing "Finding these titles…"
-                grid.update(sorted(D.itemsIn(key, catId)));
+                load(catId, true);
             }, 1200);
         }
 

@@ -351,7 +351,6 @@
             run: function () {
                 var off = !s.off; s.off = off;
                 D.updateSource(id, { off: off });
-                D.rebuild();
                 if (!off && !D.catalogOf(id)) loadWithProgress(s, function () { replaceTop(sourcePage(id)); });
                 else replaceTop(sourcePage(id));
             } });
@@ -1046,6 +1045,12 @@
             if (name === "jellyfin") pages.push(formPage({ type: "jellyfin" }));
         }
     };
+
+    var catalogRedraw = TV.debounce(function () {
+        var p = pages[pages.length - 1];
+        if (visible && p && !p.custom) redraw();
+    }, 500);
+    D.onChange(function (what) { if (what === "catalog" && visible) catalogRedraw(); });
 
     /* ---------- the first start: how APL TV shows your playlist ----------
        Asked once (also for those who update). The three choices are also in Settings > Playback. Leaving the

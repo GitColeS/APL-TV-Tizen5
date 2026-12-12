@@ -81,6 +81,7 @@
         var list = sources();
         list.forEach(function (s) { if (s.id === id) Object.keys(patch).forEach(function (k) { s[k] = patch[k]; }); });
         saveSources(list);
+        if (Object.prototype.hasOwnProperty.call(patch, "off")) rebuild();
     }
 
     /* ---------- Xtream ---------- */
@@ -401,14 +402,15 @@
 
     /* ---------- the merged catalog ---------- */
     var cats = {};               // source id -> catalog
-    var merged = null;
+    var merged = null, mergedSources = "";
     var listeners = [];
     function onChange(fn) { listeners.push(fn); }
     function fire(what) { if (TV.mark) TV.mark("data:" + (what || "catalog")); listeners.forEach(function (fn) { try { fn(what || "catalog"); } catch (e) { TV.log("listener: " + e.message); } }); }
 
     function rebuild(vodOnly) {
-        var keepLive = vodOnly === true && merged;
         var list = sources(), many = list.length > 1;
+        var enabled = list.filter(function (src) { return !src.off; }).map(function (src) { return src.id; }).join("|");
+        var keepLive = vodOnly === true && merged && enabled === mergedSources;
         // Settings > Sort the Categories / Tidy the Names (asked at the first start): off = your playlist as it is
         var tidyNames = TV.pref("tidyNames") !== false, tidyCats = TV.pref("tidyCats") !== false;
         var m = { live: { cats: [], chans: [], byId: {}, byCat: {} }, movies: { cats: [], items: [], byId: {}, byCat: {} }, series: { cats: [], items: [], byId: {}, byCat: {} }, epg: [] };
@@ -417,6 +419,8 @@
         list.forEach(function (src) {
             var c = cats[src.id];
             if (!c || src.off) return;                 // a playlist turned off: its catalog is kept, not shown (#36)
+            var countsNow = { live: c.live.chans.length, movies: c.movies ? c.movies.items.length : 0, series: c.series ? c.series.items.length : 0 };
+            if (JSON.stringify(src.counts) !== JSON.stringify(countsNow)) updateSource(src.id, { counts: countsNow });
             // the Public Domain Movies are shown like a playlist's: in Movies, with the other categories
             var media = isMedia(src) && src.type !== "free";
             ["live", "movies", "series"].forEach(function (k) {
@@ -461,6 +465,7 @@
             m[k].cats = m[k].cats.map(function (c, i) { var p = pos[catKey(c)]; return [p === undefined ? 1e9 + i : p, i, c]; })
                 .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
         });
+        mergedSources = enabled;
         merged = m;
         applyOff();
         groupCache = {}; idxCache = {}; topLists = {}; genreLists = {}; trendLists = {}; oldMovies = null;
