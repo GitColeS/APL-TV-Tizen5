@@ -1,8 +1,8 @@
 {
- "version": "1.4.30",
+ "version": "1.4.31",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Refreshes disabled providers and loaded catalog counts, increases Samsung playback buffering tolerance and improves refill diagnostics.",
+ "notes": "Prevents Samsung playback reconnecting while the buffer is still making progress.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

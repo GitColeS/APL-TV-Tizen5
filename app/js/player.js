@@ -15,7 +15,7 @@
     var useAv = !!av && !TV.PREVIEW;
     var video = null;
     var cur = null;            // { url, opts, token }
-    var token = 0, rect = null, watchdog = null, lastTime = 0, buffering = false;
+    var token = 0, rect = null, watchdog = null, lastTime = 0, buffering = false, bufferProgressAt = 0;
     var FULL = [0, 0, 1920, 1080];
 
     function emit(name, a) { if (cur && cur.opts && cur.opts[name]) { try { cur.opts[name](a); } catch (e) { TV.log("player cb " + name + ": " + e.message); } } }
@@ -194,7 +194,7 @@
             // AVPlay can still say PLAYING while refilling. Let its buffer timeout run first.
             if (TV.TIZEN && useAv && buffering && !userPaused) {
                 bufAt = bufAt || now;
-                var stalled = now - Math.max(bufAt, tickAt);
+                var stalled = now - Math.max(bufAt, tickAt, bufferProgressAt);
                 if (stalled > (cur.opts.live ? 23000 : 30000)) reconnect("buffer stalled for " + Math.round(stalled / 1000) + " s");
                 return;
             }
@@ -323,7 +323,7 @@
         shelved = null;
         cur = { url: url, opts: opts, token: my };
         if (!again) lastTime = 0;
-        buffering = true; started = false; tickAt = Date.now(); goodSince = 0; bufAt = 0; userPaused = false;
+        buffering = true; started = false; tickAt = Date.now(); goodSince = 0; bufAt = 0; bufferProgressAt = 0; userPaused = false;
         setVideoState();
         emit("onBuffering", true);
         TV.log((again ? "reopen " : "play ") + (opts.live ? "live " : "") + (opts.uhd ? "4K " : "") + url.replace(/^(https?:\/\/[^\/]+).*?([^\/]*)$/, "$1/…/$2"));
@@ -360,7 +360,7 @@
         }
         try {
             var vod = portal && !opts.live;
-            var bufferStart = Date.now(), phase = "startup", lastBufferProgress = -1;
+            var bufferStart = Date.now(), phase = "startup", lastBufferProgress = -1, bufferPercent = -1;
             function bufferNote(event) {
                 if (!portal || !TV.pref("t5debug")) return;
                 TV.log("stalker playback: " + (opts.live ? "live " : "vod ") + phase + " " + event + " elapsed=" + (Date.now() - bufferStart) +
@@ -373,7 +373,8 @@
             av.setListener({
                 onbufferingstart: function () {
                     if (!cur || cur.token !== my) return;
-                    lastBufferProgress = -1;
+                    lastBufferProgress = -1; bufferPercent = -1;
+                    bufferProgressAt = Date.now();
                     bufferStart = Date.now();
                     phase = started ? "buffer" : "startup";
                     bufAt = bufferStart;
@@ -383,6 +384,10 @@
                 },
                 onbufferingprogress: function (percent) {
                     if (!cur || cur.token !== my) return;
+                    if (+percent > bufferPercent && +percent <= 100) {
+                        bufferPercent = +percent;
+                        bufferProgressAt = Date.now();
+                    }
                     if (TV.pref("t5debug") && portal && Math.floor(+percent / 25) > lastBufferProgress) {
                         lastBufferProgress = Math.floor(+percent / 25);
                         bufferNote("progress=" + percent + "%");
