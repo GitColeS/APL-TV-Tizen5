@@ -367,6 +367,18 @@
             rows.push({ label: T("Password"), value: "••••••••", secret: true });
             if (s.account && s.account.max) rows.push({ label: T("Screens at Once"), value: String(s.account.max) });
         } else if (s.type === "stalker") {
+            rows.push({ label: T("Movies and Series"), value: s.lazy === false ? T("Full catalog") : T("On demand"), acc: "chevron",
+                desc: T("On demand saves pages as you browse. Full catalog downloads every category in the background."),
+                run: function () {
+                    TV.menu(T("Movies and Series"), [true, false].map(function (lazy) {
+                        return { label: lazy ? T("On demand") : T("Full catalog"), check: lazy === (s.lazy !== false), run: function () {
+                            if (lazy === (s.lazy !== false)) return;
+                            D.updateSource(id, { lazy: lazy });
+                            s.lazy = lazy;
+                            loadWithProgress(s, function () { replaceTop(sourcePage(id)); });
+                        } };
+                    }));
+                } });
             rows.push({ label: T("Portal Address"), value: String(s.portal || "").replace(/^(https?:\/\/[^\/]+).*$/, "$1/…") });
             rows.push({ label: T("MAC Address"), value: s.mac || "" });
             // a MAG box's serial number and device IDs, for the portals that check them (issue #19)

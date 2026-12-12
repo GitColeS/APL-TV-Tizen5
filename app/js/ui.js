@@ -592,6 +592,51 @@
         } };
     };
     /* OK held on a category of the playlist (Live TV, Movies, Series): hide it, or everything from its country */
+    function searchCategory(c) {
+        var D = TV.data, live = c.kind === "live", kind = c.kind === "movie" ? "movies" : c.kind;
+        TV.prompt({ title: T("Search") + " · " + c.name, value: "", onDone: function (value) {
+            var q = String(value || "").trim(), term = TV.smart.fold(q);
+            if (!term) return;
+            var src = c.portalId && D.sourceOf({ src: c.portalId });
+            var local = live ? D.channelsIn(c.id) : D.itemsIn(kind, c.id);
+            function match(it) { return TV.smart.fold(it.name || it.title || "").indexOf(term) >= 0; }
+            var hits = local.filter(match), seen = {};
+            hits.forEach(function (it) { seen[it.id] = true; });
+            function show(next, limited) {
+                var rows = hits.map(function (it) {
+                    return { label: it.name || it.title, run: function () {
+                        if (live) TV.live.play(it, hits); else TV.detail.open(it);
+                    } };
+                });
+                if (next) rows.push({ label: T("More results"), run: function () { ask(next); } });
+                if (!rows.length) { TV.toast(limited ? T("No matches in saved titles. Portal search unavailable.") : T("No results")); return; }
+                TV.menu(c.name + " · " + q + (limited ? " · " + T("Saved titles") : ""), rows);
+            }
+            function ask(n) {
+                var target = c, section = kind;
+                if (c.fromVod) {
+                    section = "movies";
+                    target = D.catalogOf(src.id).movies.cats.filter(function (x) { return x.id === c.fromVod; })[0];
+                }
+                if (!target || target.off) { show(0, true); return; }
+                var close = TV.menu(T("Searching…"), [{ label: T("Cancel") }]), nav = TV.topNav();
+                TV.stalker.browse(src, section, target, n, q).then(function (page) {
+                    if (TV.topNav() !== nav) return;
+                    close();
+                    var matches = page[kind].items.filter(function (it) { return it.cat === c.id && match(it) && !D.isHidden(it); });
+                    matches.forEach(function (it) { if (!seen[it.id]) { hits.push(it); seen[it.id] = true; } });
+                    var repeated = page.first && page.first === previous;
+                    previous = page.first;
+                    show(page.more && matches.length && !repeated ? n + 1 : 0, repeated || (!matches.length && page.first));
+                }, function () {
+                    if (TV.topNav() === nav) { close(); show(0, true); }
+                });
+            }
+            var previous;
+            if (src && !c.end && term.length < 3) { TV.toast(T("Enter at least 3 characters to search the portal.")); return; }
+            if (src && !c.end) ask(1); else show(0, false);
+        } });
+    }
     TV.categoryMenu = function (c, after) {
         if (!c || !c.kind) return;
         var D = TV.data, name = (c.tag ? c.tag + " · " : "") + c.name;
@@ -611,6 +656,7 @@
                 ] });
             } });
         }
+        items.unshift({ label: T("Search This Category"), icon: "search", run: function () { searchCategory(c); } });
         TV.menu(name, items);
     };
     /* A menu longer than the screen (subtitle languages, versions…) scrolls inside its panel: the title

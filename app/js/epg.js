@@ -353,6 +353,10 @@
         if (off()) return;
         chans.forEach(function (ch) {
             if (!ch || (ch.url && !/^stalker:/.test(ch.url)) || has(ch) || !ch.sid) return;   // M3U channels: XMLTV only
+            if (chans.length > 1 && /^stalker:/.test(ch.url || "")) {
+                var portal = TV.data.sourceOf(ch);
+                if (portal && portal.lazy !== false) return;
+            }
             if (shortDone[ch.id] && Date.now() - shortDone[ch.id] < 20 * 60 * 1000) return;
             shortDone[ch.id] = Date.now();
             queue.push(ch);

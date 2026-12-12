@@ -273,7 +273,7 @@
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
         var before = count(cats[src.id]), savedN = 0, timer = null;
         // how far the loading has got, for Settings (#36): the message, and the share of the background pages
-        var info = loading[src.id] = { text: "", share: 0, at: Date.now() };
+        var info = loading[src.id] = { text: "", share: 0, at: Date.now(), stop: function () { src.stopCatalog = true; } };
         var shown = progress;
         progress = function (m) { info.text = m || info.text; shown(m); };
         progress.share = function (r) { info.share = r; };
@@ -406,11 +406,13 @@
     function onChange(fn) { listeners.push(fn); }
     function fire(what) { if (TV.mark) TV.mark("data:" + (what || "catalog")); listeners.forEach(function (fn) { try { fn(what || "catalog"); } catch (e) { TV.log("listener: " + e.message); } }); }
 
-    function rebuild() {
+    function rebuild(vodOnly) {
+        var keepLive = vodOnly === true && merged;
         var list = sources(), many = list.length > 1;
         // Settings > Sort the Categories / Tidy the Names (asked at the first start): off = your playlist as it is
         var tidyNames = TV.pref("tidyNames") !== false, tidyCats = TV.pref("tidyCats") !== false;
         var m = { live: { cats: [], chans: [], byId: {}, byCat: {} }, movies: { cats: [], items: [], byId: {}, byCat: {} }, series: { cats: [], items: [], byId: {}, byCat: {} }, epg: [] };
+        if (keepLive) m.live = merged.live;
         var myNames = TV.pref("chanNames") || {};
         list.forEach(function (src) {
             var c = cats[src.id];
@@ -418,6 +420,7 @@
             // the Public Domain Movies are shown like a playlist's: in Movies, with the other categories
             var media = isMedia(src) && src.type !== "free";
             ["live", "movies", "series"].forEach(function (k) {
+                if (keepLive && k === "live") return;
                 var part = c[k], counts = {};
                 (k === "live" ? part.chans : part.items).forEach(function (x) { counts[x.cat] = (counts[x.cat] || 0) + 1; });
                 part.cats.forEach(function (ct) {
@@ -429,7 +432,8 @@
                     if (!tidyNames && ct.raw) { ct.name = ct.raw; ct.tag = ""; }
                     ct.count = counts[ct.id] || 0;
                     ct.srcName = many ? src.name : "";
-                    if (ct.count) m[k].cats.push(ct);
+                    if (c.lazy && k !== "live") ct.portalId = src.id;
+                    if (ct.count || (c.lazy && ct.categoryType !== "series")) m[k].cats.push(ct);
                 });
                 (k === "live" ? part.chans : part.items).forEach(function (x) {
                     if (k === "live") {
@@ -463,6 +467,66 @@
         fire("catalog");
     }
 
+    function onDemand(kind) {
+        return merged && merged[kind].cats.some(function (ct) { return ct.portalId && !ct.off; });
+    }
+    // Only the last selection waits behind an in-flight page. A tab change cancels queued work.
+    var browsing = null, waitingPage = null;
+    function browse(kind, ct, more, active, done) {
+        if (!ct || !ct.portalId || ct.off || !active()) return;
+        if (ct.fromVod) {
+            var parentId = ct.fromVod;
+            kind = "movies";
+            var parent = cats[ct.portalId];
+            if (!parent) return;
+            ct = parent.movies.cats.filter(function (m) { return m.id === parentId; })[0];
+            if (!ct || ct.off) return;
+        }
+        var id = ct.portalId, c = cats[id], src = sourceOf({ src: id });
+        if (!src || src.off || !c || !c.lazy || c[kind].cats.indexOf(ct) < 0) return;
+        var stale = !more && Date.now() - (ct.fetched || 0) > DAY;
+        if (!stale && (ct.end || (!more && ct.page))) { done(); return; }
+        if (browsing) {
+            if (browsing.ct === ct) { browsing.done = done; waitingPage = null; }
+            else waitingPage = function () { browse(kind, ct, more, active, done); };
+            return;
+        }
+        var n = stale ? 1 : (ct.page || 0) + 1;
+        browsing = { ct: ct, done: done };
+        function finish(error) {
+            var callback = browsing.done, next = waitingPage;
+            browsing = waitingPage = null;
+            if (next) next();
+            callback(error);
+        }
+        TV.stalker.browse(src, kind, ct, n).then(function (page) {
+            if (cats[id] !== c || !stillThere(id)) return;
+            var added = 0;
+            page.series.cats.forEach(function (v) {
+                if (!c.series.cats.some(function (x) { return x.id === v.id; })) {
+                    v.fromVod = ct.id;
+                    c.series.cats.push(v);
+                }
+            });
+            function append(k, category) {
+                var seen = {}, rows = c[k].items;
+                if (n === 1) rows = c[k].items = rows.filter(function (x) { return x.cat !== category; });
+                rows.forEach(function (x) { if (x.cat === category) seen[x.id] = true; });
+                page[k].items.forEach(function (x) {
+                    if (!seen[x.id]) { seen[x.id] = true; rows.push(x); added++; }
+                });
+            }
+            append(kind, ct.id);
+            if (kind === "movies") append("series", id + ":v" + ct.id.split(":").pop());
+            ct.page = n;
+            ct.end = !page.more || !added;
+            if (n === 1) ct.fetched = Date.now();
+            updateSource(id, { counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length } });
+            rebuild(true);
+            return saveCatalog(c, false, kind === "movies" ? ["movies", "series"] : ["series"]);
+        }).then(function () { finish(); }, finish);
+    }
+
     var retryTimers = {};
     var behind = {};             // source id -> the end of a Stalker portal's titles still coming in the background
     function stillThere(id) { return sources().some(function (s) { return s.id === id; }); }
@@ -470,7 +534,14 @@
        titles 14 at a time and a big one took minutes (#19): the screen can be used once the channels and the
        newest titles of every category are in, and the rest arrives in the background. */
     function loadSource(src, progress, early, liveOnly) {
-        if (behind[src.id]) return behind[src.id];
+        if (src.type === "stalker") src = sourceOf({ src: src.id }) || src;
+        if (behind[src.id]) {
+            if (src.lazy !== false && loading[src.id] && loading[src.id].stop) {
+                loading[src.id].stop();
+                return behind[src.id].then(function () { return loadFull(src, progress, liveOnly); });
+            }
+            return behind[src.id];
+        }
         if (!early || src.type !== "stalker") return loadFull(src, progress, liveOnly);
         return new Promise(function (resolve, reject) {
             var first = false, done = null;
@@ -493,7 +564,7 @@
             });
             done = full.then(function (c) {
                 if (!first) return took(src, c);
-                if (!stillThere(src.id)) return null;
+                if (!stillThere(src.id) || src.stopCatalog) return null;
                 return took(src, c).then(function (c2) {
                     rebuild();
                     TV.toast(T("“{name}”: all its movies and series are here ({movies} movies, {series} series)", { name: src.name, movies: c2.movies.items.length, series: c2.series.items.length }), true);
@@ -522,9 +593,26 @@
         var vodKept = !!(c.keptVod && prev);
         if (vodKept) { c.movies = prev.movies; c.series = prev.series; }      // a refresh of the channels only (liveOnly)
         delete c.keptVod;
+        if (c.lazy && prev && prev.lazy) {
+            // Refresh the directory only. Keep saved pages for categories still offered.
+            ["movies", "series"].forEach(function (k) {
+                var old = {}, keep = {};
+                prev[k].cats.forEach(function (ct) {
+                    old[ct.id] = ct;
+                    if (!failed[k] && ct.fromVod && !c[k].cats.some(function (x) { return x.id === ct.id; }) && c.movies.cats.some(function (m) { return m.id === ct.fromVod; })) c[k].cats.push(ct);
+                });
+                if (failed[k]) c[k].cats = prev[k].cats;
+                c[k].cats.forEach(function (ct) {
+                    keep[ct.id] = true;
+                    var saved = old[ct.id];
+                    if (saved) { ct.page = saved.page; ct.end = saved.end; ct.fetched = saved.fetched; }
+                });
+                c[k].items = prev[k].items.filter(function (x) { return keep[x.cat]; });
+            });
+        }
         ["movies", "series"].forEach(function (k) {
             var had = prev && prev[k] && prev[k].items && prev[k].items.length || 0;
-            if (failed[k] || (had >= 50 && !c[k].items.length && src.type !== "stremio")) {
+            if (!c.lazy && (failed[k] || (had >= 50 && !c[k].items.length && src.type !== "stremio"))) {
                 missed.push(k);
                 if (had) { c[k] = prev[k]; TV.log(k + " of " + src.name + " not received (" + (failed[k] || "empty") + "): the " + had + " from before stay"); }
                 // nothing from before either: saved as unfinished, so the next start asks again instead of keeping an
@@ -591,13 +679,20 @@
     }
     /* One save at a time per source: an unfinished copy still being written can't land after the finished one */
     var saving = {};
-    function saveCatalog(c, vodKept) {
-        var id = c.id, p = (saving[id] || Promise.resolve()).then(function () { return saveNow(c, vodKept); }, function () { return saveNow(c, vodKept); });
+    function saveCatalog(c, vodKept, parts) {
+        var id = c.id, p = (saving[id] || Promise.resolve()).then(function () { return saveNow(c, vodKept, parts); }, function () { return saveNow(c, vodKept, parts); });
         saving[id] = p;
         p.then(function () { if (saving[id] === p) delete saving[id]; }, function () { if (saving[id] === p) delete saving[id]; });
         return p;
     }
-    function saveNow(c, vodKept) {
+    function saveNow(c, vodKept, parts) {
+        // A page never changes the channel list. Replace only affected parts, keeping the old copy on failure.
+        if (parts) return sequence(parts, function (kind) {
+            if (cats[c.id] !== c) return;
+            return TV.idb.set((kind === "movies" ? "catm:" : "cats:") + c.id, pack(c[kind], kind, c.id)).then(function (ok) {
+                if (ok === false) TV.log("Could not save " + kind + " page");
+            });
+        });
         var id = c.id, saved = { movies: false, series: false };
         // the movies and series did not change (a refresh of the channels only): their saved copies stay as they are
         if (vodKept) { saved = { movies: true, series: true }; return saveHead(); }
@@ -615,20 +710,29 @@
         });
         function saveHead() {
             var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3, saved: saved };
+            if (c.lazy) head.lazy = true;
             if (c.unfinished) head.unfinished = true;
             return TV.idb.set("cat:" + id, head).then(function (r) {
                 TV.log("catalog saved: channels " + (r !== false) + ", movies " + saved.movies + ", series " + saved.series + (vodKept ? " (as they were)" : "") + (c.unfinished ? ", unfinished" : ""));
             });
         }
     }
-    function readCatalog(id) {
+    function readCatalog(id, src) {
         return TV.idb.get("cat:" + id).then(function (c) {
             if (!c || !c.live) return null;
+            if (src && src.type === "stalker" && !!c.lazy !== (src.lazy !== false)) {
+                if (src.lazy === false) return null;
+                c.lazy = true;
+                c.unfinished = true;
+            }
             if (!c.parts) return c;
             return Promise.all([TV.idb.get("catm:" + id), TV.idb.get("cats:" + id)]).then(function (r) {
                 c.live = unpack(c.live, "live", id);
                 c.movies = r[0] ? unpack(r[0], "movies", id) : null;
                 c.series = r[1] ? unpack(r[1], "series", id) : null;
+                if (c.lazy && c.series) c.series.cats.forEach(function (ct) {
+                    if (ct.id.indexOf(id + ":v") === 0) ct.fromVod = id + ":" + ct.id.slice(id.length + 2);
+                });
                 if (c.parts < 3 && (!c.movies || !c.series)) return null;
                 return c;
             });
@@ -639,7 +743,7 @@
     function start(progress) {
         var list = sources();
         return (TV.epg && TV.epg.prune ? TV.epg.prune() : Promise.resolve()).then(function () { return Promise.all(list.map(function (s) {
-            return readCatalog(s.id).then(function (c) {
+            return readCatalog(s.id, s).then(function (c) {
                 // a Stremio account gives no catalog (one saved by an earlier version of APL TV is left out)
                 if (c && s.type === "stremio") { c.movies = { cats: [], items: [] }; c.series = { cats: [], items: [] }; }
                 if (c) cats[s.id] = c;
@@ -1644,6 +1748,7 @@
         sources: sources, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
         loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },
+        browse: browse, onDemand: onDemand,
         catalog: function () { return merged; },
         channelsIn: channelsIn, channelsNamed: channelsNamed, channel: channel, streamUrl: streamUrl, catOf: catOf, sourceOf: sourceOf,
         favIds: favIds, isFav: isFav, toggleFav: toggleFav, favChannels: favChannels, moveFav: moveFav,

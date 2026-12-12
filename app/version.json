@@ -1,8 +1,8 @@
 {
- "version": "1.4.23",
+ "version": "1.4.24",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Smoother live playback, more reliable stream resolution details, and lighter Stalker catalog loading.",
+ "notes": "Stalker loads channels and categories first. Browse saved movie and series pages on demand or hold OK on a category to search.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

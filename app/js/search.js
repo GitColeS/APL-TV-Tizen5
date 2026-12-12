@@ -125,6 +125,7 @@
         if (!strips.length) resIn.innerHTML = "<div class='empty' style='top:110px'><div class='empty__text'>" + esc(T("No results for “{q}”", { q: query })) + "</div></div>";
         TV.epg.ensure(r.live.slice(0, 12));
         remote(my);
+        if (query.trim().length >= 3) portalSoon(my, query);
     }
     /* With a Stremio account: the titles TMDB finds in your language that your playlists miss and your addons play
        join the Movies and Series rows (one row each, not a row of their own), as the addons are asked */
@@ -150,26 +151,55 @@
             if (!list.length) return;
             D.findTitles(kind, list).then(function (found) {
                 if (lr.my !== asked || !found.length) return;
-                var s = strips.filter(function (x) { return x.what === kind; })[0], have = {};
-                (s ? s.items : []).forEach(function (x) { have[x.id] = 1; have["k" + D.versionKey(x)] = 1; });
-                var fresh = found.filter(function (x) { return !have[x.id] && !have["k" + D.versionKey(x)]; });
-                if (!fresh.length) return;
-                if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.lazy(); return; }
-                // the row is new: in its place (channels, movies, series)
-                var cur = typeof zone === "number" ? strips[zone] : null;
-                if (!strips.length) resIn.innerHTML = "";
-                var ns = new TV.Strip({ title: kind === "series" ? T("Series") : T("Movies"), items: fresh, kind: "poster", height: 440, make: function (it) { return TV.card.poster(it); } });
-                ns.kindOf = "poster"; ns.what = kind;
-                var order = { live: 0, movies: 1, series: 2 };
-                strips.push(ns);
-                strips.sort(function (x, y) { return order[x.what] - order[y.what]; });
-                var at = strips.indexOf(ns);
-                if (at + 1 < strips.length) resIn.insertBefore(ns.root, strips[at + 1].root); else resIn.appendChild(ns.root);
-                if (cur) zone = strips.indexOf(cur);
-                paint();
+                appendMatches(kind, found);
             });
         });
     }
+    function appendMatches(kind, found) {
+        var s = strips.filter(function (x) { return x.what === kind; })[0], have = {};
+        (s ? s.items : []).forEach(function (x) { have[x.id] = 1; have["k" + D.versionKey(x)] = 1; });
+        var fresh = found.filter(function (x) { return !have[x.id] && !have["k" + D.versionKey(x)]; });
+        if (!fresh.length) return;
+        if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.lazy(); return; }
+        // the row is new: in its place (channels, movies, series)
+        var cur = typeof zone === "number" ? strips[zone] : null;
+        if (!strips.length) resIn.innerHTML = "";
+        var ns = new TV.Strip({ title: kind === "series" ? T("Series") : T("Movies"), items: fresh, kind: "poster", height: 440, make: function (it) { return TV.card.poster(it); } });
+        ns.kindOf = "poster"; ns.what = kind;
+        var order = { live: 0, movies: 1, series: 2 };
+        strips.push(ns);
+        strips.sort(function (x, y) { return order[x.what] - order[y.what]; });
+        var at = strips.indexOf(ns);
+        if (at + 1 < strips.length) resIn.insertBefore(ns.root, strips[at + 1].root); else resIn.appendChild(ns.root);
+        if (cur) zone = strips.indexOf(cur);
+        paint();
+    }
+    // One first page per section after typing stops. Skip superseded searches even while waiting.
+    var portalQueue = Promise.resolve();
+    var portalSoon = TV.debounce(function (my, q) {
+        function current() { return visible && asked === my && query === q; }
+        var term = TV.smart.fold(q);
+        if (!current() || term.length < 3) return;
+        D.sources().forEach(function (src) {
+            if (src.off || src.type !== "stalker" || src.lazy === false) return;
+            ["movies", "series"].forEach(function (kind) {
+                var catalog = D.catalogOf(src.id);
+                if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.off; })) return;
+                portalQueue = portalQueue.then(function () {
+                    if (!current() || D.catalogOf(src.id) !== catalog) return;
+                    return TV.stalker.browse(src, kind, null, 1, q.trim()).then(function (page) {
+                        if (!current() || D.catalogOf(src.id) !== catalog) return;
+                        ["movies", "series"].forEach(function (section) {
+                            var hits = page[section].items.filter(function (it) {
+                                return TV.smart.fold(it.name).indexOf(term) >= 0 && !D.isHidden(it);
+                            });
+                            if (hits.length) appendMatches(section, hits);
+                        });
+                    });
+                }).catch(function () { TV.log("Stalker search unavailable for " + kind); });
+            });
+        });
+    }, 1100);
     // your addons were found to play more titles: they join the rows of the search on the screen
     D.onChange(function (w) { if (w === "virtual" && visible && lastRemote) mergeRemote(); });
     /* The results fill the whole screen under the field: the list inside moves, never the frame, so nothing
@@ -189,7 +219,7 @@
 
     var view = {
         show: function () { if (!root) build(); else if (kbEl && kbEl.className !== "kb kb--" + layout()) drawKeys(); visible = true; TV.bg("", "dark"); paint(); if (D.prefold) D.prefold(); },
-        hide: function () { visible = false; TV.$("bg").classList.remove("is-dark"); document.body.classList.remove("in-results"); },
+        hide: function () { visible = false; portalSoon.cancel(); asked++; TV.$("bg").classList.remove("is-dark"); document.body.classList.remove("in-results"); },
         enter: function () { zone = entry; paint(); },
         blur: function () { paint(); },
         key: function (code) {

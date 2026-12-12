@@ -118,6 +118,7 @@
         var old = cardsBox.querySelector(".lv__empty");
         if (old) old.parentNode.removeChild(old);
         if (!items.length) cardsBox.appendChild(el("div", "lv__empty", esc(c.id === "fav" ? T("No favorites yet: hold OK on a channel to add it.") : T("No channels here."))));
+        if (zone === "cards" && items[idx] && /^stalker:/.test(items[idx].url || "")) TV.epg.ensure([items[idx]]);
         TV.epg.ensure(items.slice(Math.max(0, idx - 3), idx + 8));
         showInfo(cards.current());
         infoFor = cards.current();          // so the header follows when the guide arrives after (view.refresh)
@@ -160,6 +161,7 @@
             showInfo(ch);
             infoFor = ch;
             hero.classList.remove("is-out"); nextBox.classList.remove("is-out");
+            if (visible && zone === "cards" && cards.current() === ch && ch && /^stalker:/.test(ch.url || "")) TV.epg.ensure([ch]);
             TV.epg.ensure(cards.items.slice(Math.max(0, i - 3), i + 8));
         }, 260);
         schedulePreview(ch);

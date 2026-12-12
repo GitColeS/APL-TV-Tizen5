@@ -57,7 +57,7 @@
             chips = [{ id: "sort", name: sortName }, { id: "recent", name: T("New") }, { id: "top", name: T("Top Rated") }, { id: "mylist", name: T("My List") }];
             if (D.recentlyWatched(key).length) chips.push({ id: "watched", name: T("Recently Watched") });
             var cur = TV.pref(key + "Cat"), here = inList(cur) ? nameOf(cur) : "";
-            chips.push({ id: "genres", name: here || (genreList && genreList.length ? T("Genres") : T("Categories")) });
+            chips.push({ id: "genres", name: here || (!D.onDemand(key) && genreList && genreList.length ? T("Genres") : T("Categories")) });
             if (!genreList) TV.meta.genres(kind === "movies" ? "movie" : "tv").then(function (l) { genreList = l; if (visible) { var keep = chips[chipIndex] && chips[chipIndex].id; buildChips(); selectChip(keep); paintChips(); } });
             chipStrip.innerHTML = "";
             chipEls = chips.map(function (c) {
@@ -77,13 +77,13 @@
         function openGenres() {
             var cur = catId;
             function pick(id) {
-                load(id); buildChips(); paintChips();
+                load(id); buildChips(); paintChips(); fetchTitles(false);
                 if (grid.items.length) { zone = "grid"; grid.setActive(true); paintChips(); }
             }
             function provider() {
                 TV.live.pickCategory(cur, function (c) { pick(c.id); }, [{ id: "all", name: T("All") }], key, T("Provider's Categories"));
             }
-            if (!genreList || !genreList.length) { provider(); return; }
+            if (D.onDemand(key) || !genreList || !genreList.length) { provider(); return; }
             var mine = String(cur).indexOf("g:") === 0;
             TV.menu(T("Genres"), genreList.map(function (g) {
                 var id = "g:" + g.id;
@@ -143,6 +143,29 @@
             if (String(id).indexOf("g:") === 0) return !D.genreReady(key, id.slice(2));
             return id === "top" && !D.topReady(key);
         }
+        function fetchTitles(more) {
+            var id = catId, ct = catIn(id), wasEmpty = !grid.items.length;
+            function active() { return visible && catId === id; }
+            if (!more && ct && ct.portalId && !grid.items.length) {
+                var message = gridClip.querySelector(".empty__text");
+                if (message) message.textContent = T("Loading…");
+            }
+            D.browse(key, ct, more, active, function (err) {
+                if (!active()) return;
+                if (err) { load(id, true); TV.toast(err.message); return; }
+                if (!grid.items.length) load(id);
+                if (!grid.items.length && ct && ct.portalId) {
+                    var parent = ct.fromVod ? D.catalogOf(ct.portalId).movies.cats.filter(function (x) { return x.id === ct.fromVod; })[0] : ct;
+                    if (parent && !parent.end && parent.page) {
+                        var msg = gridClip.querySelector(".empty__text");
+                        if (msg) msg.textContent = T("No matching titles on this page. Press Down for more.");
+                    }
+                }
+                if ((!more || wasEmpty) && grid.items.length && zone === "chips" && chips[chipIndex].id === "genres" && TV.shell.focusOn() === "view") {
+                    zone = "grid"; grid.setActive(true); paintChips();
+                }
+            });
+        }
         function load(id, keep) {
             keep = keep && id === catId && grid.items.length;
             if (id === "sort" || id === "genres") return;
@@ -162,6 +185,11 @@
         function emptyText(id) {
             if (id === "mylist") return T("Nothing here yet: hold OK on a title to add it to My List.");
             if (id === "watched") return T("What you watch will appear here.");
+            if (D.onDemand(key)) {
+                var ct = catIn(id);
+                if (ct && ct.portalId) return ct.page || ct.fromVod ? T("Nothing here.") : T("Select this category to load titles.");
+                if (!ct) return T("Choose Categories to browse your playlist.");
+            }
             var cat = D.catalog();
             if (cat && !cat[key].items.length) return kind === "movies" ? T("No movies came from your playlists yet. APL TV asks your provider again by itself.") : T("No series came from your playlists yet. APL TV asks your provider again by itself.");
             if (waiting(id)) return T("Finding these titles in your catalog…");
@@ -200,11 +228,14 @@
                 if (!root) build();
                 visible = true;
                 if (dirty) render(true); else { paintChips(); if (coverStale) grid.refreshCard(grid.index); grid.draw(); }
+                if (D.onDemand(key)) {
+                    selectChip("genres"); zone = "chips"; grid.setActive(false); paintChips();
+                }
                 coverStale = false;
                 TV.bg("", "dark");
             },
             hide: function () { visible = false; TV.meta.clearQueue(); TV.$("bg").classList.remove("is-dark"); },
-            enter: function () { zone = grid.items.length ? "grid" : "chips"; paintChips(); grid.setActive(zone === "grid"); },
+            enter: function () { zone = grid.items.length && !D.onDemand(key) ? "grid" : "chips"; paintChips(); grid.setActive(zone === "grid"); },
             /* Back (#56): deep in the grid, to its first row; on the first row, up to the categories (My List, New…);
                there, out to the tabs as before */
             backHandled: function () {
@@ -227,6 +258,7 @@
                     if (code === K.DOWN) {
                         var c = chips[chipIndex];
                         if (c && c.id !== "sort" && c.id !== "genres" && c.id !== catId) load(c.id);     // Genres: down to the one you are on
+                        if (!grid.items.length && c && c.id === "genres" && catIn(catId)) { fetchTitles(true); return true; }
                         if (grid.items.length) { zone = "grid"; TV.sound.tick(); paintChips(); grid.setActive(true); } else TV.sound.edge();
                         return true;
                     }
@@ -235,7 +267,9 @@
                 }
                 var dir = { 37: "left", 38: "up", 39: "right", 40: "down" }[code];
                 if (!dir) return false;
-                if (!grid.move(dir)) {
+                var moved = grid.move(dir);
+                if ((dir === "down" || dir === "right") && grid.index >= grid.items.length - 7) fetchTitles(true);
+                if (!moved) {
                     if (dir === "up") { zone = "chips"; TV.sound.tick(); grid.setActive(false); paintChips(); }
                     else TV.sound.edge();
                 }
