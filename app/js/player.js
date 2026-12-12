@@ -277,7 +277,7 @@
             return;
         }
         // a link already seen keeping its smallest picture (#54): straight to the helper's copy with the best one
-        if (useAv && bestOf[url]) { opts._best = true; open(bestOf[url], opts, false); return; }
+        if (useAv && !portalVod(opts) && bestOf[url]) { opts._best = true; open(bestOf[url], opts, false); return; }
         open(url, opts, false);
     }
     /* A movie that showed nothing in 40 s: what its link answers, in the log (#30: a portal's movies on an LG ended in
@@ -294,6 +294,16 @@
             if (e && e.status === 403 && /^stalker:/.test((opts && opts._via) || "") && String(url).indexOf("/px/f/") < 0)
                 TV.toast(TV.t("This portal's movies only open for a MAG box. Install the latest APL TV once (LG: the .ipk or the Homebrew Channel; Samsung: APL Launcher Setup), then they play."), true);
         });
+    }
+    function portalVod(opts) {
+        return TV.TIZEN && !opts.live && /^stalker:/.test(opts._via || "");
+    }
+    function bandwidth() {
+        try {
+            var n = Number(av.getStreamingProperty("CURRENT_BANDWIDTH"));
+            if (isFinite(n) && n > 0) return n;
+        } catch (e) {}
+        return 0;
     }
     function open(url, opts, again) {
         if (TV.mark) TV.mark("player");
@@ -332,14 +342,30 @@
             return;
         }
         try {
+            var vod = portalVod(opts), bufferStart = Date.now(), phase = "startup";
+            function bufferNote(event) {
+                if (!vod || !TV.pref("t5debug")) return;
+                TV.log("stalker playback: " + phase + " " + event + " elapsed=" + (Date.now() - bufferStart) +
+                    "ms bitrate=" + (cur.streamRate || "unknown") + " bandwidth=" + (bandwidth() || "unavailable"));
+            }
             av.open(url);
             // A server that only lets some players in (core.js remembered which): the same name for its streams
             var ua = TV.uaFor ? TV.uaFor(url) : "";
             if (ua || TV.ANDROID) { try { av.setStreamingProperty("USER_AGENT", ua); } catch (e) { TV.log("user agent: " + e.message); } }
             av.setListener({
-                onbufferingstart: function () { if (cur && cur.token === my) { buffering = true; emit("onBuffering", true); } },
+                onbufferingstart: function () {
+                    if (!cur || cur.token !== my) return;
+                    bufferStart = Date.now();
+                    phase = started ? "buffer" : "startup";
+                    buffering = true; emit("onBuffering", true);
+                    bufferNote("start");
+                },
                 onbufferingprogress: function () {},
-                onbufferingcomplete: function () { if (cur && cur.token === my) { buffering = false; emit("onBuffering", false); } },
+                onbufferingcomplete: function () {
+                    if (!cur || cur.token !== my) return;
+                    buffering = false; emit("onBuffering", false);
+                    bufferNote("complete");
+                },
                 oncurrentplaytime: function (ms) {
                     if (!cur || cur.token !== my) return;
                     if (TV.DEV && Math.floor(ms / 5000) !== Math.floor(lastTime / 5000)) TV.log("playing " + (ms / 1000).toFixed(1) + " s, " + av.getState());
@@ -347,7 +373,7 @@
                         started = true; goodSince = Date.now();
                         var si = streamInfo();
                         if (si) TV.log("picture " + si.w + "x" + si.h + " " + si.codec + " " + si.fps + "fps");
-                        if (si && si.h) bestPicture(url, opts, si.h, my, ms);
+                        if (!vod && si && si.h) bestPicture(url, opts, si.h, my, ms);
                         if (opts._try2k) { opts._try2k = false; rememberNoUhd(url); TV.log("plays without the 4K mode: remembered"); }
                         if (si && si.w >= 3000 && !opts.uhd && !opts._was4k && canUhd() && TV.TIZEN) {
                             // a 4K picture without Samsung's 4K mode: opened again in 4K mode, where it was
@@ -371,21 +397,28 @@
                     // a movie's first open the provider refused (the episode before still counted): tried again too (#27)
                     if (started || opts.live || refusedConn(type)) reconnect(String(type)); else fail(String(type));
                 },
-                onevent: function (type, data) { if (type !== "PLAYER_MSG_RESOLUTION_CHANGED") TV.log("avplay event " + type + " " + (data || "")); },
+                onevent: function (type, data) {
+                    if (!cur || cur.token !== my) return;
+                    if (type === "PLAYER_MSG_BITRATE_CHANGE") {
+                        var rate = /BITRATE\s*:\s*(\d+)/i.exec(String(data || ""));
+                        if (rate) cur.streamRate = Number(rate[1]);
+                    }
+                    if (type !== "PLAYER_MSG_RESOLUTION_CHANGED") TV.log("avplay event " + type + " " + (data || ""));
+                },
                 onsubtitlechange: function (dur, text) { if (cur && cur.token === my) emit("onSubtitle", { text: text, dur: +dur || 0 }); },
                 ondrmevent: function () {}
             });
             place(opts.rect);
             applyPicture();
             if (opts.uhd && canUhd()) { try { av.setStreamingProperty("SET_MODE_4K", "TRUE"); } catch (e) { TV.log("4K mode: " + e.message); } }
-            // Live starts at an average HLS/DASH bitrate so it can adapt either way; VOD starts high for picture quality.
+            // Let live and Samsung Stalker VOD adapt without forcing the highest variant.
             if (/\.(m3u8|mpd)(\?|$)|\/hls\/|format=m3u8/i.test(url)) {
-                try { av.setStreamingProperty("ADAPTIVE_INFO", opts.live ? "STARTBITRATE=AVERAGE" : "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
+                try { av.setStreamingProperty("ADAPTIVE_INFO", (opts.live || vod) ? "STARTBITRATE=AVERAGE" : "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
             }
-            // Samsung requires at least 4 s: 5 s to start, then a 15 s cushion for live rebuffering
+            // Give portal VOD a little more headroom against uneven segment delivery.
             try {
-                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 5 : 4);
-                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 15 : 10);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 5 : vod ? 8 : 4);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", (opts.live || vod) ? 15 : 10);
             } catch (e) {}
             if (opts.live) { try { av.setTimeoutForBuffering(20); } catch (e) {} }
             av.prepareAsync(function () {
@@ -627,7 +660,9 @@
                 });
             } catch (e) {}
             if (s.fps > 1000) s.fps = s.fps / 1000;
-            try { s.bandwidth = +av.getStreamingProperty("CURRENT_BANDWIDTH") || 0; } catch (e) {}
+            s.bandwidth = bandwidth();
+            s.streamRate = cur.streamRate;
+            s.relay = /\/px\/f\//.test(cur.url);
             return s;
         }
         if (video) {

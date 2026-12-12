@@ -1,8 +1,8 @@
 {
- "version": "1.4.26",
+ "version": "1.4.27",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Stalker episodes now sort by number within each season. Series details keep the selected title and use stricter metadata matching.",
+ "notes": "Samsung Stalker playback uses a larger buffer and adaptive startup. Stream Info distinguishes bitrate from connection speed.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
