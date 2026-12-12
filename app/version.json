@@ -1,8 +1,8 @@
 {
- "version": "1.4.37",
+ "version": "1.4.38",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Portal search reads up to five result pages when the first one shows few matches.",
+ "notes": "Removes the category ending from show names and looks them up on TMDB without it.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

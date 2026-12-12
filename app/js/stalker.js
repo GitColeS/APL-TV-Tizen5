@@ -244,14 +244,16 @@
         /* A series filed among the movies (is_series): many portals keep their shows in the video club (#30). It goes to
            Series, in a category of the same name. Its episodes come with it when the portal lists them there, or are
            asked when its page opens (seriesInfo). */
+        // a show's name without the category some portals end it with ("Severance - English TV Shows")
+        function showTitle(t) { return t.replace(/\s+[-|]\s+(?:[a-z]+\s+){0,2}(?:tv|web)\s+(?:shows?|series)(?=$|\s+(?:s|season\s*)\d{1,2}$)/i, "").trim() || t; }
         function addVodSeries(s, ct) {
             if (out.series.items.length >= MAX_ITEMS) return;
             var cid = src.id + ":v" + ct.id.split(":").pop();
             ct.hasSeries = true;                                                 // its pages are still wanted when the movies are full
             if (!vodCats[cid]) { vodCats[cid] = 1; out.series.cats.push({ id: cid, name: ct.name, raw: ct.raw, tag: ct.tag, lang: ct.lang, adult: ct.adult, kind: "series", count: 0 }); }
-            var name = s.name || s.o_name || "", t = S.title(name), list = s.cmd && Array.isArray(s.series) ? s.series : [], sn = seasonOf(name);
+            var name = s.name || s.o_name || "", t = S.title(name), shown = showTitle(t.title), list = s.cmd && Array.isArray(s.series) ? s.series : [], sn = seasonOf(name);
             out.series.items.push({
-                id: src.id + "|v" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: t.title !== name ? t.title : undefined,
+                id: src.id + "|v" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: shown !== name ? shown : undefined,
                 year: t.year || parseInt(s.year, 10) || 0, poster: img(src, s.screenshot_uri || s.cover_big), cat: cid, rating: parseFloat(s.rating_imdb || s.rating_kinopoisk) || 0,
                 added: Date.parse(String(s.added || "").replace(" ", "T")) / 1000 || 0,
                 eps: list.length ? list.map(function (n) { var e = parseInt(n, 10) || 0; return { id: s.id + "_" + sn + "_" + e, season: sn, episode: e, url: addr(src, "vod", s.cmd, e) }; }) : undefined
@@ -278,9 +280,9 @@
         function addSeries(d, ct) {
             d.forEach(function (s) {
                 if (!s || out.series.items.length >= MAX_ITEMS) return;
-                var name = s.name || s.o_name || "", t = S.title(name);
+                var name = s.name || s.o_name || "", t = S.title(name), shown = showTitle(t.title);
                 out.series.items.push({
-                    id: src.id + "|s" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: t.title !== name ? t.title : undefined,
+                    id: src.id + "|s" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: shown !== name ? shown : undefined,
                     year: t.year || parseInt(s.year, 10) || 0, poster: img(src, s.screenshot_uri || s.cover_big), cat: ct.id, rating: parseFloat(s.rating_imdb) || 0,
                     added: Date.parse(String(s.added || "").replace(" ", "T")) / 1000 || 0
                 });
