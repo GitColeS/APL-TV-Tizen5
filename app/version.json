@@ -1,8 +1,8 @@
 {
- "version": "1.4.38",
+ "version": "1.4.39",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Removes the category ending from show names and looks them up on TMDB without it.",
+ "notes": "Titles found by searching the portal are saved in their categories.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

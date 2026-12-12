@@ -228,6 +228,7 @@
                     if (gone()) return;
                     return track(my, TV.stalker.browse(src, kind, null, number, q.trim()).then(function (page) {
                         if (gone()) return page;
+                        var keep = { cats: page.series.cats || [], movies: [], series: [] };
                         ["movies", "series"].forEach(function (section) {
                             var hits = page[section].items.filter(function (it) {
                                 return TV.smart.fold(it.name).indexOf(term) >= 0 && !D.isHidden(it);
@@ -235,7 +236,9 @@
                             if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " section=" + section + " page=" + number + " returned=" + page[section].items.length + " visible=" + hits.length);
                             shown += hits.length;
                             if (hits.length) appendMatches(section, hits);
+                            keep[section] = hits;
                         });
+                        if (D.keepFound) D.keepFound(src.id, keep);
                         return page;
                     })).then(function (page) {
                         if (page && page.more && shown < PORTAL_ENOUGH && number < PORTAL_PAGES) return read(number + 1);

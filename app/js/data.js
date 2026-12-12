@@ -516,8 +516,10 @@
                 }
             });
             function append(k, category) {
-                var seen = {}, rows = c[k].items;
-                if (n === 1) rows = c[k].items = rows.filter(function (x) { return x.cat !== category; });
+                // A title saved from a search stays through a reload, and takes its place in the list once its page comes
+                var seen = {}, here = {};
+                page[k].items.forEach(function (x) { here[x.id] = true; });
+                var rows = c[k].items = c[k].items.filter(function (x) { return x.found ? !here[x.id] : n !== 1 || x.cat !== category; });
                 rows.forEach(function (x) { if (x.cat === category) seen[x.id] = true; });
                 page[k].items.forEach(function (x) {
                     if (!seen[x.id]) { seen[x.id] = true; rows.push(x); added++; }
@@ -532,6 +534,38 @@
             rebuild(true);
             return saveCatalog(c, false, kind === "movies" ? ["movies", "series"] : ["series"]);
         }).then(function () { finish(); }, finish);
+    }
+
+    /* Titles a portal search found: kept in their category, so the next search or visit has them without asking
+       again. Saved once the results have stopped coming (rebuilding for each page would stall the typing). */
+    var foundSave = {};
+    function keepFound(srcId, found) {
+        var c = cats[srcId], added = 0;
+        if (!c || !c.lazy) return 0;
+        found.cats.forEach(function (v) {
+            var parent = v.id.replace(srcId + ":v", srcId + ":");
+            if (parent !== v.id && c.movies.cats.some(function (m) { return m.id === parent; }) &&
+                !c.series.cats.some(function (x) { return x.id === v.id; })) { v.fromVod = parent; c.series.cats.push(v); }
+        });
+        ["movies", "series"].forEach(function (k) {
+            var have = {}, known = {};
+            c[k].items.forEach(function (x) { have[x.id] = true; });
+            c[k].cats.forEach(function (ct) { known[ct.id] = true; });
+            found[k].forEach(function (x) {
+                if (have[x.id] || !known[x.cat]) return;
+                have[x.id] = true; x.found = 1; c[k].items.push(x); added++;
+            });
+        });
+        if (added) {
+            clearTimeout(foundSave[srcId]);
+            foundSave[srcId] = setTimeout(function () {
+                if (cats[srcId] !== c || !stillThere(srcId)) return;
+                updateSource(srcId, { counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length } });
+                rebuild(true);
+                saveCatalog(c, false, ["movies", "series"]);
+            }, 3000);
+        }
+        return added;
     }
 
     var retryTimers = {};
@@ -643,8 +677,8 @@
     var FIELDS = {
         live: ["id", "sid", "url", "num", "name", "raw", "q", "key", "logo", "cat", "epg", "arch", "cx", "cs"],
         // srvDone (watched on your Jellyfin or Emby server) last: the other sources' rows end before it, no bigger
-        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone", "tmdb"],
-        series: ["id", "seriesId", "name", "title", "year", "poster", "cat", "rating", "added", "backdrop", "eps"]
+        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone", "tmdb", "found"],
+        series: ["id", "seriesId", "name", "title", "year", "poster", "cat", "rating", "added", "backdrop", "eps", "found"]
     };
     var PICS = { logo: 1, poster: 1, backdrop: 1 };
     function pack(part, kind, srcId) {
@@ -1784,7 +1818,7 @@
             return "";
         },
         sources: sources, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
-        loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
+        keepFound: keepFound, loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },
         browse: browse, onDemand: onDemand,
         catalog: function () { return merged; }, providerCategories: providerCategories,
