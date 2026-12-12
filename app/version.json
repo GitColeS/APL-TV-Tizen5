@@ -1,8 +1,8 @@
 {
- "version": "1.4.33",
+ "version": "1.4.34",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Filters category pickers by current provider state and counts available favorites, recent channels and channel groups.",
+ "notes": "Restores shorter Samsung playback buffers so streams start sooner, and records refill progress and freezes in diagnostics.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

@@ -385,11 +385,14 @@
                 onbufferingprogress: function (percent) {
                     if (!cur || cur.token !== my) return;
                     if (+percent > bufferPercent && +percent <= 100) {
+                        // a refill that froze and then went on, told apart from one that is only slow
+                        var waited = Date.now() - bufferProgressAt;
+                        if (waited >= 3000) bufferNote("no progress for " + waited + "ms, then " + percent + "%");
                         bufferPercent = +percent;
                         bufferProgressAt = Date.now();
                     }
-                    if (TV.pref("t5debug") && portal && Math.floor(+percent / 25) > lastBufferProgress) {
-                        lastBufferProgress = Math.floor(+percent / 25);
+                    if (TV.pref("t5debug") && portal && Math.floor(+percent / 10) > lastBufferProgress) {
+                        lastBufferProgress = Math.floor(+percent / 10);
                         bufferNote("progress=" + percent + "%");
                     }
                     if (started || !(+percent > filled && +percent <= 100)) return;
@@ -455,11 +458,12 @@
             if (/\.(m3u8|mpd)(\?|$)|\/hls\/|format=m3u8/i.test(url)) {
                 try { av.setStreamingProperty("ADAPTIVE_INFO", (opts.live || vod) ? "STARTBITRATE=AVERAGE" : "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
             }
-            // Keep enough media after a refill to tolerate delivery jitter.
+            // Short buffers: a stream that arrives slower than it plays only waits longer with bigger ones.
             try {
-                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 10 : vod ? 10 : 4);
-                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 15 : vod ? 15 : 10);
-                if (portal) TV.log("stalker buffer targets: play=10s resume=15s");
+                var playSec = opts.live ? 5 : vod ? 8 : 4, resumeSec = opts.live ? (portal ? 8 : 15) : vod ? 15 : 10;
+                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", playSec);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", resumeSec);
+                if (portal) TV.log("stalker buffer targets: play=" + playSec + "s resume=" + resumeSec + "s");
             } catch (e) { TV.log("buffer configuration failed: " + e.message); }
             if (opts.live) { try { av.setTimeoutForBuffering(20); } catch (e) {} }
             av.prepareAsync(function () {
