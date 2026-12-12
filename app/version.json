@@ -1,8 +1,8 @@
 {
- "version": "1.4.24",
+ "version": "1.4.25",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Stalker loads channels and categories first. Browse saved movie and series pages on demand or hold OK on a category to search.",
+ "notes": "Faster category scrolling in Live TV, Guide, Movies and Series. Use Left and Right to jump a page in category lists. Improved Stalker episode detection and Tizen 5 diagnostics.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

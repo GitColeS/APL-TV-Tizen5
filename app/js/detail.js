@@ -95,6 +95,10 @@
                 seasons = info.seasons || {};
                 if (it._imdb) setTimeout(function () { addStremioEps(it, my); }, 0);
                 seasonKeys = Object.keys(seasons).filter(function (k) { return seasons[k].length; }).sort(function (a, b) { return a - b; });
+                if (TV.pref("t5debug") && /^.+\|[sv]/.test(it.id) && D.sourceOf(it) && D.sourceOf(it).type === "stalker") {
+                    TV.log("stalker episodes: detail source=" + (it.eps && it.eps.length ? "inline" : "portal") +
+                        " seasons=" + seasonKeys.length + " episodes=" + allEps().length);
+                }
                 tmdbId = parseInt(info.info && (info.info.tmdb || info.info.tmdb_id), 10) || 0;
                 if (!it.plot && info.info && info.info.plot) it.plot = info.info.plot;
                 var start = startEp();

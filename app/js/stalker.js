@@ -443,7 +443,34 @@
     function seriesInfo(src, item) {
         var type = /\|v[^|]*$/.test(item.id) ? "vod" : "series";
         var mid = item.seriesId;
-        function listOf(params) { return call(src, "type=" + type + "&action=get_ordered_list&movie_id=" + encodeURIComponent(mid) + params, 60000); }
+        var debug = TV.pref("t5debug"), started = Date.now(), skipped = 0;
+        function note(msg) { if (debug) TV.log("stalker episodes: " + type + " " + msg); }
+        function isSeason(row) { return /^(1|true)$/i.test(String(row.is_season)); }
+        function listOf(params, stage, pageNo) {
+            var at = Date.now();
+            return call(src, "type=" + type + "&action=get_ordered_list&movie_id=" + encodeURIComponent(mid) + params, 60000).then(function (j) {
+                var rows = Array.isArray(j) ? j : j && j.data;
+                if (debug) {
+                    var first = Array.isArray(rows) && rows[0] || {};
+                    var fields = Object.keys(first).filter(function (k) { return /^[a-z_]{1,32}$/i.test(k); }).slice(0, 24);
+                    note(stage + " page=" + pageNo + " rows=" + (Array.isArray(rows) ? rows.length : "unexpected") +
+                        " elapsed=" + (Date.now() - at) + "ms" + (pageNo === 1 ? " fields=" + fields.join(",") +
+                        " is_season=" + typeof first.is_season + "/" + isSeason(first) + " series=" +
+                        (Array.isArray(first.series) ? "array(" + first.series.length + ")" : typeof first.series) : ""));
+                }
+                return Array.isArray(j) ? { data: j } : Array.isArray(rows) ? j : { data: [] };
+            }, function (e) {
+                note(stage + " page=" + pageNo + " failed status=" + (Number(e && e.status) || 0));
+                throw e;
+            });
+        }
+        function episode(ep, sn, sid, index) {
+            var e = num(ep, ["series_number", "episode_number", "episode", "number"], index);
+            return { id: mid + "_" + sn + "_" + e, season: sn, episode: e,
+                title: String(ep.name && !/^\s*(episode|épisode|серия)?\s*\d+\s*$/i.test(ep.name) ? ep.name : ""),
+                url: "stalker:" + src.id + ":vodep:" + [mid, sid, ep.episode_id || ep.id || e, ep.cmd || "", type].map(encodeURIComponent).join(":"),
+                image: img(src, ep.screenshot_uri || ""), plot: "" };
+        }
         function num(x, keys, i) {
             for (var k = 0; k < keys.length; k++) { var v = parseInt(x[keys[k]], 10); if (v > 0) return v; }
             return parseInt(String(x.name || "").replace(/\D+/g, " ").trim().split(" ")[0], 10) || (i + 1);
@@ -451,15 +478,13 @@
         /* The episodes of a season given without them (is_season, a newer portal: #30, "no episodes" on every series):
            asked one season at a time, every page; each plays through its own file (resolve, "vodep") */
         function episodesOf(se, sn) {
-            var sid = se.id, out = [];
+            var sid = se.season_id || se.id, out = [];
             function pageOf(p) {
-                return listOf("&season_id=" + encodeURIComponent(sid) + "&episode_id=0&p=" + p).then(function (j) {
+                return listOf("&season_id=" + encodeURIComponent(sid) + "&episode_id=0&p=" + p, "episodes", p).then(function (j) {
                     var d = (j && j.data) || [];
-                    d.forEach(function (ep, i) {
-                        if (!ep || ep.is_season) return;
-                        var e = num(ep, ["series_number", "episode_number", "number"], out.length + i);
-                        out.push({ id: mid + "_" + sn + "_" + e, season: sn, episode: e, title: String(ep.name && !/^\s*(episode|épisode|серия)?\s*\d+\s*$/i.test(ep.name) ? ep.name : ""),
-                                   url: "stalker:" + src.id + ":vodep:" + [mid, sid, ep.id, ep.cmd || "", type].map(encodeURIComponent).join(":"), image: img(src, ep.screenshot_uri || ""), plot: "" });
+                    d.forEach(function (ep) {
+                        if (!ep || isSeason(ep)) { skipped++; return; }
+                        out.push(episode(ep, sn, sid, out.length));
                     });
                     var total = parseInt(j && j.total_items, 10) || 0, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
                     if (d.length && p < 10 && p * per < total) return pageOf(p + 1);
@@ -469,7 +494,7 @@
         }
         /* Every page of the seasons (#30: a series of 17 seasons showed 4 to 17, its first three on page 2) */
         function allSeasons(p, acc) {
-            return listOf("&season_id=0&episode_id=0&p=" + p).then(function (j) {
+            return listOf("&season_id=0&episode_id=0&p=" + p, "seasons", p).then(function (j) {
                 var d = (j && j.data) || [], total = parseInt(j && j.total_items, 10) || 0, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
                 acc = acc.concat(d);
                 return d.length && p < 10 && p * per < total ? allSeasons(p + 1, acc) : { data: acc };
@@ -478,19 +503,31 @@
         return allSeasons(1, []).then(function (j) {
             var seasons = {}, bare = [];
             ((j && j.data) || []).forEach(function (se, si) {
-                var sn = num(se, ["season_number"], si);
-                var eps = Array.isArray(se.series) ? se.series : [];
-                if (!eps.length) { if (se.is_season || se.season_number !== undefined) bare.push({ se: se, sn: sn }); return; }
-                seasons[sn] = eps.map(function (n) {
-                    var e = parseInt(n, 10) || 0;
+                if (!se) { skipped++; return; }
+                var sn = num(se, ["season_number", "season"], si);
+                var eps = Array.isArray(se.series) ? se.series : Array.isArray(se.episodes) ? se.episodes : [];
+                if (!eps.length) {
+                    if (!isSeason(se) && (Number(se.episode_number) > 0 || Number(se.series_number) > 0 || Number(se.episode_id) > 0 || Number(se.episode) > 0)) {
+                        sn = parseInt(se.season_number || se.season, 10) || seasonOf(se.name);
+                        var list = seasons[sn] || (seasons[sn] = []);
+                        list.push(episode(se, sn, se.season_id || 0, list.length));
+                    } else if (isSeason(se) || se.season_number !== undefined || /^season\s*\d+/i.test(se.name || "")) {
+                        bare.push({ se: se, sn: sn });
+                    } else skipped++;
+                    return;
+                }
+                seasons[sn] = eps.map(function (n, index) {
+                    if (n && typeof n === "object") return episode(n, sn, se.season_id || se.id, index);
+                    var e = parseInt(n, 10) || index + 1;
                     return { id: mid + "_" + sn + "_" + e, season: sn, episode: e, title: "", url: addr(src, "vod", se.cmd, e), image: "", plot: "" };
                 });
             });
-            return Promise.all(bare.map(function (b) { return episodesOf(b.se, b.sn).then(function (eps) { if (eps.length) seasons[b.sn] = eps; }); })).then(function () {
-                if (!Object.keys(seasons).length) {
-                    var first = ((j && j.data) || [])[0];
-                    TV.log("stalker: no episodes in the " + type + " answer for " + mid + " (" + ((j && j.data) || []).length + " items" + (first ? ", fields " + Object.keys(first).slice(0, 20).join(",") : "") + ")");
-                } else if (bare.length) TV.log("stalker: " + mid + ": episodes asked season by season (" + Object.keys(seasons).length + " seasons)");
+            return eachLimit(bare, 2, function (b) {
+                return episodesOf(b.se, b.sn).then(function (eps) { if (eps.length) seasons[b.sn] = eps; });
+            }).then(function () {
+                var keys = Object.keys(seasons), count = 0;
+                keys.forEach(function (k) { count += seasons[k].length; });
+                note("parsed seasons=" + keys.length + " episodes=" + count + " skipped=" + skipped + " elapsed=" + (Date.now() - started) + "ms");
                 return { seasons: seasons, info: {} };
             });
         });

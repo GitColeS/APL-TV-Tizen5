@@ -1629,7 +1629,7 @@
     }
     /* A series' seasons and episodes: from the Xtream server, or the episodes found in the M3U */
     function seriesInfo(item) {
-        if (item.eps) {
+        if (item.eps && item.eps.length) {
             var seasons = {};
             item.eps.forEach(function (e) { (seasons[e.season] = seasons[e.season] || []).push({ id: e.id, season: e.season, episode: e.episode, title: "", url: e.url, image: e.image }); });
             Object.keys(seasons).forEach(function (s) { seasons[s].sort(function (a, b) { return a.episode - b.episode; }); });

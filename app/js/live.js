@@ -59,6 +59,70 @@
     /* Every category of your channels in a vertical list, by country or region when there are many.
        Used by Live TV (its first chip), the Guide, and Movies and Series (kindKey "movies" or "series", after their
        genres). top: entries first (Favorites…); onPick(category) */
+    // Ten 80px rows fit the menu. Recycle one row at the edge instead of measuring
+    // every category on each press. The index into items is always first + nav.index.
+    function categoryMenu(title, items) {
+        var root = TV.$("menu"), panel = root.firstChild, list = el("div", "menu__list");
+        panel.innerHTML = "";
+        panel.style.width = "900px";
+        panel.appendChild(el("div", "menu__title", esc(title)));
+        panel.appendChild(list);
+        var selected = 0, size = Math.min(10, items.length);
+        items.some(function (item, i) { if (item.focus) { selected = i; return true; } });
+        var first = Math.max(0, Math.min(selected - 4, items.length - size));
+        function draw(row, i) {
+            row.innerHTML = "<span class='menu__label'>" + esc(items[i].label) + "</span>" +
+                (items[i].check ? "<span class='menu__check'>" + TV.icon("check", 30) + "</span>" : "");
+        }
+        function close() {
+            panel.style.width = "";
+            root.classList.remove("is-open");
+            TV.popNav(nav);
+        }
+        var nav = new TV.Nav({
+            onKey: function (code) {
+                if (code !== TV.KEY.LEFT && code !== TV.KEY.RIGHT) return false;
+                var index = first + nav.index;
+                var target = Math.max(0, Math.min(items.length - 1, index + (code === TV.KEY.LEFT ? -size : size)));
+                if (!size || target === index) { TV.sound.edge(); return true; }
+                first = Math.max(0, Math.min(target - nav.index, items.length - size));
+                nav.tiles.forEach(function (row, i) { draw(row, first + i); });
+                nav.focus(target - first); TV.sound.tick();
+                return true;
+            },
+            onBack: close,
+            onSelect: function (i) { var item = items[first + i]; close(); item.run(); },
+            onEdge: function (dir) {
+                var down = dir === "down", tiles = nav.tiles, row;
+                if (down ? first + size >= items.length : dir !== "up" || !first) return false;
+                nav.blur();
+                if (down) {
+                    first++;
+                    row = tiles.shift(); tiles.push(row);
+                    draw(row, first + size - 1); list.appendChild(row);
+                } else {
+                    first--;
+                    row = tiles.pop(); tiles.unshift(row);
+                    draw(row, first); list.insertBefore(row, list.firstChild);
+                }
+                nav.refocus(); TV.sound.tick();
+                return true;
+            }
+        });
+        nav.neighbour = function (dir) {
+            var next = this.index + (dir === "up" ? -1 : dir === "down" ? 1 : 0);
+            return next !== this.index && next >= 0 && next < size ? next : -1;
+        };
+        var tiles = [];
+        for (var i = 0; i < size; i++) {
+            var row = el("div", "menu__item");
+            row.style.transition = "none";
+            draw(row, first + i); list.appendChild(row); tiles.push(row);
+        }
+        root.classList.add("is-open");
+        TV.pushNav(nav);
+        nav.setTiles(tiles, selected - first);
+    }
     function pickCategory(currentId, onPick, top, kindKey, title) {
         var cat = D.catalog(), adult = TV.pref("showAdult"), S = TV.smart, k = kindKey || "live";
         var all = (cat ? cat[k].cats : []).filter(function (c) { return (adult || !c.adult) && !c.off && (k === "live" || !D.catNameHidden(c.name)); });
@@ -67,7 +131,7 @@
                      run: function () { onPick(c); } };
         }
         top = top || [];
-        if (all.length <= 40) { TV.menu(title || T("Category"), top.concat(all).map(item)); return; }
+        if (all.length <= 40) { categoryMenu(title || T("Category"), top.concat(all).map(item)); return; }
         var groups = [], by = {}, curGroup = null;
         all.forEach(function (c) {
             var g = c.grp || "";
@@ -77,36 +141,60 @@
         });
         var other = by[""];
         if (other) { groups.splice(groups.indexOf(other), 1); groups.push(other); }    // the categories of no country last
-        TV.menu(title || T("Category"), top.map(item).concat(groups.map(function (g) {
+        categoryMenu(title || T("Category"), top.map(item).concat(groups.map(function (g) {
             return { label: g.name + "  ·  " + g.cats.length, check: g.id === curGroup, focus: g.id === curGroup && top.every(function (t) { return t.id !== currentId; }),
-                     run: function () { TV.menu(g.name, g.cats.map(item)); } };
+                     run: function () { categoryMenu(g.name, g.cats.map(item)); } };
         })));
     }
+    var chipStart = 0, chipEnd = 0, markedChip = null;
     function buildChips() {
         chipStrip.innerHTML = "";
-        chipEls = cats.map(function (c) {
-            var icon = c.id === "fav" ? TV.icon("star", 22) + "&nbsp;&nbsp;" : c.id === "pick" ? TV.icon("list", 22) + "&nbsp;&nbsp;" : c.mine ? TV.icon("tv", 22) + "&nbsp;&nbsp;" : "";
-            var e = el("div", "chip", icon + (c.tag ? "<span class='lrow__flag'>" + esc(c.tag) + "</span>" : "") + esc(c.name) + (c.count ? "<span class='chip__n'>" + c.count + "</span>" : ""));
-            chipStrip.appendChild(e);
-            return e;
-        });
+        chipStrip.style.transition = "none";
+        chipStart = chipEnd = chipScroll = 0;
+        chipEls = []; markedChip = null;
+    }
+    function makeChip(i) {
+        var c = cats[i];
+        var icon = c.id === "fav" ? TV.icon("star", 22) + "&nbsp;&nbsp;" : c.id === "pick" ? TV.icon("list", 22) + "&nbsp;&nbsp;" : c.mine ? TV.icon("tv", 22) + "&nbsp;&nbsp;" : "";
+        var e = el("div", "chip", icon + (c.tag ? "<span class='lrow__flag'>" + esc(c.tag) + "</span>" : "") + esc(c.name) + (c.count ? "<span class='chip__n'>" + c.count + "</span>" : ""));
+        e.style.transition = "none";
+        chipEls[i] = e;
+        return e;
     }
     function paintChips() {
-        var focusOn = zone === "chips" && TV.shell.focusOn() === "view";
-        chipEls.forEach(function (e, i) {
-            e.classList.toggle("is-focused", focusOn && i === catIndex);
-            e.classList.toggle("is-current", i === catIndex);
-        });
-        var c = chipEls[catIndex];
-        if (c) TV.lift(c);
-        if (c) {
-            var x = c.offsetLeft, w = c.offsetWidth;
-            if (x - chipScroll + w > 1650) chipScroll = x + w - 1650;
-            if (x - chipScroll < 0) chipScroll = Math.max(0, x - 30);
-            chipStrip.style.transform = "translateX(" + (-chipScroll) + "px)";
+        if (!cats[catIndex]) return;
+        // Keep a bounded strip. Anchor the current chip when shifting the window.
+        var anchor = chipEls[catIndex], before = anchor ? anchor.offsetLeft : 0;
+        if (!anchor) {
+            buildChips();
+            chipStart = chipEnd = Math.max(0, catIndex - 24);
         }
+        if (!anchor || (chipStart && catIndex - chipStart < 16) || (chipEnd < cats.length && chipEnd - catIndex < 16)) {
+            var start = Math.max(0, catIndex - 24), end = Math.min(cats.length, catIndex + 25);
+            while (chipStart < start) {
+                chipStrip.removeChild(chipEls[chipStart]); delete chipEls[chipStart++];
+            }
+            while (chipEnd > end) {
+                chipStrip.removeChild(chipEls[--chipEnd]); delete chipEls[chipEnd];
+            }
+            while (chipStart > start) chipStrip.insertBefore(makeChip(--chipStart), chipStrip.firstChild);
+            while (chipEnd < end) chipStrip.appendChild(makeChip(chipEnd++));
+        }
+        var c = chipEls[catIndex], x = c.offsetLeft, w = c.offsetWidth;
+        if (anchor) chipScroll = Math.max(0, chipScroll + x - before);
+        if (x - chipScroll + w > 1650) chipScroll = x + w - 1650;
+        if (x - chipScroll < 0) chipScroll = Math.max(0, x - 30);
+        chipStrip.style.transform = "translateX(" + (-chipScroll) + "px)";
+        if (markedChip !== c) {
+            if (markedChip) markedChip.classList.remove("is-focused", "is-current");
+            c.classList.add("is-current");
+            markedChip = c;
+        }
+        c.classList.toggle("is-focused", zone === "chips" && TV.shell.focusOn() === "view");
     }
+    function cancelChipTimer() { clearTimeout(chipTimer); chipTimer = null; }
     function loadCategory(keepId) {
+        cancelChipTimer();
         var c = cats[catIndex];
         if (!c || c.id === "pick") return;
         TV.setPref("liveCat", c.id);
@@ -431,6 +519,7 @@
         },
         hide: function () {
             visible = false;
+            cancelChipTimer();
             clearTimeout(previewTimer);
             document.body.classList.remove("in-live");
             if (!TV.osd.isOpen() && !TV.multiview.isOpen()) { TV.player.stop(); playing = null; }
@@ -446,11 +535,12 @@
                     var n = catIndex + (code === K.LEFT ? -1 : 1);
                     if (n < 0 || n >= cats.length) { TV.sound.edge(); return true; }
                     catIndex = n; TV.sound.tick(); paintChips();
-                    clearTimeout(chipTimer);
-                    chipTimer = setTimeout(function () { loadCategory(); }, 380);
+                    cancelChipTimer();
+                    clearTimeout(previewTimer);
+                    chipTimer = setTimeout(function () { loadCategory(); }, 240);
                     return true;
                 }
-                if (code === K.DOWN) { if (cards.items.length) { zone = "cards"; cards.setActive(true); paintChips(); TV.sound.tick(); } else TV.sound.edge(); return true; }
+                if (code === K.DOWN) { if (chipTimer) loadCategory(); if (cards.items.length) { zone = "cards"; cards.setActive(true); paintChips(); TV.sound.tick(); } else TV.sound.edge(); return true; }
                 if (code === K.UP) return false;
                 return true;
             }
@@ -465,6 +555,7 @@
         },
         ok: function () {
             if (zone === "chips" && cats[catIndex] && cats[catIndex].id === "pick") {
+                cancelChipTimer();
                 var cur = TV.pref("liveCat");
                 pickCategory(cur, function (c) {
                     for (var i = 0; i < cats.length; i++) if (cats[i].id === c.id) { catIndex = i; break; }
@@ -473,7 +564,7 @@
                 }, cats.filter(function (x) { return x.id === "fav" || x.id === "recent" || x.id === "all" || x.mine; }));
                 return;
             }
-            if (zone === "chips") { clearTimeout(chipTimer); loadCategory(); if (cards.items.length) { zone = "cards"; cards.setActive(true); paintChips(); } return; }
+            if (zone === "chips") { loadCategory(); if (cards.items.length) { zone = "cards"; cards.setActive(true); paintChips(); } return; }
             var ch = cards.current();
             if (ch) fullScreen(ch);
         },
@@ -505,7 +596,7 @@
             var all = -1;
             for (var i = 0; i < cats.length; i++) if (cats[i].id === "all") { all = i; break; }
             if (all >= 0 && catIndex !== all) {
-                catIndex = all; clearTimeout(chipTimer); paintChips(); loadCategory();
+                catIndex = all; paintChips(); loadCategory();
                 zone = cards.items.length ? "cards" : "chips"; cards.setActive(zone === "cards"); paintChips(); TV.sound.tick();
                 return true;
             }
