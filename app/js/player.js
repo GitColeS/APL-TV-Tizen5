@@ -219,8 +219,10 @@
         try {
             var info = av.getCurrentStreamInfo() || [];
             for (var i = 0; i < info.length; i++) if (info[i].type === "VIDEO") {
-                var x = JSON.parse(info[i].extra_info || "{}");
-                return { w: +x.Width || 0, h: +x.Height || 0, fps: x.FrameRate || "", codec: x.fourCC || "", bitrate: x.Bit_rate || "" };
+                var x = trackInfo(info[i].extra_info);
+                return { w: infoNumber(x, ["Width", "VideoWidth", "width"]), h: infoNumber(x, ["Height", "VideoHeight", "height"]),
+                         fps: infoValue(x, ["FrameRate", "Frame_Rate", "fps"]), codec: infoValue(x, ["fourCC", "codec", "VideoCodec"]),
+                         bitrate: infoValue(x, ["Bit_rate", "Bitrate", "VideoBitrate"]) };
             }
         } catch (e) {}
         return null;
@@ -376,17 +378,16 @@
             place(opts.rect);
             applyPicture();
             if (opts.uhd && canUhd()) { try { av.setStreamingProperty("SET_MODE_4K", "TRUE"); } catch (e) { TV.log("4K mode: " + e.message); } }
-            // A stream with several qualities (HLS, DASH): the best one from the start, never the lowest
-            // (by default the TV starts low and can stay there: the picture looked compressed)
+            // Live starts at an average HLS/DASH bitrate so it can adapt either way; VOD starts high for picture quality.
             if (/\.(m3u8|mpd)(\?|$)|\/hls\/|format=m3u8/i.test(url)) {
-                try { av.setStreamingProperty("ADAPTIVE_INFO", "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
+                try { av.setStreamingProperty("ADAPTIVE_INFO", opts.live ? "STARTBITRATE=AVERAGE" : "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
             }
-            // A cushion against small network hiccups: 3 s before starting, 8 s after a pause in the stream
+            // Samsung requires at least 4 s: 5 s to start, then a 15 s cushion for live rebuffering
             try {
-                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 3 : 4);
-                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 8 : 10);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 5 : 4);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 15 : 10);
             } catch (e) {}
-            if (opts.live) { try { av.setTimeoutForBuffering(15); } catch (e) {} }
+            if (opts.live) { try { av.setTimeoutForBuffering(20); } catch (e) {} }
             av.prepareAsync(function () {
                 if (!cur || cur.token !== my) return;
                 if (opts.start && !opts.live) { try { av.seekTo(Math.floor(opts.start * 1000)); } catch (e) {} }
@@ -547,6 +548,13 @@
         while ((m = re.exec(String(raw || "")))) x[m[1]] = m[2].trim();
         return x;
     }
+    function infoValue(x, names) {
+        var keys = Object.keys(x || {}), i, j;
+        for (i = 0; i < names.length; i++) if (x && x[names[i]] !== undefined && x[names[i]] !== null) return x[names[i]];
+        for (i = 0; i < keys.length; i++) for (j = 0; j < names.length; j++) if (keys[i].toLowerCase() === names[j].toLowerCase()) return x[keys[i]];
+        return "";
+    }
+    function infoNumber(x, names) { var n = parseFloat(infoValue(x, names)); return isFinite(n) ? n : 0; }
     /* Audio tracks and subtitles: [{ index, type: "AUDIO"|"TEXT", lang, name }] */
     function tracks() {
         if (!cur) return [];
@@ -613,9 +621,9 @@
         if (useAv) {
             try {
                 (av.getCurrentStreamInfo() || []).forEach(function (t) {
-                    var x = {}; try { x = JSON.parse(t.extra_info || "{}"); } catch (e) {}
-                    if (t.type === "VIDEO") { s.w = +x.Width || 0; s.h = +x.Height || 0; s.fps = +x.FrameRate || 0; s.vcodec = x.fourCC || ""; s.vbitrate = +x.Bit_rate || 0; }
-                    if (t.type === "AUDIO") { s.acodec = x.fourCC || ""; s.channels = +x.channels || 0; s.rate = +x.sample_rate || 0; s.abitrate = +x.bit_rate || 0; }
+                    var x = trackInfo(t.extra_info);
+                    if (t.type === "VIDEO") { s.w = infoNumber(x, ["Width", "VideoWidth", "width"]); s.h = infoNumber(x, ["Height", "VideoHeight", "height"]); s.fps = infoNumber(x, ["FrameRate", "Frame_Rate", "fps"]); s.vcodec = infoValue(x, ["fourCC", "codec", "VideoCodec"]); s.vbitrate = infoNumber(x, ["Bit_rate", "Bitrate", "VideoBitrate"]); }
+                    if (t.type === "AUDIO") { s.acodec = infoValue(x, ["fourCC", "codec", "AudioCodec"]); s.channels = infoNumber(x, ["channels", "ChannelCount"]); s.rate = infoNumber(x, ["sample_rate", "SampleRate"]); s.abitrate = infoNumber(x, ["bit_rate", "Bitrate", "AudioBitrate"]); }
                 });
             } catch (e) {}
             if (s.fps > 1000) s.fps = s.fps / 1000;

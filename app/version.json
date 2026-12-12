@@ -1,8 +1,8 @@
 {
- "version": "1.4.22",
+ "version": "1.4.23",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Fixes Sports Where to Watch matching for Canadian broadcasters like Sportsnet and ranks Canadian, U.S. and direct feeds when Canada is selected.",
+ "notes": "Smoother live playback, more reliable stream resolution details, and lighter Stalker catalog loading.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

@@ -23,7 +23,7 @@
     var sessions = {};            // source id -> { api, token, at }
     var logins = {};              // source id -> the connection being made (one at a time: a new token can end the others)
     // 80,000 movies and as many series (#30: a portal with more than 40,000 movies); 40,000 on a device with little memory
-    var MAX_PAGES = 60, JOBS = 8, MAX_ITEMS = TV.SMALL ? 40000 : 80000;
+    var MAX_PAGES = 60, JOBS = 8, CATALOG_JOBS = 2, MAX_ITEMS = TV.SMALL ? 40000 : 80000;
 
     /* "00:1a:79:12:34:56", "001A79123456" -> "00:1A:79:12:34:56" */
     function normMac(m) {
@@ -60,27 +60,32 @@
     }
     /* A portal that says it gets too many requests (HTTP 429, or 503): its requests wait and go again (3, 6, then
        12 s later), two at a time from then on, the handshake included (#30: a portal answered 429 even to it). Every
-       request to a portal goes through its gate: JOBS at a time, fewer once it said so. */
+       request goes through its gate; catalog pages use two workers, and a 429 lowers the request gate to two. */
     var gates = {}, BUSY_WAIT = [3000, 6000, 12000];
     function gateOf(src) { return gates[src.id] || (gates[src.id] = { max: JOBS, on: 0, q: [], until: 0 }); }
-    function pump(g) { while (g.on < g.max && g.q.length) g.q.shift()(); }
-    function gate(src, fn) {
+    function pump(g) { while (g.on < g.max && g.q.length) g.q.shift().run(); }
+    function gate(src, fn, priority) {
         var g = gateOf(src);
         return new Promise(function (resolve, reject) {
-            g.q.push(function () {
+            var job = { priority: !!priority, run: function () {
                 g.on++;
                 var wait = g.until - Date.now();
                 (wait > 0 ? new Promise(function (r) { setTimeout(r, wait); }) : Promise.resolve()).then(fn).then(
                     function (v) { g.on--; pump(g); resolve(v); }, function (e) { g.on--; pump(g); reject(e); });
-            });
+            } };
+            if (job.priority) {
+                var at = 0;
+                while (at < g.q.length && g.q[at].priority) at++;
+                g.q.splice(at, 0, job);
+            } else g.q.push(job);
             pump(g);
         });
     }
     function busy(e) { return !!e && (e.status === 429 || e.status === 503); }
-    function req(src, api, params, token, timeout, tries) {
+    function req(src, api, params, token, timeout, tries, priority) {
         tries = tries || 0;
         var url = api + "?" + params + (params.indexOf("JsHttpRequest") < 0 ? "&JsHttpRequest=1-xml" : "");
-        return gate(src, function () { return TV.helper.sget(url, headers(src, token), timeout); }).then(function (text) {
+        return gate(src, function () { return TV.helper.sget(url, headers(src, token), timeout); }, priority).then(function (text) {
             var j = null;
             try { j = JSON.parse(text); } catch (e) { throw new Error(/authoriz|forbidden|access denied/i.test(text) ? T("The portal refused this MAC address.") : T("The portal did not answer as a Stalker portal.")); }
             return j && j.js !== undefined ? j.js : j;
@@ -92,7 +97,7 @@
                     if (g.max > 2) TV.log("stalker: the portal says too many requests (HTTP " + e.status + "): two at a time, and asked again in a few seconds");
                     g.max = Math.min(g.max, 2);
                     g.until = Math.max(g.until, Date.now() + BUSY_WAIT[tries]);
-                    return req(src, api, params, token, timeout, tries + 1);
+                    return req(src, api, params, token, timeout, tries + 1, priority);
                 }
                 var b = new Error(T("The portal says it is getting too many requests. Wait a few minutes, then try again.") + " (HTTP " + e.status + ")");
                 b.status = e.status; b.busy = true;
@@ -150,9 +155,9 @@
          the other requests under way: 28 errors from a busy portal made 29 handshakes and 182 refused requests. */
     function tokenOk(j) { return !(j === null || j === undefined || j === false || (typeof j === "string" && /auth/i.test(j))); }
     function tokenTrouble(e) { return !e || e.message === "token" || /refused this MAC|did not answer as a Stalker/.test(e.message || "") || e.status === 401 || e.status === 403; }
-    function call(src, params, timeout) {
+    function call(src, params, timeout, priority) {
         return login(src).then(function (s) {
-            return req(src, s.api, params, s.token, timeout).then(function (j) {
+            return req(src, s.api, params, s.token, timeout, 0, priority).then(function (j) {
                 if (!tokenOk(j)) throw new Error("token");
                 return j;
             }).catch(function (e) {
@@ -160,7 +165,7 @@
                 var cur = sessions[src.id];
                 var next = !tokenTrouble(e) ? s : cur && cur.token !== s.token ? cur : null;
                 return (next ? Promise.resolve(next) : login(src, true)).then(function (s2) {
-                    return req(src, s2.api, params, s2.token, timeout).then(function (j) { if (!tokenOk(j)) throw new Error("token"); return j; });
+                    return req(src, s2.api, params, s2.token, timeout, 0, priority).then(function (j) { if (!tokenOk(j)) throw new Error("token"); return j; });
                 });
             });
         });
@@ -205,7 +210,7 @@
     /* The first page of every category (its newest titles); the pages left come back as a list */
     function firstPages(src, list, paramsOf, add) {
         var rest = [];
-        return eachLimit(list, JOBS, function (ct) {
+        return eachLimit(list, CATALOG_JOBS, function (ct) {
             var params = paramsOf(ct);
             return page(src, params, 1).then(function (j) {
                 var d = (j && j.data) || [], total = parseInt(j && j.total_items, 10) || d.length, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
@@ -217,7 +222,7 @@
     }
     /* done(): one page more, for the share loaded so far (Settings shows it, #36) */
     function restPages(src, rest, add, full, done) {
-        return eachLimit(rest, JOBS, function (r) {
+        return eachLimit(rest, CATALOG_JOBS, function (r) {
             if (full(r)) { if (done) done(); return; }
             return page(src, r.params, r.p).then(function (j) { add((j && j.data) || [], r.ct); }, function (e) { TV.log("stalker: " + r.ct.name + " page " + r.p + ": " + e.message); })
                 .then(function () { if (done) done(); });
@@ -514,9 +519,9 @@
         var src = TV.data.sources().filter(function (s) { return s.id === v[1]; })[0];
         if (!src) return Promise.reject(new Error(T("This playlist is no longer there.")));
         var mid = decodeURIComponent(v[2]), sid = decodeURIComponent(v[3]), eid = decodeURIComponent(v[4]), own = decodeURIComponent(v[5]), type = decodeURIComponent(v[6]) || "vod";
-        function ask(c) { return call(src, "type=vod&action=create_link&cmd=" + encodeURIComponent(c) + "&series=&forced_storage=0&disable_ad=0&download=0&force_ch_link_check=0", 30000); }
+        function ask(c) { return call(src, "type=vod&action=create_link&cmd=" + encodeURIComponent(c) + "&series=&forced_storage=0&disable_ad=0&download=0&force_ch_link_check=0", 30000, true); }
         function noLink(j) { var s = j && (j.error || j.msg) ? " (" + String(j.error || j.msg).slice(0, 80) + ")" : ""; return new Error(T("The portal gave no link for this video.") + s); }
-        return call(src, "type=" + type + "&action=get_ordered_list&movie_id=" + encodeURIComponent(mid) + "&season_id=" + encodeURIComponent(sid) + "&episode_id=" + encodeURIComponent(eid) + "&p=1", 30000)
+        return call(src, "type=" + type + "&action=get_ordered_list&movie_id=" + encodeURIComponent(mid) + "&season_id=" + encodeURIComponent(sid) + "&episode_id=" + encodeURIComponent(eid) + "&p=1", 30000, true)
             .then(function (j) { return (j && j.data) || []; }, function () { return []; }).then(function (files) {
                 var file = files.filter(function (x) { return x && x.cmd; })[0];
                 fileLog("episode " + eid, files, file);
@@ -535,7 +540,7 @@
         if (!src) return Promise.reject(new Error(T("This playlist is no longer there.")));
         var cmd = decodeURIComponent(m[3]), movieId = m[5] ? decodeURIComponent(m[5]) : "";
         function ask(c, series) {
-            return call(src, "type=" + m[2] + "&action=create_link&cmd=" + encodeURIComponent(c) + "&series=" + (series || "") + "&forced_storage=0&disable_ad=0&download=0&force_ch_link_check=0", 30000);
+            return call(src, "type=" + m[2] + "&action=create_link&cmd=" + encodeURIComponent(c) + "&series=" + (series || "") + "&forced_storage=0&disable_ad=0&download=0&force_ch_link_check=0", 30000, true);
         }
         function linkOf(j, c) {
             var link = String((j && j.cmd) || "").replace(/^(ffmpeg|ffrt\d*|auto|rtsp)\s+/i, "").trim();
