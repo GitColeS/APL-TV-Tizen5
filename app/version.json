@@ -1,8 +1,8 @@
 {
- "version": "1.4.36",
+ "version": "1.4.37",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Channel search no longer lets copies of one channel crowd out others, records why a channel is not found in diagnostics, and drops the 4K mode test.",
+ "notes": "Portal search reads up to five result pages when the first one shows few matches.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

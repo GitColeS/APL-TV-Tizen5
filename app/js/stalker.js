@@ -302,6 +302,7 @@
                 var total = parseInt(j.total_items, 10);
                 out.first = rows.length && rows[0] && String(rows[0].id);
                 if (!ct) {
+                    out.more = rows.length > 0 && (isFinite(total) ? request.number * per < total : rows.length >= per);
                     var sections = TV.data.catalogOf(src.id)[kind].cats, byId = {}, restricted = false;
                     if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " kind=" + kind + " page=" + request.number + " rows=" + rows.length + " total=" + total + " fields=" + Object.keys(rows[0] || {}).join(","));
                     sections.forEach(function (cat) {

@@ -207,7 +207,8 @@
         if (cur) zone = strips.indexOf(cur);
         paint();
     }
-    // One first page per section after typing stops. Skip superseded searches even while waiting.
+    // After typing stops, per section: the first page, more only while few match. Superseded searches stop.
+    var PORTAL_PAGES = 5, PORTAL_ENOUGH = 5;
     var portalQueue = Promise.resolve();
     var portalSoon = TV.debounce(function (my, q) {
         function current() { return visible && asked === my && query === q; }
@@ -219,19 +220,28 @@
             ["movies", "series"].forEach(function (kind) {
                 var catalog = D.catalogOf(src.id);
                 if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.off; })) return;
-                portalQueue = portalQueue.then(function () {
-                    if (!current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; })) return;
-                    return track(my, TV.stalker.browse(src, kind, null, 1, q.trim()).then(function (page) {
-                        if (!current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; })) return;
+                function gone() { return !current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; }); }
+                /* The portal gives a few results at a time, newest added first: an older title can be far down the list.
+                   The next ones are read only while few shown results match, and never past PORTAL_PAGES. */
+                var shown = 0;
+                function read(number) {
+                    if (gone()) return;
+                    return track(my, TV.stalker.browse(src, kind, null, number, q.trim()).then(function (page) {
+                        if (gone()) return page;
                         ["movies", "series"].forEach(function (section) {
                             var hits = page[section].items.filter(function (it) {
                                 return TV.smart.fold(it.name).indexOf(term) >= 0 && !D.isHidden(it);
                             });
-                            if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " section=" + section + " returned=" + page[section].items.length + " visible=" + hits.length);
+                            if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " section=" + section + " page=" + number + " returned=" + page[section].items.length + " visible=" + hits.length);
+                            shown += hits.length;
                             if (hits.length) appendMatches(section, hits);
                         });
-                    }));
-                }).catch(function () { TV.log("Stalker search unavailable for " + kind); });
+                        return page;
+                    })).then(function (page) {
+                        if (page && page.more && shown < PORTAL_ENOUGH && number < PORTAL_PAGES) return read(number + 1);
+                    });
+                }
+                portalQueue = portalQueue.then(function () { return read(1); }).catch(function () { TV.log("Stalker search unavailable for " + kind); });
             });
         });
         portalQueue.then(function () {
