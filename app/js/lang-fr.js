@@ -4,6 +4,7 @@
    {name} placeholders stay as they are.
    ============================================================ */
 window.TV_LANG_FR = {
+    "Your provider's server says this file is missing.": "Le serveur de votre fournisseur indique que ce fichier est introuvable.",
     "Tizen 5 Diagnostics": "Diagnostic Tizen 5",
     "Keeps short notes about Pluto TV streams in the screen's helper, to find out why a channel has no sound. They can be read on your home network while this is on, and are cleared when it is off.": "Garde de courtes notes sur les flux Pluto TV dans l'assistant de l'écran, pour comprendre pourquoi une chaîne n'a pas de son. Elles peuvent être lues sur ton réseau local tant que l'option est activée, et sont effacées quand elle est désactivée.",
     "Not available on this TV": "Indisponible sur ce téléviseur",

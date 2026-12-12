@@ -1018,6 +1018,8 @@
                     TV.player.play(a.url, popts);
                     return;
                 }
+                // the provider lists it, its server has no such file (js/stalker.js): said as the reason itself
+                if (String(e) === T("Your provider's server says this file is missing.")) { error(String(e), "", T("Try another version of it, if there is one.")); return; }
                 // a format the screen cannot decode (HEVC 10-bit on a small Android box, an old Samsung…)
                 var dec = /DECOD|FORMAT_UNSUPPORTED|NOT_SUPPORTED/i.test(String(e));
                 // refused right after a video of the same provider was left (#27: Next pressed before the end)

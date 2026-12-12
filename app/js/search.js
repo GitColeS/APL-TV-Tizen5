@@ -189,9 +189,17 @@
         });
     }
     function appendMatches(kind, found) {
-        var s = strips.filter(function (x) { return x.what === kind; })[0], have = {};
-        (s ? s.items : []).forEach(function (x) { have[x.id] = 1; have["k" + D.versionKey(x)] = 1; });
-        var fresh = found.filter(function (x) { return !have[x.id] && !have["k" + D.versionKey(x)]; });
+        var s = strips.filter(function (x) { return x.what === kind; })[0], have = {}, cards = {};
+        (s ? s.items : []).forEach(function (x) { have[x.id] = 1; (x.versions || []).forEach(function (v) { have[v.id] = 1; }); cards["k" + D.versionKey(x)] = x; });
+        // another copy of a title already there (the same name and year) is a version of its card, not a second card
+        var fresh = found.filter(function (x) {
+            if (have[x.id]) return false;
+            have[x.id] = 1;
+            var card = cards["k" + D.versionKey(x)];
+            if (card) { card.versions = (card.versions || [card]).concat(x); return false; }
+            cards["k" + D.versionKey(x)] = x;
+            return true;
+        });
         if (!fresh.length) return;
         if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.lazy(); updateStatus(); return; }
         // the row is new: in its place (channels, movies, series)

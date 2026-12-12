@@ -6,6 +6,7 @@
    so counts are written as "Label: {n}" rather than "{n} things".
    ============================================================ */
 window.TV_LANG_PL = {
+    "Your provider's server says this file is missing.": "Serwer dostawcy informuje, że brakuje tego pliku.",
     "Tizen 5 Diagnostics": "Diagnostyka Tizen 5",
     "Keeps short notes about Pluto TV streams in the screen's helper, to find out why a channel has no sound. They can be read on your home network while this is on, and are cleared when it is off.": "Zapisuje krótkie informacje o transmisjach Pluto TV w usłudze pomocniczej telewizora, aby ustalić przyczynę braku dźwięku. Informacje są dostępne w sieci domowej tylko po włączeniu diagnostyki i są kasowane po jej wyłączeniu.",
     "Not available on this TV": "Niedostępne na tym telewizorze",

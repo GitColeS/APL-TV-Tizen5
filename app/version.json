@@ -1,8 +1,8 @@
 {
- "version": "1.4.41",
+ "version": "1.4.42",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "A refused portal video is also tried directly on the TV, and the server reason is kept in diagnostics.",
+ "notes": "Copies of one title in search are versions of one card, and a file missing on the provider's server is said so.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

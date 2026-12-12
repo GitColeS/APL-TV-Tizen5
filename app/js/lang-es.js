@@ -5,6 +5,7 @@
    Spanish from Spain, informal "tú", sentence case for labels.
    ============================================================ */
 window.TV_LANG_ES = {
+    "Your provider's server says this file is missing.": "El servidor de tu proveedor dice que falta este archivo.",
     "Tizen 5 Diagnostics": "Diagnóstico de Tizen 5",
     "Keeps short notes about Pluto TV streams in the screen's helper, to find out why a channel has no sound. They can be read on your home network while this is on, and are cleared when it is off.": "Guarda notas breves sobre las emisiones de Pluto TV en el servicio auxiliar del televisor para averiguar por qué un canal no tiene sonido. Las notas se pueden leer en tu red local mientras esté activado y se borran al desactivarlo.",
     "Not available on this TV": "No disponible en este televisor",
