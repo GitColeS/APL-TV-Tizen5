@@ -1,8 +1,8 @@
 {
- "version": "1.4.40",
+ "version": "1.4.41",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Removes category endings from movie and show names across all categories.",
+ "notes": "A refused portal video is also tried directly on the TV, and the server reason is kept in diagnostics.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

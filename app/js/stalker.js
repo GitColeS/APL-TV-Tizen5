@@ -559,31 +559,41 @@
     function status(u) {
         return new Promise(function (resolve) {
             var x = null, over = false;
+            status.said = "";
             function end(st) { if (over) return; over = true; clearTimeout(t); try { if (x) x.abort(); } catch (e) {} resolve(st); }
             var t = setTimeout(function () { end(-1); }, 10000);
             try {
                 x = new XMLHttpRequest();
                 x.open("GET", u, true);
-                x.onreadystatechange = function () { if (x.readyState >= 2) end(x.status); };
+                x.onreadystatechange = function () {
+                    if (x.readyState < 2) return;
+                    if (x.status < 400) { end(x.status); return; }
+                    if (x.readyState !== 4) return;                     // refused: the server's few words are kept for the log
+                    try { status.said = TV.redact(String(x.responseText || "")).replace(/https?:\/\/\S+/g, "(address)").replace(/[A-Za-z0-9]{24,}/g, "…").replace(/\s+/g, " ").slice(0, 80); } catch (e) {}
+                    end(x.status);
+                };
                 x.onerror = function () { end(0); };
                 x.send();
             } catch (e) { end(0); }
         });
     }
     function playable(src, makers, fail) {
-        var i = 0, first = "", s = sessions[src.id], full = headers(src, s && s.token);
+        var i = 0, first = "", firstWay = null, s = sessions[src.id], full = headers(src, s && s.token);
         var sets = [["all the portal's", full], ["a MAG box's name and the portal's cookie", { "User-Agent": full["User-Agent"], "Cookie": full.Cookie }], ["a MAG box's name", { "User-Agent": full["User-Agent"] }]];
         var relay = !TV.ANDROID && !relayOld && TV.helper && TV.helper.relay;
         function nextMaker() {
             if (i >= makers.length) {
                 if (!first) throw fail;
-                if (relay) TV.log("stalker: every way to this video was refused by its server");
-                return relay ? viaRelay(src, first) : first;
+                if (!relay) return first;
+                // The helper's relay was refused every time: the TV's own player is given the address itself, a fresh
+                // one (a portal's link may be good once).
+                TV.log("stalker: every way to this video was refused through the helper: trying it directly");
+                return Promise.resolve().then(firstWay.make).then(function (link) { return link || first; }, function () { return first; });
             }
             var mk = makers[i++];
             return Promise.resolve().then(mk.make).then(function (link) {
                 if (!link) return nextMaker();
-                if (!first) first = link;
+                if (!first) { first = link; firstWay = mk; }
                 if (!relay || relayOld) return link;                       // no relay (Android, an old helper): the first link, as before
                 var k = 0;
                 function nextSet() {
@@ -591,7 +601,7 @@
                     var set = sets[k++], id = src.id + "-" + k;
                     return TV.helper.relay(link, id, set[1]).then(function (u) {
                         return status(u).then(function (st) {
-                            TV.log("stalker: " + mk.name + ", with " + set[0] + " headers: " + (st > 0 ? "HTTP " + st : st === 0 ? "no answer" : "too slow"));
+                            TV.log("stalker: " + mk.name + ", with " + set[0] + " headers: " + (st > 0 ? "HTTP " + st : st === 0 ? "no answer" : "too slow") + (st >= 400 && status.said ? " (" + status.said + ")" : ""));
                             if (st !== 200 && st !== 206) return nextSet();
                             if (mk.once) return u;
                             return Promise.resolve().then(mk.make).then(function (fresh) {
