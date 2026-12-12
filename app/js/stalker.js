@@ -303,14 +303,16 @@
                 out.first = rows.length && rows[0] && String(rows[0].id);
                 if (!ct) {
                     var sections = TV.data.catalogOf(src.id)[kind].cats, byId = {}, restricted = false;
+                    if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " kind=" + kind + " page=" + request.number + " rows=" + rows.length + " total=" + total + " fields=" + Object.keys(rows[0] || {}).join(","));
                     sections.forEach(function (cat) {
-                        if (cat.portalId !== src.id || cat.fromVod) return;
+                        if (cat.fromVod) return;
                         if (cat.off || (cat.adult && !TV.pref("showAdult")) || TV.data.catNameHidden(cat.name)) restricted = true;
                         else byId[cat.id] = cat;
                     });
                     rows.forEach(function (row) {
                         if (!row || (row.censored == 1 && !TV.pref("showAdult"))) return;
-                        var key = src.id + ":" + (kind === "series" ? "s" : "") + row.category_id;
+                        var categoryId = row.category_id != null ? row.category_id : row.genre_id;
+                        var key = src.id + ":" + (kind === "series" ? "s" : "") + categoryId;
                         var target = byId[key];
                         if (!target && restricted) return;
                         target = target || { id: src.id + ":*", name: "" };

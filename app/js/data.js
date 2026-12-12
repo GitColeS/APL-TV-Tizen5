@@ -432,6 +432,7 @@
                        they are. Hiding a country or Other Categories of an IPTV playlist left a Jellyfin tab empty (#21). */
                     if (media) { ct.media = src.id; ct.name = ct.raw || ct.name; ct.tag = ""; ct.lang = ""; ct.adult = false; ct.group = "srv:" + src.id; }
                     else if (ct.raw) { var info = S.category(ct.raw); ct.name = info.name; ct.tag = info.tag; ct.lang = info.lang; ct.adult = info.adult; ct.group = info.group; }
+                    ct.src = src.id;
                     ct.ctag = ct.tag;                                  // the country, for the guides, whatever is shown
                     if (!tidyNames && ct.raw) { ct.name = ct.raw; ct.tag = ""; }
                     ct.count = counts[ct.id] || 0;
@@ -465,6 +466,7 @@
             m[k].cats = m[k].cats.map(function (c, i) { var p = pos[catKey(c)]; return [p === undefined ? 1e9 + i : p, i, c]; })
                 .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
         });
+        if (TV.pref("t5debug") && mergedSources !== enabled) TV.log("catalog sources: " + list.map(function (src) { return src.id + "=" + (src.off ? "disabled" : "enabled"); }).join(","));
         mergedSources = enabled;
         merged = m;
         applyOff();

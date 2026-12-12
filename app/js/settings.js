@@ -318,7 +318,7 @@
             } });
         g.cats.forEach(function (c) {
             if (c.kind !== last) { last = c.kind; rows.push({ section: KIND[c.kind] || "" }); }
-            rows.push({ label: (c.tag ? c.tag + " · " : "") + c.name, value: c.off ? T("Hidden") : T("Visible"),
+            rows.push({ label: (c.tag ? c.tag + " · " : "") + c.name + (c.srcName ? " (" + c.srcName + ")" : ""), value: c.off ? T("Hidden") : T("Visible"),
                 desc: (c.kind === "live" ? T("{n} channels.", { n: c.count }) : c.kind === "movie" ? T("{n} movies.", { n: c.count }) : T("{n} series.", { n: c.count })) + " " + T("OK: hide or show this category."),
                 run: function () { D.setCatOff(c, !c.off); replaceTop(groupPage(id)); } });
         });

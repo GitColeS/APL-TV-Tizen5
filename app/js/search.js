@@ -153,7 +153,7 @@
         if (!strips.length) resIn.innerHTML = "<div class='empty' style='top:110px'><div class='empty__text'>" + esc(T("No results for “{q}”", { q: query })) + "</div></div>";
         empty = resIn.querySelector(".empty");
         portalScheduled = query.trim().length >= 3 && D.sources().some(function (src) {
-            return !src.off && src.type === "stalker" && src.lazy !== false;
+            return !src.off && src.type === "stalker";
         });
         updateStatus();
         TV.epg.ensure(r.live.slice(0, 12));
@@ -215,18 +215,19 @@
         if (!current()) return;
         if (term.length < 3) { portalScheduled = false; updateStatus(); return; }
         D.sources().forEach(function (src) {
-            if (src.off || src.type !== "stalker" || src.lazy === false) return;
+            if (src.off || src.type !== "stalker") return;
             ["movies", "series"].forEach(function (kind) {
                 var catalog = D.catalogOf(src.id);
                 if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.off; })) return;
                 portalQueue = portalQueue.then(function () {
-                    if (!current() || D.catalogOf(src.id) !== catalog) return;
+                    if (!current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; })) return;
                     return track(my, TV.stalker.browse(src, kind, null, 1, q.trim()).then(function (page) {
-                        if (!current() || D.catalogOf(src.id) !== catalog) return;
+                        if (!current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; })) return;
                         ["movies", "series"].forEach(function (section) {
                             var hits = page[section].items.filter(function (it) {
                                 return TV.smart.fold(it.name).indexOf(term) >= 0 && !D.isHidden(it);
                             });
+                            if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " section=" + section + " returned=" + page[section].items.length + " visible=" + hits.length);
                             if (hits.length) appendMatches(section, hits);
                         });
                     }));

@@ -1,8 +1,8 @@
 {
- "version": "1.4.31",
+ "version": "1.4.32",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Prevents Samsung playback reconnecting while the buffer is still making progress.",
+ "notes": "Searches Stalker servers with full catalog imports, preserves category classification in search and adds provider/search diagnostics.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
