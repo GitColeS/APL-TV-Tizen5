@@ -1,8 +1,8 @@
 {
- "version": "1.4.25",
+ "version": "1.4.26",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Faster category scrolling in Live TV, Guide, Movies and Series. Use Left and Right to jump a page in category lists. Improved Stalker episode detection and Tizen 5 diagnostics.",
+ "notes": "Stalker episodes now sort by number within each season. Series details keep the selected title and use stricter metadata matching.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

@@ -207,9 +207,11 @@
 
         // ---- the first screen: everything one under the other, anchored at the bottom ----
         mainEl = el("div", "detail__main");
-        var title = el("div", "detail__title", esc(m.title || it.title || it.name));
+        var source = it.kind === "series" && D.catalogOf(it.src);
+        var keepName = source && source.type === "stalker" && TV.smart.fold(m.title) !== TV.smart.fold(it.title || it.name);
+        var title = el("div", "detail__title", esc(keepName ? it.title || it.name : m.title || it.title || it.name));
         mainEl.appendChild(title);
-        if (m.logo) { var im = el("img", "detail__logo"); im.onload = function () { if (title.parentNode) title.parentNode.replaceChild(im, title); }; im.src = m.logo; }
+        if (!keepName && m.logo) { var im = el("img", "detail__logo"); im.onload = function () { if (title.parentNode) title.parentNode.replaceChild(im, title); }; im.src = m.logo; }
         var bits = [];
         var age = TV.meta.certBadge(certInfo);
         if (age) bits.push(age);

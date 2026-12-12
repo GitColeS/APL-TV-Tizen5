@@ -465,7 +465,9 @@
             });
         }
         function episode(ep, sn, sid, index) {
-            var e = num(ep, ["series_number", "episode_number", "episode", "number"], index);
+            var tag = S.episode(ep.name), label = /\b(?:episode|ep|e)\s*[.:-]?\s*(\d+)\b/i.exec(ep.name || "");
+            var e = parseInt(ep.episode_number, 10) || parseInt(ep.episode, 10) ||
+                (tag && tag.episode) || (label && +label[1]) || num(ep, ["series_number", "number"], index);
             return { id: mid + "_" + sn + "_" + e, season: sn, episode: e,
                 title: String(ep.name && !/^\s*(episode|épisode|серия)?\s*\d+\s*$/i.test(ep.name) ? ep.name : ""),
                 url: "stalker:" + src.id + ":vodep:" + [mid, sid, ep.episode_id || ep.id || e, ep.cmd || "", type].map(encodeURIComponent).join(":"),
@@ -526,7 +528,11 @@
                 return episodesOf(b.se, b.sn).then(function (eps) { if (eps.length) seasons[b.sn] = eps; });
             }).then(function () {
                 var keys = Object.keys(seasons), count = 0;
-                keys.forEach(function (k) { count += seasons[k].length; });
+                keys.forEach(function (k) {
+                    // Sort the complete season, including results spread over several portal pages.
+                    seasons[k].sort(function (a, b) { return a.episode - b.episode; });
+                    count += seasons[k].length;
+                });
                 note("parsed seasons=" + keys.length + " episodes=" + count + " skipped=" + skipped + " elapsed=" + (Date.now() - started) + "ms");
                 return { seasons: seasons, info: {} };
             });
