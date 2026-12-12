@@ -1,8 +1,8 @@
 {
- "version": "1.4.44",
+ "version": "1.4.45",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Search shows many more movies and shows. No more weekly full reload.",
+ "notes": "Search results from the provider arrive several times faster, and are saved in Full catalog too.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

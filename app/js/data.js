@@ -572,7 +572,7 @@
     var foundSave = {};
     function keepFound(srcId, found) {
         var c = cats[srcId], added = 0;
-        if (!c || !c.lazy) return 0;
+        if (!c) return 0;
         found.cats.forEach(function (v) {
             var parent = v.id.replace(srcId + ":v", srcId + ":");
             if (parent !== v.id && c.movies.cats.some(function (m) { return m.id === parent; }) &&
@@ -589,8 +589,10 @@
         });
         if (added) {
             clearTimeout(foundSave[srcId]);
-            foundSave[srcId] = setTimeout(function () {
+            foundSave[srcId] = setTimeout(function save() {
                 if (cats[srcId] !== c || !stillThere(srcId)) return;
+                // a full catalog is big to rebuild and write: not while the remote is in use or a video plays
+                if (!c.lazy && (Date.now() - (TV.keyAt || 0) < 8000 || (TV.player && TV.player.current && TV.player.current()))) { foundSave[srcId] = setTimeout(save, 5000); return; }
                 updateSource(srcId, { counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length } });
                 rebuild(true);
                 saveCatalog(c, false, ["movies", "series"]);
