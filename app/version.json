@@ -1,8 +1,8 @@
 {
- "version": "1.4.43",
+ "version": "1.4.44",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Full catalog: the automatic refresh asks only for new titles; all of it again once a week.",
+ "notes": "Search shows many more movies and shows. No more weekly full reload.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

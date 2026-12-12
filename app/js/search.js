@@ -215,8 +215,8 @@
         if (cur) zone = strips.indexOf(cur);
         paint();
     }
-    // After typing stops, per section: the first page, more only while few match. Superseded searches stop.
-    var PORTAL_PAGES = 5, PORTAL_ENOUGH = 5;
+    // After typing stops, per section: page after page of the matches, one at a time. Superseded searches stop.
+    var PORTAL_PAGES = 20;
     var portalQueue = Promise.resolve();
     var portalSoon = TV.debounce(function (my, q) {
         function current() { return visible && asked === my && query === q; }
@@ -230,8 +230,8 @@
                 if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.off; })) return;
                 function gone() { return !current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; }); }
                 /* The portal gives a few results at a time, newest added first: an older title can be far down the list.
-                   The next ones are read only while few shown results match, and never past PORTAL_PAGES. */
-                var shown = 0;
+                   All of them are read, one page after the other, never past PORTAL_PAGES. */
+                var words = term.split(" ");
                 function read(number) {
                     if (gone()) return;
                     return track(my, TV.stalker.browse(src, kind, null, number, q.trim()).then(function (page) {
@@ -239,10 +239,10 @@
                         var keep = { cats: page.series.cats || [], movies: [], series: [] };
                         ["movies", "series"].forEach(function (section) {
                             var hits = page[section].items.filter(function (it) {
-                                return TV.smart.fold(it.name).indexOf(term) >= 0 && !D.isHidden(it);
+                                var name = TV.smart.fold(it.name);
+                                return words.every(function (w) { return name.indexOf(w) >= 0; }) && !D.isHidden(it);
                             });
                             if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " section=" + section + " page=" + number + " returned=" + page[section].items.length + " visible=" + hits.length);
-                            shown += hits.length;
                             if (D.tidyFound) D.tidyFound(src.id, hits);
                             if (hits.length) appendMatches(section, hits);
                             keep[section] = hits;
@@ -250,7 +250,7 @@
                         if (D.keepFound) D.keepFound(src.id, keep);
                         return page;
                     })).then(function (page) {
-                        if (page && page.more && shown < PORTAL_ENOUGH && number < PORTAL_PAGES) return read(number + 1);
+                        if (page && page.more && number < PORTAL_PAGES) return read(number + 1);
                     });
                 }
                 portalQueue = portalQueue.then(function () { return read(1); }).catch(function () { TV.log("Stalker search unavailable for " + kind); });

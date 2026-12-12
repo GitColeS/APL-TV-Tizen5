@@ -269,14 +269,13 @@
        end). */
     var loading = {};            // source id -> { text, share } while a Stalker portal loads
     function count(c) { return c ? (c.movies && c.movies.items ? c.movies.items.length : 0) + (c.series && c.series.items ? c.series.items.length : 0) : 0; }
-    /* quick: the automatic refresh. A full catalog then asks only for the newer titles; once a week (and at Refresh
-       by hand) all of it again, which drops what the provider removed */
+    /* quick: the automatic refresh. A full catalog then asks only for the newer titles; all of it again only at
+       Refresh by hand, which drops what the provider removed */
     function loadStalker(src, progress, onFirst, quick) {
         if (!TV.stalker) return Promise.reject(new Error("no Stalker support"));
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
         var before = count(cats[src.id]), savedN = 0, timer = null, old = cats[src.id];
-        if (quick && src.lazy === false && old && !old.lazy && !old.unfinished && old.v === CATALOG_V && old.movies && old.series &&
-            Date.now() - (old.fullAt || old.at || 0) < 7 * DAY) { out.prev = old; out.fullAt = old.fullAt || old.at; }
+        if (quick && src.lazy === false && old && !old.lazy && !old.unfinished && old.v === CATALOG_V && old.movies && old.series) out.prev = old;
         // how far the loading has got, for Settings (#36): the message, and the share of the background pages
         var info = loading[src.id] = { text: "", share: 0, at: Date.now(), stop: function () { src.stopCatalog = true; } };
         var shown = progress;
@@ -784,7 +783,6 @@
         function saveHead() {
             var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3, saved: saved };
             if (c.lazy) head.lazy = true;
-            if (c.fullAt) head.fullAt = c.fullAt;
             if (c.unfinished) head.unfinished = true;
             return TV.idb.set("cat:" + id, head).then(function (r) {
                 TV.log("catalog saved: channels " + (r !== false) + ", movies " + saved.movies + ", series " + saved.series + (vodKept ? " (as they were)" : "") + (c.unfinished ? ", unfinished" : ""));
@@ -1807,6 +1805,18 @@
             }
             return out;
         }
+        // movies and series: the limit counts titles, not copies (a saga's copies filled it), and there is room for more
+        function titles(arr) {
+            var out = [], had = {}, n = 0, max = (limit || 40) * 4;
+            for (var i = 0; i < arr.length; i++) {
+                var x = arr[i];
+                if (!match(x) || (!adult && catOf(x).adult) || (hid && isHidden(x))) continue;
+                var k = "k" + versionKey(x);
+                if (!had[k]) { if (n >= max) continue; had[k] = 1; n++; }
+                out.push(x);
+            }
+            return out;
+        }
         var live = scan(merged.live.chans, true);
         // Diagnostics: why a channel is not found, as numbers and category names (never what was typed)
         if (TV.pref("t5debug") && q.length >= 3) {
@@ -1827,7 +1837,7 @@
             var rank = function (x) { var l = catOf(x).lang; return l === TV.lang ? 0 : (l === "multi" ? 1 : 2); };
             return list.map(function (x, i) { return [rank(x), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
         }
-        return { live: live, movies: mineFirst(groupVersions(scan(merged.movies.items))), series: mineFirst(groupVersions(scan(merged.series.items))) };
+        return { live: live, movies: mineFirst(groupVersions(titles(merged.movies.items))), series: mineFirst(groupVersions(titles(merged.series.items))) };
     }
 
     /* Every channel whose variants' key is this name ("tf1"), all qualities and countries (voice: "mets TF1") */
