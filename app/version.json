@@ -1,8 +1,8 @@
 {
- "version": "1.4.32",
+ "version": "1.4.33",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Searches Stalker servers with full catalog imports, preserves category classification in search and adds provider/search diagnostics.",
+ "notes": "Filters category pickers by current provider state and counts available favorites, recent channels and channel groups.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

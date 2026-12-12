@@ -46,12 +46,12 @@
     function categories() {
         var cat = D.catalog(), adult = TV.pref("showAdult");
         var list = [
-            { id: "fav", name: T("Favorites"), count: D.favIds().length },
-            { id: "recent", name: T("Recent"), count: (TV.load("recent", []) || []).length },
+            { id: "fav", name: T("Favorites"), count: D.channelsIn("fav").length },
+            { id: "recent", name: T("Recent"), count: D.channelsIn("recent").length },
             { id: "all", name: T("All Channels"), count: 0 }
         ];
-        D.chanGroups().forEach(function (g) { list.push({ id: "grp:" + g.id, name: g.name, count: g.ids.length, mine: true }); });   // your own groups
-        (cat ? cat.live.cats : []).forEach(function (c) { if ((adult || !c.adult) && !c.off) { list.push(c); list[2].count += c.count; } });
+        D.chanGroups().forEach(function (g) { list.push({ id: "grp:" + g.id, name: g.name, count: D.channelsIn("grp:" + g.id).length, mine: true }); });   // your own groups
+        D.providerCategories("live").forEach(function (c) { if ((adult || !c.adult) && !c.off) { list.push(c); list[2].count += c.count; } });
         // first: every category in a list (a big account has hundreds: too many to scroll through here)
         list.unshift({ id: "pick", name: T("Categories"), count: 0 });
         return list;
@@ -125,7 +125,7 @@
     }
     function pickCategory(currentId, onPick, top, kindKey, title) {
         var cat = D.catalog(), adult = TV.pref("showAdult"), S = TV.smart, k = kindKey || "live";
-        var all = (cat ? cat[k].cats : []).filter(function (c) { return (adult || !c.adult) && !c.off && (k === "live" || !D.catNameHidden(c.name)); });
+        var all = D.providerCategories(k).filter(function (c) { return (adult || !c.adult) && !c.off && (k === "live" || !D.catNameHidden(c.name)); });
         function item(c) {
             return { label: (c.tag ? c.tag + " · " : "") + c.name + (c.count ? "  ·  " + c.count : ""), check: c.id === currentId, focus: c.id === currentId,
                      run: function () { onPick(c); } };
@@ -509,8 +509,8 @@
             cats = categories();
             buildChips();
             var want = TV.pref("liveCat");
-            if (want === "fav" && !D.favIds().length) want = null;
-            catIndex = D.favIds().length ? 1 : Math.min(4, cats.length - 1);   // after Categories: Favorites, or your first category
+            if (want === "fav" && !D.channelsIn("fav").length) want = null;
+            catIndex = D.channelsIn("fav").length ? 1 : Math.min(4, cats.length - 1);   // after Categories: Favorites, or your first category
             for (var i = 0; i < cats.length; i++) if (cats[i].id === want) { catIndex = i; break; }
             zone = "cards";
             paintChips();
@@ -557,6 +557,8 @@
             if (zone === "chips" && cats[catIndex] && cats[catIndex].id === "pick") {
                 cancelChipTimer();
                 var cur = TV.pref("liveCat");
+                cats = categories();
+                catIndex = 0; buildChips(); paintChips();
                 pickCategory(cur, function (c) {
                     for (var i = 0; i < cats.length; i++) if (cats[i].id === c.id) { catIndex = i; break; }
                     loadCategory();
@@ -726,5 +728,18 @@
         TV.toast(T("Picture frozen: switching to {quality}", { quality: next.q || T("Standard") }));
         playChannel(next, rect);
     };
+    var refreshCategories = TV.debounce(function () {
+        if (!visible || !built) return;
+        var id = cats[catIndex] && cats[catIndex].id;
+        cats = categories();
+        catIndex = 0;
+        cats.some(function (c, i) { if (c.id === id) { catIndex = i; return true; } return false; });
+        if (catIndex === 0 && id !== "pick") catIndex = Math.min(3, cats.length - 1);
+        buildChips(); paintChips();
+        loadCategory(cards.current() && cards.current().id);
+    }, 250);
+    D.onChange(function (what) {
+        if (what === "catalog" || what === "hidden" || what === "favs" || what === "groups") refreshCategories();
+    });
     TV.live = { play: function (ch, ctx) { fullScreen(ch, ctx); }, findNumber: findNumber, playChannel: function (ch, rect, url, more) { playChannel(ch, rect, url, more); }, pickCategory: pickCategory, guideMenu: guideMenu };
 })(window);

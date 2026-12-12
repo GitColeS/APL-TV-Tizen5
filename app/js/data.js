@@ -1039,11 +1039,23 @@
         offChanged();
     }
     /* The countries and regions of your playlists, each with its categories (adult ones only when shown) */
+    function providerCategories(kind) {
+        if (!merged) return [];
+        var list = sources();
+        return merged[kind].cats.filter(function (c) {
+            var owner = null;
+            list.some(function (src) {
+                if (c.src === src.id || (!c.src && String(c.id).indexOf(src.id + ":") === 0)) { owner = src; return true; }
+                return false;
+            });
+            return !!owner && !owner.off;
+        });
+    }
     function offGroups() {
         if (!merged) return [];
         var adult = TV.pref("showAdult"), by = {}, list = [];
         [["live", "live"], ["movies", "movie"], ["series", "series"]].forEach(function (k) {
-            merged[k[0]].cats.forEach(function (c) {
+            providerCategories(k[0]).forEach(function (c) {
                 if (c.adult && !adult) return;
                 var g = by[c.grp];
                 if (!g) { g = by[c.grp] = { id: c.grp, name: groupLabel(c.grp), cats: [], off: 0, items: 0 }; list.push(g); }
@@ -1756,7 +1768,7 @@
         loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },
         browse: browse, onDemand: onDemand,
-        catalog: function () { return merged; },
+        catalog: function () { return merged; }, providerCategories: providerCategories,
         channelsIn: channelsIn, channelsNamed: channelsNamed, channel: channel, streamUrl: streamUrl, catOf: catOf, sourceOf: sourceOf,
         favIds: favIds, isFav: isFav, toggleFav: toggleFav, favChannels: favChannels, moveFav: moveFav,
         chanGroups: chanGroups, chanGroupOf: chanGroupOf, addChanGroup: addChanGroup, renameChanGroup: renameChanGroup, deleteChanGroup: deleteChanGroup, toggleChanGroup: toggleChanGroup, moveInChanGroup: moveInChanGroup,
