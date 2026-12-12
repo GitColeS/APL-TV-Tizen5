@@ -1,8 +1,8 @@
 {
- "version": "1.4.28",
+ "version": "1.4.29",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Fixes premature reconnects after slow channel starts, limits Stalker retries and shortens live buffer recovery on Samsung TVs.",
+ "notes": "Search shows a spinner while waiting for remote results with an empty list or at the end of a row or column.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

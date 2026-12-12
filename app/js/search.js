@@ -79,10 +79,33 @@
                 if (ranFor === query) { into(); return; }
                 setTimeout(function () { run(); into(); }, 60);
             },
-            onCancel: function () { query = before; drawField(); run(); paint(); } });
+            onCancel: function () { runSoon.cancel(); query = before; drawField(); run(); paint(); } });
+    }
+    var spinner, empty, pending = 0, portalScheduled = false;
+    function updateStatus() {
+        var current = visible && query === ranFor;
+        var row = strips[zone];
+        var edge = row && TV.shell.focusOn() === "view" &&
+            (zone === strips.length - 1 || row.index === row.items.length - 1);
+        spinner.style.display = current && pending && (!strips.length || edge) ? "block" : "none";
+        if (empty) empty.style.display = current && !pending && !portalScheduled ? "" : "none";
+    }
+    // Only count requests once dispatched. Late replies belong to the previous query.
+    function track(my, request) {
+        pending++;
+        updateStatus();
+        function finish() {
+            if (my !== asked) return;
+            pending--;
+            updateStatus();
+        }
+        return request.then(function (value) { finish(); return value; }, function (err) { finish(); throw err; });
     }
     function drawField() {
         field.innerHTML = TV.icon("search", 36) + "<span>" + (query ? "<bdi>" + esc(query) + "</bdi>" : "<span class='search__ph'>" + esc(T("Channels, movies, series")) + "</span>") + "<i class='caret'></i></span>";
+        if (!spinner) spinner = el("div", "search__spinner", TV.spinner(40));
+        field.appendChild(spinner);
+        updateStatus();
     }
     /* A real keyboard (PC, Bluetooth) types into the field too */
     function type(k) {
@@ -102,7 +125,12 @@
     }
     var runSoon = TV.debounce(run, 280), asked = 0, ranFor = null;
     function run() {
+        pending = 0;
+        empty = null;
+        portalScheduled = false;
+        if (typeof zone === "number" && ranFor !== query) { zone = entry; paint(); }
         ranFor = query;
+        updateStatus();
         resIn.innerHTML = ""; strips = [];
         var my = ++asked;
         if (query.trim().length < 2) {
@@ -123,9 +151,14 @@
         if (first) rows = rows.filter(function (x) { return x[3] === first; }).concat(rows.filter(function (x) { return x[3] !== first; }));
         rows.forEach(function (x) { add(x[0], x[1], x[2], x[3]); });
         if (!strips.length) resIn.innerHTML = "<div class='empty' style='top:110px'><div class='empty__text'>" + esc(T("No results for “{q}”", { q: query })) + "</div></div>";
+        empty = resIn.querySelector(".empty");
+        portalScheduled = query.trim().length >= 3 && D.sources().some(function (src) {
+            return !src.off && src.type === "stalker" && src.lazy !== false;
+        });
+        updateStatus();
         TV.epg.ensure(r.live.slice(0, 12));
         remote(my);
-        if (query.trim().length >= 3) portalSoon(my, query);
+        if (portalScheduled) portalSoon(my, query);
     }
     /* With a Stremio account: the titles TMDB finds in your language that your playlists miss and your addons play
        join the Movies and Series rows (one row each, not a row of their own), as the addons are asked */
@@ -134,14 +167,14 @@
         lastRemote = null;
         if (!TV.stremio || !TV.stremio.account() || !TV.meta.enabled()) return;
         var q = query;
-        TV.meta.searchTitles(q).then(function (list) {
-            if (my !== asked) return;
+        track(my, TV.meta.searchTitles(q).then(function (list) {
+            if (my !== asked || query !== q) return;
             lastRemote = { my: my, list: list };
             // these first in the addons' queue: they are on the screen
             var soon = TV.debounce(mergeRemote, 250);
             list.forEach(function (x) { TV.stremio.wantHas(x.kind === "series" ? "series" : "movie", x.id, function (v) { if (v) soon(); }, true); });
             mergeRemote();
-        });
+        })).catch(function () { TV.log("Title search unavailable"); });
     }
     function mergeRemote() {
         var lr = lastRemote;
@@ -160,10 +193,10 @@
         (s ? s.items : []).forEach(function (x) { have[x.id] = 1; have["k" + D.versionKey(x)] = 1; });
         var fresh = found.filter(function (x) { return !have[x.id] && !have["k" + D.versionKey(x)]; });
         if (!fresh.length) return;
-        if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.lazy(); return; }
+        if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.lazy(); updateStatus(); return; }
         // the row is new: in its place (channels, movies, series)
         var cur = typeof zone === "number" ? strips[zone] : null;
-        if (!strips.length) resIn.innerHTML = "";
+        if (!strips.length) { empty = null; resIn.innerHTML = ""; }
         var ns = new TV.Strip({ title: kind === "series" ? T("Series") : T("Movies"), items: fresh, kind: "poster", height: 440, make: function (it) { return TV.card.poster(it); } });
         ns.kindOf = "poster"; ns.what = kind;
         var order = { live: 0, movies: 1, series: 2 };
@@ -179,7 +212,8 @@
     var portalSoon = TV.debounce(function (my, q) {
         function current() { return visible && asked === my && query === q; }
         var term = TV.smart.fold(q);
-        if (!current() || term.length < 3) return;
+        if (!current()) return;
+        if (term.length < 3) { portalScheduled = false; updateStatus(); return; }
         D.sources().forEach(function (src) {
             if (src.off || src.type !== "stalker" || src.lazy === false) return;
             ["movies", "series"].forEach(function (kind) {
@@ -187,7 +221,7 @@
                 if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.off; })) return;
                 portalQueue = portalQueue.then(function () {
                     if (!current() || D.catalogOf(src.id) !== catalog) return;
-                    return TV.stalker.browse(src, kind, null, 1, q.trim()).then(function (page) {
+                    return track(my, TV.stalker.browse(src, kind, null, 1, q.trim()).then(function (page) {
                         if (!current() || D.catalogOf(src.id) !== catalog) return;
                         ["movies", "series"].forEach(function (section) {
                             var hits = page[section].items.filter(function (it) {
@@ -195,9 +229,12 @@
                             });
                             if (hits.length) appendMatches(section, hits);
                         });
-                    });
+                    }));
                 }).catch(function () { TV.log("Stalker search unavailable for " + kind); });
             });
+        });
+        portalQueue.then(function () {
+            if (my === asked) { portalScheduled = false; updateStatus(); }
         });
     }, 1100);
     // your addons were found to play more titles: they join the rows of the search on the screen
@@ -205,6 +242,7 @@
     /* The results fill the whole screen under the field: the list inside moves, never the frame, so nothing
        is cut at the bottom. In the results the keyboard steps aside, the field goes up, the tab bar hides. */
     function paint() {
+        updateStatus();
         var active = TV.shell.focusOn() === "view";
         var si = typeof zone === "number" ? zone : -1;
         strips.forEach(function (s, i) { s.setActive(active && i === si); s.root.classList.toggle("is-above", si >= 0 && i < si); });
@@ -219,7 +257,7 @@
 
     var view = {
         show: function () { if (!root) build(); else if (kbEl && kbEl.className !== "kb kb--" + layout()) drawKeys(); visible = true; TV.bg("", "dark"); paint(); if (D.prefold) D.prefold(); },
-        hide: function () { visible = false; portalSoon.cancel(); asked++; TV.$("bg").classList.remove("is-dark"); document.body.classList.remove("in-results"); },
+        hide: function () { visible = false; runSoon.cancel(); portalSoon.cancel(); asked++; pending = 0; portalScheduled = false; updateStatus(); TV.$("bg").classList.remove("is-dark"); document.body.classList.remove("in-results"); },
         enter: function () { zone = entry; paint(); },
         blur: function () { paint(); },
         key: function (code) {
@@ -240,7 +278,7 @@
                 return code === K.LEFT || code === K.RIGHT;
             }
             var s = strips[zone];
-            if (code === K.LEFT || code === K.RIGHT) { if (!s.move(code === K.LEFT ? -1 : 1)) TV.sound.edge(); return true; }
+            if (code === K.LEFT || code === K.RIGHT) { if (!s.move(code === K.LEFT ? -1 : 1)) TV.sound.edge(); updateStatus(); return true; }
             if (code === K.UP) { if (zone === 0) zone = entry; else zone--; TV.sound.tick(); paint(); return true; }
             if (code === K.DOWN) { if (zone < strips.length - 1) { zone++; TV.sound.tick(); paint(); } else TV.sound.edge(); return true; }
             if (TV.isBack(code)) { zone = entry; paint(); return true; }
