@@ -1,8 +1,8 @@
 {
- "version": "1.4.42",
+ "version": "1.4.43",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Copies of one title in search are versions of one card, and a file missing on the provider's server is said so.",
+ "notes": "Full catalog: the automatic refresh asks only for new titles; all of it again once a week.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

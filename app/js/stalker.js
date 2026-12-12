@@ -215,8 +215,19 @@
         for (var k = 0; k < Math.min(n, list.length); k++) jobs.push(next());
         return Promise.all(jobs);
     }
-    /* The first page of every category (its newest titles); the pages left come back as a list */
-    function firstPages(src, list, paramsOf, add) {
+    /* A page whose titles go from newest to oldest, as asked (sortby=added): only then can a refresh stop early */
+    function newestFirst(d) {
+        var last = Infinity;
+        return d.every(function (m) {
+            var t = Date.parse(String((m && m.added) || "").replace(" ", "T"));
+            if (!(t <= last)) return false;
+            last = t;
+            return true;
+        });
+    }
+    /* The first page of every category (its newest titles); the pages left come back as a list.
+       q (a refresh of the full catalog): a category already saved goes on only while its pages bring new titles */
+    function firstPages(src, list, paramsOf, add, q) {
         var rest = [];
         return eachLimit(list, CATALOG_JOBS, function (ct) {
             var params = paramsOf(ct);
@@ -224,6 +235,10 @@
                 var d = (j && j.data) || [], total = parseInt(j && j.total_items, 10) || d.length, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
                 add(d, ct);
                 var count = Math.min(MAX_PAGES, Math.ceil(total / Math.max(1, per)));
+                if (q && q.saved(ct) && newestFirst(d)) {
+                    if (count > 1 && q.more(d)) rest.push({ ct: ct, params: params, p: 2, end: count, q: q });
+                    return;
+                }
                 for (var n = 2; n <= count; n++) rest.push({ ct: ct, params: params, p: n });
             }, function (e) { TV.log("stalker: " + ct.name + ": " + e.message); });
         }, src).then(function () { return rest; });
@@ -232,7 +247,11 @@
     function restPages(src, rest, add, full, done) {
         return eachLimit(rest, CATALOG_JOBS, function (r) {
             if (full(r)) { if (done) done(); return; }
-            return page(src, r.params, r.p).then(function (j) { add((j && j.data) || [], r.ct); }, function (e) { TV.log("stalker: " + r.ct.name + " page " + r.p + ": " + e.message); })
+            return page(src, r.params, r.p).then(function (j) {
+                var d = (j && j.data) || [];
+                add(d, r.ct);
+                if (r.q && r.p < r.end && r.q.more(d)) rest.push({ ct: r.ct, params: r.params, p: r.p + 1, end: r.end, q: r.q });
+            }, function (e) { TV.log("stalker: " + r.ct.name + " page " + r.p + ": " + e.message); })
                 .then(function () { if (done) done(); });
         }, src);
     }
@@ -241,6 +260,35 @@
     function load(src, progress, base, onFirst, request) {
         var out = base, vodCats = {};
         out.type = "stalker";
+        /* prev (a refresh of the full catalog, js/data.js): its titles stay, and only the newer ones are asked for */
+        var prev = out.prev || null, known = {}, savedCats = {};
+        delete out.prev;
+        if (prev) prev.movies.items.concat(prev.series.items).forEach(function (x) { known[x.id] = true; savedCats[String(x.cat).replace(":v", ":")] = true; });
+        function quick(kinds) {
+            return prev && {
+                saved: function (ct) { return !!savedCats[ct.id]; },
+                more: function (d) { return d.some(function (m) { return m && !kinds.some(function (k) { return known[src.id + k + m.id]; }); }); }
+            };
+        }
+        function keepSaved() {
+            var fresh = {};
+            // the shows filed among the movies: their categories are made as their titles are read, few are read here
+            prev.series.cats.forEach(function (ct) {
+                var parent = ct.id.replace(":v", ":");
+                if (parent !== ct.id && (out.failed.movies || out.movies.cats.some(function (m) { return m.id === parent; })) &&
+                    !out.series.cats.some(function (x) { return x.id === ct.id; })) out.series.cats.push(ct);
+            });
+            ["movies", "series"].forEach(function (k) {
+                if (out.failed[k]) return;                                   // js/data.js keeps the ones from before
+                var cats = {}, have = {};
+                out[k].cats.forEach(function (ct) { cats[ct.id] = true; });
+                var rows = out[k].items.filter(function (x) { if (have[x.id]) return false; have[x.id] = true; return true; });
+                fresh[k] = rows.filter(function (x) { return !known[x.id]; }).length;
+                prev[k].items.forEach(function (x) { if (!have[x.id] && cats[x.cat] && rows.length < MAX_ITEMS) { have[x.id] = true; rows.push(x); } });
+                out[k].items = rows;
+            });
+            TV.log("stalker: new titles only: " + (fresh.movies || 0) + " movies, " + (fresh.series || 0) + " series");
+        }
         /* A series filed among the movies (is_series): many portals keep their shows in the video club (#30). It goes to
            Series, in a category of the same name. Its episodes come with it when the portal lists them there, or are
            asked when its page opens (seriesInfo). */
@@ -375,7 +423,7 @@
                     out.movies.cats.forEach(function (ct) { ct.categoryType = categoryType(ct.raw || ct.name); });
                     return;
                 }
-                return firstPages(src, out.movies.cats, movieParams, addMovies).then(function (r) { restM = r; });
+                return firstPages(src, out.movies.cats, movieParams, addMovies, quick(["|m", "|v"])).then(function (r) { restM = r; });
             }).catch(function (e) { TV.log("stalker movies: " + e.message); out.failed.movies = e.message; });
         }).then(function () {
             progress(T("Loading series…"));
@@ -394,7 +442,7 @@
                 }
                 out.series.cats = own.concat(out.series.cats);                       // before the ones found among the movies
                 if (out.lazy) return;
-                return firstPages(src, own, seriesParams, addSeries).then(function (r) { restS = r; });
+                return firstPages(src, own, seriesParams, addSeries, quick(["|s"])).then(function (r) { restS = r; });
             }).catch(function (e) {
                 /* Nothing at all for the series section, even with a new token: a portal without one (its shows are among
                    its movies). Not a failure: as one, it was asked again with the whole portal every 10 minutes (#30) */
@@ -416,12 +464,13 @@
             TV.log("stalker: " + out.live.chans.length + " channels, first pages: " + out.movies.items.length + " movies, " + out.series.items.length + " series; " + (restM.length + restS.length) + " pages left");
             if (onFirst && restM.length + restS.length) onFirst(out);
             var all = restM.length + restS.length, got = 0;
-            var tick = function () { got++; if (progress.share && all) progress.share(got / all); };
+            var tick = function () { got++; if (progress.share && all) progress.share(Math.min(1, got / all)); };
             /* A movie category stops once the movies are full; one that holds series goes on while the series aren't (#30:
                40,000 movies reached early, and every series category, filed among the movies, kept its first 14 shows) */
             return restPages(src, restM, addMovies, function (r) { return r.ct.hasSeries ? out.series.items.length >= MAX_ITEMS : out.movies.items.length >= MAX_ITEMS; }, tick)
                 .then(function () { return restPages(src, restS, addSeries, function () { return out.series.items.length >= MAX_ITEMS; }, tick); });
         }).then(function () {
+            if (prev && !out.lazy) keepSaved();
         }).then(function () {
             TV.log("stalker: " + out.live.chans.length + " channels, " + out.movies.items.length + " movies, " + out.series.items.length + " series");
             return out;

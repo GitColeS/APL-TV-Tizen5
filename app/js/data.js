@@ -269,10 +269,14 @@
        end). */
     var loading = {};            // source id -> { text, share } while a Stalker portal loads
     function count(c) { return c ? (c.movies && c.movies.items ? c.movies.items.length : 0) + (c.series && c.series.items ? c.series.items.length : 0) : 0; }
-    function loadStalker(src, progress, onFirst) {
+    /* quick: the automatic refresh. A full catalog then asks only for the newer titles; once a week (and at Refresh
+       by hand) all of it again, which drops what the provider removed */
+    function loadStalker(src, progress, onFirst, quick) {
         if (!TV.stalker) return Promise.reject(new Error("no Stalker support"));
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
-        var before = count(cats[src.id]), savedN = 0, timer = null;
+        var before = count(cats[src.id]), savedN = 0, timer = null, old = cats[src.id];
+        if (quick && src.lazy === false && old && !old.lazy && !old.unfinished && old.v === CATALOG_V && old.movies && old.series &&
+            Date.now() - (old.fullAt || old.at || 0) < 7 * DAY) { out.prev = old; out.fullAt = old.fullAt || old.at; }
         // how far the loading has got, for Settings (#36): the message, and the share of the background pages
         var info = loading[src.id] = { text: "", share: 0, at: Date.now(), stop: function () { src.stopCatalog = true; } };
         var shown = progress;
@@ -602,16 +606,16 @@
     /* early: for a screen that waits (adding a playlist, Refresh, the first start). A Stalker portal gives its
        titles 14 at a time and a big one took minutes (#19): the screen can be used once the channels and the
        newest titles of every category are in, and the rest arrives in the background. */
-    function loadSource(src, progress, early, liveOnly) {
+    function loadSource(src, progress, early, liveOnly, quick) {
         if (src.type === "stalker") src = sourceOf({ src: src.id }) || src;
         if (behind[src.id]) {
             if (src.lazy !== false && loading[src.id] && loading[src.id].stop) {
                 loading[src.id].stop();
-                return behind[src.id].then(function () { return loadFull(src, progress, liveOnly); });
+                return behind[src.id].then(function () { return loadFull(src, progress, liveOnly, quick); });
             }
             return behind[src.id];
         }
-        if (!early || src.type !== "stalker") return loadFull(src, progress, liveOnly);
+        if (!early || src.type !== "stalker") return loadFull(src, progress, liveOnly, quick);
         return new Promise(function (resolve, reject) {
             var first = false, done = null;
             var full = loadStalker(src, function (m) { if (!first) progress(m); }, function (c) {
@@ -647,8 +651,8 @@
             done.then(function (c) { delete behind[src.id]; if (!first) resolve(c); }, function (e) { delete behind[src.id]; reject(e); });
         });
     }
-    function loadFull(src, progress, liveOnly) {
-        return (src.type === "xtream" ? loadXtream(src, progress, liveOnly) : src.type === "stalker" ? loadStalker(src, progress) : isMedia(src) ? loadMedia(src, progress) : loadM3U(src, progress)).then(function (c) { return took(src, c); }, function (e) {
+    function loadFull(src, progress, liveOnly, quick) {
+        return (src.type === "xtream" ? loadXtream(src, progress, liveOnly) : src.type === "stalker" ? loadStalker(src, progress, null, quick) : isMedia(src) ? loadMedia(src, progress) : loadM3U(src, progress)).then(function (c) { return took(src, c); }, function (e) {
             updateSource(src.id, { error: e.message });
             throw e;
         });
@@ -780,6 +784,7 @@
         function saveHead() {
             var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3, saved: saved };
             if (c.lazy) head.lazy = true;
+            if (c.fullAt) head.fullAt = c.fullAt;
             if (c.unfinished) head.unfinished = true;
             return TV.idb.set("cat:" + id, head).then(function (r) {
                 TV.log("catalog saved: channels " + (r !== false) + ", movies " + saved.movies + ", series " + saved.series + (vodKept ? " (as they were)" : "") + (c.unfinished ? ", unfinished" : ""));
@@ -877,7 +882,7 @@
             var only = typeof liveOnly === "function" ? liveOnly(s) : liveOnly, watch = !only && big(cats[s.id]);
             if (watch) TV.save("bigRefresh", { id: s.id, at: Date.now() });       // still there at the next start: it closed APL TV
             if (watch) unfold();                    // ~15 MB less at the refresh's peak; made again when Search opens
-            return loadSource(s, progress || function () {}, false, only).then(function () { if (watch) TV.drop("bigRefresh"); }, function (e) { if (watch) TV.drop("bigRefresh"); TV.log("refresh " + s.name + ": " + e.message); });
+            return loadSource(s, progress || function () {}, false, only, true).then(function () { if (watch) TV.drop("bigRefresh"); }, function (e) { if (watch) TV.drop("bigRefresh"); TV.log("refresh " + s.name + ": " + e.message); });
         }).then(rebuild);
     }
     function sequence(items, fn) {
