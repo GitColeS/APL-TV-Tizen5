@@ -45,7 +45,7 @@
         return catalog && catalog.type === "stalker";
     }
     function lookupTitle(item) {
-        var t = S.title(item.name || item.title);
+        var t = S.title(item.cut ? item.title : item.name || item.title);
         if (portalSeries(item)) {
             t.title = t.title.replace(/(?:\s+|\s*[-|:]\s*)(?:s|season\s*)\d{1,2}$/i, "").trim() || t.title;
             // some portals end a show's name with its category ("Severance - English TV Shows"): not part of the title

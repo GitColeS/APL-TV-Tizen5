@@ -1,8 +1,8 @@
 {
- "version": "1.4.39",
+ "version": "1.4.40",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Titles found by searching the portal are saved in their categories.",
+ "notes": "Removes category endings from movie and show names across all categories.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

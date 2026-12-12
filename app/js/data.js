@@ -407,6 +407,32 @@
     function onChange(fn) { listeners.push(fn); }
     function fire(what) { if (TV.mark) TV.mark("data:" + (what || "catalog")); listeners.forEach(function (fn) { try { fn(what || "catalog"); } catch (e) { TV.log("listener: " + e.message); } }); }
 
+    /* Some portals end a movie's or a show's name with its category ("Severance - English TV Shows"). Dropped from
+       the title shown and looked up (the provider's name stays in x.name): an ending of two words or more that is one of
+       this portal's categories, or "... Shows", "... Movies" and the like. */
+    function words(s) { return S.fold(s).replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim().split(" ").sort().join(" "); }
+    function catNames(c) {
+        var names = {};
+        ["movies", "series"].forEach(function (k) {
+            ((c && c[k] && c[k].cats) || []).forEach(function (ct) {
+                [ct.raw, ct.name].forEach(function (n) { var w = n ? words(n) : ""; if (w.indexOf(" ") > 0) names[w] = true; });
+            });
+        });
+        return names;
+    }
+    function tidyTitle(x, names) {
+        var full = x.title || x.name || "", m = /^(.*\S)\s+[-|]\s+([^-]+?)(\s+(?:s|season\s*)\d{1,2})?$/i.exec(full);
+        if (!m) return;
+        var end = m[2].replace(/\s*\(\d{4}\)$/, "");
+        if (!names[words(end)] && !/^(?!the\s)(?:[a-z+]+\s+){1,3}(?:shows|movies|web series|tv series)$/i.test(end) && !/^(?:tv shows|web series|tv series)$/i.test(end)) return;
+        x.title = m[1] + (m[3] || "");
+        x.cut = 1;                                                       // looked up by this title, not by the provider's name
+    }
+    function tidyFound(srcId, items) {
+        var names = catNames(cats[srcId]);
+        items.forEach(function (x) { tidyTitle(x, names); });
+    }
+
     function rebuild(vodOnly) {
         var list = sources(), many = list.length > 1;
         var enabled = list.filter(function (src) { return !src.off; }).map(function (src) { return src.id; }).join("|");
@@ -423,6 +449,7 @@
             if (JSON.stringify(src.counts) !== JSON.stringify(countsNow)) updateSource(src.id, { counts: countsNow });
             // the Public Domain Movies are shown like a playlist's: in Movies, with the other categories
             var media = isMedia(src) && src.type !== "free";
+            var portalNames = src.type === "stalker" ? catNames(c) : null;
             ["live", "movies", "series"].forEach(function (k) {
                 if (keepLive && k === "live") return;
                 var part = c[k], counts = {};
@@ -447,6 +474,7 @@
                         // your name for it (Edit on Your Phone, or its menu): shown everywhere, the provider's kept in orig
                         if (myNames[x.id]) { x.orig = x.name; x.name = myNames[x.id]; } else if (x.orig) delete x.orig;
                     }
+                    else if (portalNames) tidyTitle(x, portalNames);
                     (k === "live" ? m.live.chans : m[k].items).push(x);
                     m[k].byId[x.id] = x;
                     (m[k].byCat[x.cat] = m[k].byCat[x.cat] || []).push(x);
@@ -1818,7 +1846,7 @@
             return "";
         },
         sources: sources, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
-        keepFound: keepFound, loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
+        keepFound: keepFound, tidyFound: tidyFound, loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },
         browse: browse, onDemand: onDemand,
         catalog: function () { return merged; }, providerCategories: providerCategories,

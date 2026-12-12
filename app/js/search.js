@@ -235,6 +235,7 @@
                             });
                             if (TV.pref("t5debug")) TV.log("portal search: source=" + src.id + " section=" + section + " page=" + number + " returned=" + page[section].items.length + " visible=" + hits.length);
                             shown += hits.length;
+                            if (D.tidyFound) D.tidyFound(src.id, hits);
                             if (hits.length) appendMatches(section, hits);
                             keep[section] = hits;
                         });
