@@ -1731,16 +1731,30 @@
             for (var i = 0; i < words.length; i++) if (f.indexOf(words[i]) === -1) return false;
             return true;
         }
-        function scan(arr) {
-            var out = [];
+        // once: a channel's name counts once towards the limit (its other qualities and copies filled it, others left out)
+        function scan(arr, once) {
+            var out = [], had = {};
             for (var i = 0; i < arr.length && out.length < (limit || 40); i++) {
                 var x = arr[i];
-                if ((adult || !catOf(x).adult) && match(x) && (!hid || !isHidden(x))) out.push(x);
+                if ((!once || !had[x.key]) && (adult || !catOf(x).adult) && match(x) && (!hid || !isHidden(x))) { had[x.key] = 1; out.push(x); }
             }
             return out;
         }
-        var live = [], seen = {};
-        scan(merged.live.chans).forEach(function (c) { if (!seen[c.key]) { seen[c.key] = 1; live.push(c); } });
+        var live = scan(merged.live.chans, true);
+        // Diagnostics: why a channel is not found, as numbers and category names (never what was typed)
+        if (TV.pref("t5debug") && q.length >= 3) {
+            var found = 0, adultOut = 0, hiddenOut = 0, offOut = 0, where = {};
+            merged.live.chans.forEach(function (x) {
+                if (!match(x)) return;
+                var ct = catOf(x), why = !adult && ct.adult ? "adult" : hid && isHidden(x) ? "hidden" : "";
+                if (!why) { found++; return; }
+                if (why === "adult") adultOut++; else hiddenOut++;
+                where[ct.raw || ct.name || "?"] = why;
+            });
+            sources().forEach(function (src) { if (src.off && cats[src.id]) cats[src.id].live.chans.forEach(function (x) { if (match(x)) offOut++; }); });
+            TV.log("channel search: " + found + " shown, " + hiddenOut + " hidden, " + adultOut + " adult, " + offOut + " in turned-off playlists, of " + merged.live.chans.length + " channels" +
+                (Object.keys(where).length ? "; left out from: " + Object.keys(where).slice(0, 5).join(" | ") : ""));
+        }
         // your language first (then multi-language), the rest after, in the same order
         function mineFirst(list) {
             var rank = function (x) { var l = catOf(x).lang; return l === TV.lang ? 0 : (l === "multi" ? 1 : 2); };

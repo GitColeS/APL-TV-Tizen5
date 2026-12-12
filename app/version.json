@@ -1,8 +1,8 @@
 {
- "version": "1.4.35",
+ "version": "1.4.36",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Fixes live categories showing a count but no channels, and tries portal channels named 4K without Samsung 4K mode until the picture is really 4K.",
+ "notes": "Channel search no longer lets copies of one channel crowd out others, records why a channel is not found in diagnostics, and drops the 4K mode test.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
