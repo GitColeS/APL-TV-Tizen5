@@ -164,6 +164,8 @@
         }
         var wait = list[attempts++];
         retrying = c;
+        clearTimeout(watchdog);
+        clearInterval(stallTimer);
         TV.log("reconnecting (" + why + "), attempt " + attempts + " in " + wait + " ms");
         emit("onReconnect", attempts);
         closeAv();
@@ -175,7 +177,7 @@
             if (!o.live && lastTime > 0) o.start = lastTime / 1000;
             /* A portal's stream is asked for again: its link's token was spent or ran out, and reopening it gave "start
                timeout" five times (#36: a channel or an episode stopped, and only changing channel and back played it) */
-            if (/^stalker:/.test(o._via || "")) { TV.log("asking the portal for a new link"); play(o._via, o); return; }
+            if (/^stalker:/.test(o._via || "")) { TV.log("asking the portal for a new link"); play(o._via, o, true); return; }
             open(c.url, o, true);
         }, wait);
     }
@@ -189,6 +191,13 @@
                player said the video was paused or seeking, which the check below leaves alone (#30). Never after
                a pause of yours. */
             var now = Date.now();
+            // AVPlay can still say PLAYING while refilling. Let its buffer timeout run first.
+            if (TV.TIZEN && useAv && buffering && !userPaused) {
+                bufAt = bufAt || now;
+                var stalled = now - Math.max(bufAt, tickAt);
+                if (stalled > (cur.opts.live ? 23000 : 30000)) reconnect("buffer stalled for " + Math.round(stalled / 1000) + " s");
+                return;
+            }
             bufAt = buffering ? bufAt || now : 0;
             if (bufAt && !userPaused && now - Math.max(bufAt, tickAt) > (cur.opts.live ? 15000 : 30000)) {
                 reconnect("spinner for " + Math.round((now - bufAt) / 1000) + " s");
@@ -199,7 +208,7 @@
             else if (!video || video.paused || video.ended || video.seeking) return;
             var limit = cur.opts.live ? 10000 : 20000;
             if (Date.now() - tickAt > limit) reconnect("no picture for " + Math.round((Date.now() - tickAt) / 1000) + " s");
-            if (goodSince && Date.now() - goodSince > 60000) attempts = 0;
+            if (goodSince && tickAt - goodSince > 60000 && !buffering && !userPaused) attempts = 0;
         }, 2000);
     }
     /* 4K: Samsung's player wants to be told before it prepares a UHD stream */
@@ -243,7 +252,7 @@
     function toHls(url) { return String(url).replace(/\.ts(\?|$)/i, ".m3u8$1"); }
     function knownHls(url) { return !!(TV.load("hlsOnly", {}) || {})[fp(url)]; }
     function rememberHls(url) { var m = TV.load("hlsOnly", {}) || {}, k = Object.keys(m); if (k.length > 400) delete m[k[0]]; m[fp(url)] = 1; TV.save("hlsOnly", m); }
-    function play(url, opts) {
+    function play(url, opts, retry) {
         opts = opts || {};
         loggedTracks = false;
         if (!cur || cur.url !== url) noteLeft();
@@ -253,15 +262,16 @@
         var via = /^stalker:/.test(url) ? TV.stalker : /^media:/.test(url) ? TV.media : /^stremio:/.test(url) ? TV.stremio : /^free:/.test(url) ? TV.freeFilms : null;
         if (via) {
             var my = ++token;
+            clearInterval(stallTimer);
             clearTimeout(watchdog); clearTimeout(retryTimer);
             opts._via = url;                                   // a portal's link is asked again after a while in the background (unshelve)
             cur = { url: url, opts: opts, token: my };
             buffering = true; emit("onBuffering", true);
-            via.resolve(url).then(function (real) { if (cur && cur.token === my) play(real, opts); },
+            via.resolve(url).then(function (real) { if (cur && cur.token === my) play(real, opts, retry); },
                 function (e) { if (cur && cur.token === my) { TV.log("link: " + e.message); emit("onError", e.cancel ? "cancelled" : e.message); } });
             return;
         }
-        attempts = 0;
+        if (!retry) attempts = 0;
         if (!opts.uhd && knownUhd(url)) opts.uhd = true;
         if (opts.uhd && TV.TIZEN && knownNoUhd(url)) { opts.uhd = false; opts._was4k = true; }
         if (TV.WEBOS && /\.ts(\?|$)/i.test(url) && knownHls(url)) { opts._hls = true; url = toHls(url); }
@@ -277,7 +287,7 @@
             return;
         }
         // a link already seen keeping its smallest picture (#54): straight to the helper's copy with the best one
-        if (useAv && !portalVod(opts) && bestOf[url]) { opts._best = true; open(bestOf[url], opts, false); return; }
+        if (useAv && !samsungPortal(opts) && bestOf[url]) { opts._best = true; open(bestOf[url], opts, false); return; }
         open(url, opts, false);
     }
     /* A movie that showed nothing in 40 s: what its link answers, in the log (#30: a portal's movies on an LG ended in
@@ -295,8 +305,8 @@
                 TV.toast(TV.t("This portal's movies only open for a MAG box. Install the latest APL TV once (LG: the .ipk or the Homebrew Channel; Samsung: APL Launcher Setup), then they play."), true);
         });
     }
-    function portalVod(opts) {
-        return TV.TIZEN && !opts.live && /^stalker:/.test(opts._via || "");
+    function samsungPortal(opts) {
+        return TV.TIZEN && /^stalker:/.test(opts._via || "");
     }
     function bandwidth() {
         try {
@@ -318,8 +328,15 @@
         emit("onBuffering", true);
         TV.log((again ? "reopen " : "play ") + (opts.live ? "live " : "") + (opts.uhd ? "4K " : "") + url.replace(/^(https?:\/\/[^\/]+).*?([^\/]*)$/, "$1/…/$2"));
         watchStall();
-        watchdog = setTimeout(function () {
+        var portal = samsungPortal(opts), lastProgress = 0, filled = 0, extended = false;
+        watchdog = setTimeout(function startDeadline() {
             if (cur && cur.token === my && !started) {
+                if (opts.live && portal && !extended && lastProgress && Date.now() - lastProgress < 5000) {
+                    extended = true;
+                    TV.log("live startup still filling (" + filled + "%), allowing 10 more seconds");
+                    watchdog = setTimeout(startDeadline, 10000);
+                    return;
+                }
                 TV.log("start timeout");
                 if (!opts.live) probeLink(url, opts);
                 if (again || opts.live) reconnect("start timeout"); else emit("onError", "timeout");
@@ -342,10 +359,11 @@
             return;
         }
         try {
-            var vod = portalVod(opts), bufferStart = Date.now(), phase = "startup";
+            var vod = portal && !opts.live;
+            var bufferStart = Date.now(), phase = "startup";
             function bufferNote(event) {
-                if (!vod || !TV.pref("t5debug")) return;
-                TV.log("stalker playback: " + phase + " " + event + " elapsed=" + (Date.now() - bufferStart) +
+                if (!portal || !TV.pref("t5debug")) return;
+                TV.log("stalker playback: " + (opts.live ? "live " : "vod ") + phase + " " + event + " elapsed=" + (Date.now() - bufferStart) +
                     "ms bitrate=" + (cur.streamRate || "unknown") + " bandwidth=" + (bandwidth() || "unavailable"));
             }
             av.open(url);
@@ -357,12 +375,20 @@
                     if (!cur || cur.token !== my) return;
                     bufferStart = Date.now();
                     phase = started ? "buffer" : "startup";
+                    bufAt = bufferStart;
+                    goodSince = 0;
                     buffering = true; emit("onBuffering", true);
                     bufferNote("start");
                 },
-                onbufferingprogress: function () {},
+                onbufferingprogress: function (percent) {
+                    if (!cur || cur.token !== my || started || !(+percent > filled && +percent <= 100)) return;
+                    filled = +percent;
+                    lastProgress = Date.now();
+                },
                 onbufferingcomplete: function () {
                     if (!cur || cur.token !== my) return;
+                    if (buffering && started) tickAt = goodSince = Date.now();
+                    bufAt = 0;
                     buffering = false; emit("onBuffering", false);
                     bufferNote("complete");
                 },
@@ -370,10 +396,13 @@
                     if (!cur || cur.token !== my) return;
                     if (TV.DEV && Math.floor(ms / 5000) !== Math.floor(lastTime / 5000)) TV.log("playing " + (ms / 1000).toFixed(1) + " s, " + av.getState());
                     if (!started) {
-                        started = true; goodSince = Date.now();
+                        // The first frame often has timestamp zero, just like lastTime.
+                        clearTimeout(watchdog);
+                        started = true; tickAt = goodSince = Date.now();
+                        bufAt = buffering ? tickAt : 0;
                         var si = streamInfo();
                         if (si) TV.log("picture " + si.w + "x" + si.h + " " + si.codec + " " + si.fps + "fps");
-                        if (!vod && si && si.h) bestPicture(url, opts, si.h, my, ms);
+                        if (!portal && si && si.h) bestPicture(url, opts, si.h, my, ms);
                         if (opts._try2k) { opts._try2k = false; rememberNoUhd(url); TV.log("plays without the 4K mode: remembered"); }
                         if (si && si.w >= 3000 && !opts.uhd && !opts._was4k && canUhd() && TV.TIZEN) {
                             // a 4K picture without Samsung's 4K mode: opened again in 4K mode, where it was
@@ -415,10 +444,10 @@
             if (/\.(m3u8|mpd)(\?|$)|\/hls\/|format=m3u8/i.test(url)) {
                 try { av.setStreamingProperty("ADAPTIVE_INFO", (opts.live || vod) ? "STARTBITRATE=AVERAGE" : "STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST"); } catch (e) { TV.log("adaptive: " + e.message); }
             }
-            // Give portal VOD a little more headroom against uneven segment delivery.
+            // Keep live recovery short. VOD can afford a larger refill after a stall.
             try {
                 av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? 5 : vod ? 8 : 4);
-                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", (opts.live || vod) ? 15 : 10);
+                av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", opts.live ? (portal ? 8 : 15) : vod ? 15 : 10);
             } catch (e) {}
             if (opts.live) { try { av.setTimeoutForBuffering(20); } catch (e) {} }
             av.prepareAsync(function () {

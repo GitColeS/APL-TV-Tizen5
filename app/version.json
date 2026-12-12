@@ -1,8 +1,8 @@
 {
- "version": "1.4.27",
+ "version": "1.4.28",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Samsung Stalker playback uses a larger buffer and adaptive startup. Stream Info distinguishes bitrate from connection speed.",
+ "notes": "Fixes premature reconnects after slow channel starts, limits Stalker retries and shortens live buffer recovery on Samsung TVs.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
