@@ -662,6 +662,8 @@
     /* A menu longer than the screen (subtitle languages, versions…) scrolls inside its panel: the title
        stays, the chosen line is always in view, and a half line at the bottom shows there is more. */
     TV.menu = function (title, items, o) {
+        // a list longer than the screen: drawn ten rows at a time (js/live.js), or each press laid the screen out again
+        if (items.length > 10 && TV.live && TV.live.listMenu && !items.some(function (it) { return it.header; })) return TV.live.listMenu(title, items, o || {});
         var root = TV.$("menu"), panel = root.firstChild;
         panel.innerHTML = "";
         if (title) panel.appendChild(el("div", "menu__title", esc(title)));

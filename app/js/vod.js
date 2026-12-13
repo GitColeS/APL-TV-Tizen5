@@ -85,7 +85,7 @@
             }
             if (D.onDemand(key) || !genreList || !genreList.length) { provider(); return; }
             var mine = String(cur).indexOf("g:") === 0;
-            TV.menu(T("Genres"), genreList.map(function (g) {
+            TV.live.listMenu(T("Genres"), genreList.map(function (g) {
                 var id = "g:" + g.id;
                 return { label: g.name, check: id === cur, focus: id === cur, run: function () { pick(id); } };
             }).concat([{ label: T("Provider's Categories"), icon: "list", focus: inList(cur) && !mine, run: provider }]));

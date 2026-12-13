@@ -1,8 +1,8 @@
 {
- "version": "1.4.46",
+ "version": "1.4.47",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Search rows fill the screen as results arrive, without scrolling.",
+ "notes": "Long pop-up lists (genres, subtitles, guides and the rest) scroll quickly.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

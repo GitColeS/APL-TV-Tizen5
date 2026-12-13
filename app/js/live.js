@@ -61,18 +61,19 @@
        genres). top: entries first (Favorites…); onPick(category) */
     // Ten 80px rows fit the menu. Recycle one row at the edge instead of measuring
     // every category on each press. The index into items is always first + nav.index.
-    function categoryMenu(title, items) {
+    function categoryMenu(title, items, o) {
         var root = TV.$("menu"), panel = root.firstChild, list = el("div", "menu__list");
         panel.innerHTML = "";
-        panel.style.width = "900px";
+        panel.style.width = "900px";                            // fixed: the rows' texts change as you move
         panel.appendChild(el("div", "menu__title", esc(title)));
         panel.appendChild(list);
         var selected = 0, size = Math.min(10, items.length);
         items.some(function (item, i) { if (item.focus) { selected = i; return true; } });
         var first = Math.max(0, Math.min(selected - 4, items.length - size));
         function draw(row, i) {
+            row.className = "menu__item" + (items[i].danger ? " is-danger" : "") + (items[i].disabled ? " is-disabled" : "") + (row.classList.contains("is-focused") ? " is-focused" : "");
             row.innerHTML = "<span class='menu__label'>" + esc(items[i].label) + "</span>" +
-                (items[i].check ? "<span class='menu__check'>" + TV.icon("check", 30) + "</span>" : "");
+                (items[i].check ? "<span class='menu__check'>" + TV.icon("check", 30) + "</span>" : items[i].icon ? TV.icon(items[i].icon, 30) : "");
         }
         function close() {
             panel.style.width = "";
@@ -90,8 +91,8 @@
                 nav.focus(target - first); TV.sound.tick();
                 return true;
             },
-            onBack: close,
-            onSelect: function (i) { var item = items[first + i]; close(); item.run(); },
+            onBack: function () { close(); if (o && o.onCancel) o.onCancel(); },
+            onSelect: function (i) { var item = items[first + i]; close(); if (item.run) item.run(); },
             onEdge: function (dir) {
                 var down = dir === "down", tiles = nav.tiles, row;
                 if (down ? first + size >= items.length : dir !== "up" || !first) return false;
@@ -122,6 +123,7 @@
         root.classList.add("is-open");
         TV.pushNav(nav);
         nav.setTiles(tiles, selected - first);
+        return close;
     }
     function pickCategory(currentId, onPick, top, kindKey, title) {
         var cat = D.catalog(), adult = TV.pref("showAdult"), S = TV.smart, k = kindKey || "live";
@@ -741,5 +743,5 @@
     D.onChange(function (what) {
         if (what === "catalog" || what === "hidden" || what === "favs" || what === "groups") refreshCategories();
     });
-    TV.live = { play: function (ch, ctx) { fullScreen(ch, ctx); }, findNumber: findNumber, playChannel: function (ch, rect, url, more) { playChannel(ch, rect, url, more); }, pickCategory: pickCategory, guideMenu: guideMenu };
+    TV.live = { play: function (ch, ctx) { fullScreen(ch, ctx); }, findNumber: findNumber, playChannel: function (ch, rect, url, more) { playChannel(ch, rect, url, more); }, pickCategory: pickCategory, listMenu: categoryMenu, guideMenu: guideMenu };
 })(window);
