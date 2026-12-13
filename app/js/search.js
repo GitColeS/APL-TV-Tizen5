@@ -201,7 +201,7 @@
             return true;
         });
         if (!fresh.length) return;
-        if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.lazy(); updateStatus(); return; }
+        if (s) { fresh.forEach(function (x) { s.items.push(x); }); s.grow(9); s.lazy(); updateStatus(); return; }      // drawn now, not at the next move
         // the row is new: in its place (channels, movies, series)
         var cur = typeof zone === "number" ? strips[zone] : null;
         if (!strips.length) { empty = null; resIn.innerHTML = ""; }

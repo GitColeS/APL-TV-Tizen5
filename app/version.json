@@ -1,8 +1,8 @@
 {
- "version": "1.4.45",
+ "version": "1.4.46",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Search results from the provider arrive several times faster, and are saved in Full catalog too.",
+ "notes": "Search rows fill the screen as results arrive, without scrolling.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

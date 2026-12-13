@@ -595,6 +595,7 @@
                 if (!c.lazy && (Date.now() - (TV.keyAt || 0) < 8000 || (TV.player && TV.player.current && TV.player.current()))) { foundSave[srcId] = setTimeout(save, 5000); return; }
                 updateSource(srcId, { counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length } });
                 rebuild(true);
+                TV.log("search: found titles kept, now " + c.movies.items.length + " movies and " + c.series.items.length + " series");
                 saveCatalog(c, false, ["movies", "series"]);
             }, 3000);
         }
@@ -1778,6 +1779,9 @@
             if (li < lists.length) { setTimeout(slice, 0); return; }
             prefolding = null;
             TV.log("search ready: " + (lists[0].length + lists[1].length + lists[2].length) + " titles in " + (Date.now() - t0) + " ms");
+            // what the TV allows the app to keep, and how much of it the saved lists take
+            var st = global.navigator && global.navigator.storage;
+            if (st && st.estimate) st.estimate().then(function (e) { TV.log("storage: " + Math.round(e.usage / 1048576) + " MB used of " + Math.round(e.quota / 1048576) + " MB allowed"); }, function () {});
         })();
     }
     /* The searchable forms let go (a big account's full refresh: its memory peak closed Samsung TVs, crash report
