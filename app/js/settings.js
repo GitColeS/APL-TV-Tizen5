@@ -32,7 +32,8 @@
         if (ld && ld.share) return T("Loading {p} %", { p: Math.round(ld.share * 100) });
         if (src.type === "stremio" && !src.error) return T("{n} addons", { n: (src.addons || []).length });
         if (src.error) return T("Error");
-        var c = src.counts;
+        var catalog = D.catalogOf(src.id);
+        var c = catalog ? { live: catalog.live.chans.length, movies: catalog.movies.items.length, series: catalog.series.items.length } : src.counts;
         if (!c) return T("Not loaded");
         var bits = [];
         if (c.live) bits.push(c.live === 1 ? T("1 channel") : T("{n} channels", { n: c.live.toLocaleString(TV.locale) }));
@@ -436,7 +437,7 @@
             desc: T("The name APL TV gives your provider's server, for its lists and its streams. Empty: automatic (APL TV tries the names players use if the server refuses it)."),
             run: function (row) { edit(row, { value: s.ua || "", onDone: function (v) { v = String(v || "").trim().slice(0, 200); s.ua = v; D.updateSource(id, { ua: v }); redraw(); } }); } });
         var catalog = D.catalogOf(id);
-        var catalogStatus = catalog && s.type === "stalker" && (catalog.saveFailed ? T("Could not save the catalog to this device.") :
+        var catalogStatus = catalog && s.type === "stalker" && ((catalog.saveFailed || catalog.searchSaveFailed) ? T("Could not save the catalog to this device.") :
             catalog.catalogPending && !ld ? T("Catalog download will resume in the background.") : "");
         rows.push({ label: fmtCount(s), desc: s.error || catalogStatus || "" });
         if (s.type === "stalker" && !s.off && D.catalogOf(id)) {

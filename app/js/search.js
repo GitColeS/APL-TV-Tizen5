@@ -227,7 +227,7 @@
             if (src.off || src.type !== "stalker") return;
             ["movies", "series"].forEach(function (kind) {
                 var catalog = D.catalogOf(src.id);
-                if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.off; })) return;
+                if (!catalog || !catalog[kind].cats.some(function (c) { return !c.fromVod && !c.searchOnly && !c.off; })) return;
                 function gone() { return !current() || D.catalogOf(src.id) !== catalog || D.sources().some(function (s) { return s.id === src.id && s.off; }); }
                 /* The portal gives a few results at a time, newest added first: an older title can be far down the list.
                    All of them are read, never past PORTAL_PAGES. */

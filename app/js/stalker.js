@@ -319,9 +319,13 @@
                     if (!seenCats[ct.id]) { seenCats[ct.id] = true; out[k].cats.push(ct); }
                 });
                 var rows = prev[k].items.slice();
-                rows.forEach(function (x) { seenItems[x.id] = true; });
+                rows.forEach(function (x, i) { seenItems[x.id] = i; });
                 out[k].items.forEach(function (x) {
-                    if (!seenItems[x.id]) { seenItems[x.id] = true; rows.push(x); }
+                    var i = seenItems[x.id];
+                    if (i === undefined) {
+                        seenItems[x.id] = rows.length;
+                        rows.push(x);
+                    } else if (rows[i].cat === src.id + ":search:" + k) rows[i] = x;
                 });
                 fresh[k] = Math.max(0, rows.length - prev[k].items.length);
                 out[k].items = rows;

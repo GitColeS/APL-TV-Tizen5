@@ -1,8 +1,8 @@
 {
- "version": "1.4.49",
+ "version": "1.4.50",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Resumes Stalker catalog downloads, refreshes channels separately, and keeps movies in Continue Watching.",
+ "notes": "Keeps new portal search results and updates the playlist counts as they arrive.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

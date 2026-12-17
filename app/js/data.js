@@ -467,8 +467,8 @@
                     if (!tidyNames && ct.raw) { ct.name = ct.raw; ct.tag = ""; }
                     ct.count = counts[ct.id] || 0;
                     ct.srcName = many ? src.name : "";
-                    if (c.lazy && k !== "live") ct.portalId = src.id;
-                    if (ct.count || (c.lazy && ct.categoryType !== "series")) m[k].cats.push(ct);
+                    if (c.lazy && k !== "live" && !ct.searchOnly) ct.portalId = src.id;
+                    if (ct.count || (c.lazy && !ct.searchOnly && ct.categoryType !== "series")) m[k].cats.push(ct);
                 });
                 (k === "live" ? part.chans : part.items).forEach(function (x) {
                     if (k === "live") {
@@ -584,7 +584,17 @@
             c[k].items.forEach(function (x) { have[x.id] = true; });
             c[k].cats.forEach(function (ct) { known[ct.id] = true; });
             found[k].forEach(function (x) {
-                if (have[x.id] || !known[x.cat]) return;
+                if (have[x.id]) return;
+                if (!known[x.cat]) {
+                    // Some portals omit the category ID only for global search results.
+                    // These results already passed the portal search's category and adult filters.
+                    if (x.cat !== srcId + ":*" && x.cat !== srcId + ":v*") return;
+                    x.cat = srcId + ":search:" + k;
+                    if (!known[x.cat]) {
+                        known[x.cat] = true;
+                        c[k].cats.push({ id: x.cat, kind: x.kind, name: T("Other"), searchOnly: true, count: 0 });
+                    }
+                }
                 have[x.id] = true; x.found = 1; c[k].items.push(x); added++;
             });
         });
@@ -592,12 +602,14 @@
             clearTimeout(foundSave[srcId]);
             foundSave[srcId] = setTimeout(function save() {
                 if (cats[srcId] !== c || !stillThere(srcId)) return;
-                // a full catalog is big to rebuild and write: not while the remote is in use or a video plays
+                // A full catalog is big to rebuild and write. The playlist count reads the current items
+                // while this waits for the remote and video playback to become idle.
                 if (!c.lazy && (Date.now() - (TV.keyAt || 0) < 8000 || (TV.player && TV.player.current && TV.player.current()))) { foundSave[srcId] = setTimeout(save, 5000); return; }
-                updateSource(srcId, { counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length } });
                 rebuild(true);
                 TV.log("search: found titles kept, now " + c.movies.items.length + " movies and " + c.series.items.length + " series");
-                saveCatalog(c, false, ["movies", "series"]);
+                saveCatalog(c, false, ["movies", "series"]).then(function (ok) {
+                    if (cats[srcId] === c) c.searchSaveFailed = !ok;
+                });
             }, 3000);
         }
         return added;
@@ -698,7 +710,7 @@
                 var old = {}, keep = {};
                 prev[k].cats.forEach(function (ct) {
                     old[ct.id] = ct;
-                    if (!failed[k] && ct.fromVod && !c[k].cats.some(function (x) { return x.id === ct.id; }) && c.movies.cats.some(function (m) { return m.id === ct.fromVod; })) c[k].cats.push(ct);
+                    if (ct.searchOnly || (!failed[k] && ct.fromVod && !c[k].cats.some(function (x) { return x.id === ct.id; }) && c.movies.cats.some(function (m) { return m.id === ct.fromVod; }))) c[k].cats.push(ct);
                 });
                 if (failed[k]) c[k].cats = prev[k].cats;
                 c[k].cats.forEach(function (ct) {
