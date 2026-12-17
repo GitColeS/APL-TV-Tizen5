@@ -269,13 +269,12 @@
        end). */
     var loading = {};            // source id -> { text, share } while a Stalker portal loads
     function count(c) { return c ? (c.movies && c.movies.items ? c.movies.items.length : 0) + (c.series && c.series.items ? c.series.items.length : 0) : 0; }
-    /* quick: the automatic refresh. A full catalog then asks only for the newer titles; all of it again only at
-       Refresh by hand, which drops what the provider removed */
+    /* A refresh merges into the saved catalog. Missing or unfinished catalogs still need a complete scan. */
     function loadStalker(src, progress, onFirst, quick) {
         if (!TV.stalker) return Promise.reject(new Error("no Stalker support"));
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
         var before = count(cats[src.id]), savedN = 0, timer = null, old = cats[src.id];
-        if (quick && src.lazy === false && old && !old.lazy && !old.unfinished && old.v === CATALOG_V && old.movies && old.series) out.prev = old;
+        if (quick && src.lazy === false && old && !old.lazy && old.movies && old.series) out.prev = old;
         // how far the loading has got, for Settings (#36): the message, and the share of the background pages
         var info = loading[src.id] = { text: "", share: 0, at: Date.now(), stop: function () { src.stopCatalog = true; } };
         var shown = progress;
@@ -283,11 +282,11 @@
         progress.share = function (r) { info.share = r; };
         function snap() {
             var n = count(out);
-            if (!stillThere(src.id) || n <= before || n < savedN * 1.3) return;
+            if (quick || (old && !old.unfinished && !old.lazy) || !stillThere(src.id) || n <= before || n < savedN * 1.3) return;
             savedN = n;
             saveCatalog({ id: out.id, v: out.v, at: out.at, type: out.type, account: out.account || null, live: out.live, unfinished: true,
                           movies: { cats: out.movies.cats.slice(), items: out.movies.items.slice() }, series: { cats: out.series.cats.slice(), items: out.series.items.slice() } })
-                .then(function () { TV.log("unfinished catalog of " + src.name + " saved: " + n + " titles so far"); });
+                .then(function (ok) { if (ok) TV.log("unfinished catalog of " + src.name + " saved: " + n + " titles so far"); });
         }
         var p = TV.stalker.load(src, progress, out, function (c) {
             if (onFirst) onFirst(c);
@@ -617,7 +616,7 @@
             }
             return behind[src.id];
         }
-        if (!early || src.type !== "stalker") return loadFull(src, progress, liveOnly, quick);
+        if (!early || quick || src.type !== "stalker") return loadFull(src, progress, liveOnly, quick);
         return new Promise(function (resolve, reject) {
             var first = false, done = null;
             var full = loadStalker(src, function (m) { if (!first) progress(m); }, function (c) {
@@ -629,7 +628,7 @@
                         // a refresh: the whole list from before stays until the new one is all here
                         part[k] = had > c[k].items.length ? prev[k] : { cats: c[k].cats.slice(), items: c[k].items.slice() };
                     });
-                    // not saved: closed before the end, the next start loads it again
+                    part.unfinished = true;
                     cats[src.id] = part;
                     updateSource(src.id, { error: "", at: part.at, counts: { live: part.live.chans.length, movies: part.movies.items.length, series: part.series.items.length }, account: part.account || null });
                 } catch (e) { TV.log("first part of " + src.name + ": " + e.message); return; }
@@ -642,7 +641,7 @@
                 if (!stillThere(src.id) || src.stopCatalog) return null;
                 return took(src, c).then(function (c2) {
                     rebuild();
-                    TV.toast(T("“{name}”: all its movies and series are here ({movies} movies, {series} series)", { name: src.name, movies: c2.movies.items.length, series: c2.series.items.length }), true);
+                    if (c2 && !c2.unfinished && !c2.saveFailed) TV.toast(T("“{name}”: all its movies and series are here ({movies} movies, {series} series)", { name: src.name, movies: c2.movies.items.length, series: c2.series.items.length }), true);
                     return c2;
                 });
             }, function (e) {
@@ -702,7 +701,7 @@
         }
         cats[src.id] = c;
         updateSource(src.id, { error: "", at: c.at, counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length }, account: c.account || null });
-        return saveCatalog(c, vodKept).then(function () { return c; });
+        return saveCatalog(c, vodKept).then(function (ok) { c.saveFailed = !ok; return c; });
     }
 
     /* Saved in parts (channels, movies, series) and packed: rows of values instead of objects that repeat
@@ -761,36 +760,21 @@
         return p;
     }
     function saveNow(c, vodKept, parts) {
-        // A page never changes the channel list. Replace only affected parts, keeping the old copy on failure.
-        if (parts) return sequence(parts, function (kind) {
-            if (cats[c.id] !== c) return;
-            return TV.idb.set((kind === "movies" ? "catm:" : "cats:") + c.id, pack(c[kind], kind, c.id)).then(function (ok) {
-                if (ok === false) TV.log("Could not save " + kind + " page");
-            });
-        });
-        var id = c.id, saved = { movies: false, series: false };
-        // the movies and series did not change (a refresh of the channels only): their saved copies stay as they are
-        if (vodKept) { saved = { movies: true, series: true }; return saveHead(); }
-        // Room first: the previous copy goes before the new one is written
-        return Promise.all([TV.idb.del("catm:" + id), TV.idb.del("cats:" + id)]).then(function () {
-            return TV.idb.set("catm:" + id, pack(c.movies, "movies", id));
-        }).then(function (r) {
-            saved.movies = r !== false;
-            if (!saved.movies) TV.idb.del("catm:" + id);
-            return TV.idb.set("cats:" + id, pack(c.series, "series", id));
-        }).then(function (r) {
-            saved.series = r !== false;
-            if (!saved.series) TV.idb.del("cats:" + id);
-            return saveHead();
-        });
-        function saveHead() {
-            var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3, saved: saved };
+        var id = c.id, entries = [];
+        if (!stillThere(id) || (parts && cats[id] !== c)) return false;
+        if (!parts) {
+            var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3 };
             if (c.lazy) head.lazy = true;
             if (c.unfinished) head.unfinished = true;
-            return TV.idb.set("cat:" + id, head).then(function (r) {
-                TV.log("catalog saved: channels " + (r !== false) + ", movies " + saved.movies + ", series " + saved.series + (vodKept ? " (as they were)" : "") + (c.unfinished ? ", unfinished" : ""));
-            });
+            entries.push(["cat:" + id, head]);
         }
+        (parts || (vodKept ? [] : ["movies", "series"])).forEach(function (kind) {
+            entries.push([(kind === "movies" ? "catm:" : "cats:") + id, pack(c[kind], kind, id)]);
+        });
+        return TV.idb.setMany(entries).then(function (ok) {
+            if (!ok) TV.log("catalog write failed for " + id);
+            return ok;
+        });
     }
     function readCatalog(id, src) {
         return TV.idb.get("cat:" + id).then(function (c) {
@@ -816,7 +800,7 @@
 
     /* At start-up: what is saved shows at once, sources older than 6 hours are refreshed after */
     function start(progress) {
-        var list = sources();
+        var list = sources(), repairing = {};
         return (TV.epg && TV.epg.prune ? TV.epg.prune() : Promise.resolve()).then(function () { return Promise.all(list.map(function (s) {
             return readCatalog(s.id, s).then(function (c) {
                 // a Stremio account gives no catalog (one saved by an earlier version of APL TV is left out)
@@ -827,10 +811,11 @@
             // a playlist turned off keeps its saved catalog, read here, but is never loaded nor refreshed (#36)
             var missing = list.filter(function (s) { return !s.off && !cats[s.id]; });
             var partial = list.filter(function (s) { return !s.off && cats[s.id] && (!cats[s.id].movies || !cats[s.id].series); });
+            partial.forEach(function (s) { repairing[s.id] = true; cats[s.id].unfinished = true; });
             list.forEach(function (s) { var c = cats[s.id]; if (c) { c.movies = c.movies || { cats: [], items: [] }; c.series = c.series || { cats: [], items: [] }; } });
             if (partial.length) setTimeout(function () {
                 TV.log("movies and series: loading again in the background (" + partial.length + ")");
-                sequence(partial, function (s) { return loadSource(s, function () {}).catch(function (e) { TV.log("background " + s.name + ": " + e.message); }); }).then(rebuild);
+                sequence(partial, function (s) { return loadSource(s, function () {}, false, false, true).catch(function (e) { TV.log("background " + s.name + ": " + e.message); }); }).then(rebuild);
             }, 4000);
             rebuild();
             if (!missing.length) return;
@@ -838,7 +823,7 @@
                 .then(rebuild);
         }).then(function () {
             // and the ones saved unfinished (closed while a big portal was loading, or its movies did not come)
-            var old = sources().filter(function (s) { return !s.off && cats[s.id] && (cats[s.id].unfinished || Date.now() - (cats[s.id].at || 0) > MAX_AGE || (cats[s.id].v || 1) < CATALOG_V); });
+            var old = sources().filter(function (s) { return !s.off && !repairing[s.id] && cats[s.id] && (cats[s.id].unfinished || Date.now() - (cats[s.id].at || 0) > MAX_AGE || (cats[s.id].v || 1) < CATALOG_V); });
             if (!old.length) return;
             var heavy = old.some(function (s) { return big(cats[s.id]); }), mark = TV.load("bigRefresh", null);
             if (mark && Date.now() - mark.at < DAY) TV.log("the last full refresh of a big playlist closed APL TV: its channels only today");
@@ -1321,7 +1306,7 @@
         trimResumes(r);
         TV.save("resume", r);
         fire("resume");
-        if (resave) TV.idb.set("catm:" + item.src, pack(cats[item.src].movies, "movies", item.src));
+        if (resave) saveCatalog(cats[item.src], false, ["movies"]);
         // the same on your Jellyfin or Emby server (js/media.js; other sources: nothing)
         if (TV.media && TV.media.played) TV.media.played(item, eps, on).then(function (ok) { if (ok && on) serverHas(keys); });
     }

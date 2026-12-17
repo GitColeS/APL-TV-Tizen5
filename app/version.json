@@ -1,8 +1,8 @@
 {
- "version": "1.4.47",
+ "version": "1.4.48",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Long pop-up lists (genres, subtitles, guides and the rest) scroll quickly.",
+ "notes": "Stalker refreshes keep the saved library and add new titles.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

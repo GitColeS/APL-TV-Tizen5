@@ -206,6 +206,30 @@
                 });
             });
         },
+        // Commit related records together so an interrupted write leaves the previous copy intact.
+        setMany: function (entries) {
+            return db().then(function (d) {
+                if (!d) {
+                    entries.forEach(function (entry) { mem[entry[0]] = entry[1]; });
+                    TV.log("idb unavailable: catalog kept in memory only");
+                    return false;
+                }
+                return new Promise(function (resolve) {
+                    var tx;
+                    try {
+                        tx = d.transaction("kv", "readwrite");
+                        tx.oncomplete = function () { resolve(true); };
+                        tx.onabort = function () { TV.log("idb catalog write aborted: " + (tx.error && tx.error.name)); resolve(false); };
+                        var store = tx.objectStore("kv");
+                        entries.forEach(function (entry) { store.put(entry[1], entry[0]); });
+                    } catch (e) {
+                        if (tx) tx.abort();
+                        TV.log("idb catalog write failed: " + e.name);
+                        resolve(false);
+                    }
+                });
+            });
+        },
         /* Removes every key that starts with prefix (old caches), in the background */
         prune: function (prefix) {
             return db().then(function (d) {

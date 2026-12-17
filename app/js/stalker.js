@@ -215,16 +215,6 @@
         for (var k = 0; k < Math.min(n, list.length); k++) jobs.push(next());
         return Promise.all(jobs);
     }
-    /* A page whose titles go from newest to oldest, as asked (sortby=added): only then can a refresh stop early */
-    function newestFirst(d) {
-        var last = Infinity;
-        return d.every(function (m) {
-            var t = Date.parse(String((m && m.added) || "").replace(" ", "T"));
-            if (!(t <= last)) return false;
-            last = t;
-            return true;
-        });
-    }
     /* The first page of every category (its newest titles); the pages left come back as a list.
        q (a refresh of the full catalog): a category already saved goes on only while its pages bring new titles */
     function firstPages(src, list, paramsOf, add, q) {
@@ -235,8 +225,8 @@
                 var d = (j && j.data) || [], total = parseInt(j && j.total_items, 10) || d.length, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
                 add(d, ct);
                 var count = Math.min(MAX_PAGES, Math.ceil(total / Math.max(1, per)));
-                if (q && q.saved(ct) && newestFirst(d)) {
-                    if (count > 1 && q.more(d)) rest.push({ ct: ct, params: params, p: 2, end: count, q: q });
+                if (q && q.saved(ct)) {
+                    if (count > 1 && q.more(d, ct)) rest.push({ ct: ct, params: params, p: 2, end: count, q: q });
                     return;
                 }
                 for (var n = 2; n <= count; n++) rest.push({ ct: ct, params: params, p: n });
@@ -250,7 +240,7 @@
             return page(src, r.params, r.p).then(function (j) {
                 var d = (j && j.data) || [];
                 add(d, r.ct);
-                if (r.q && r.p < r.end && r.q.more(d)) rest.push({ ct: r.ct, params: r.params, p: r.p + 1, end: r.end, q: r.q });
+                if (r.q && r.p < r.end && r.q.more(d, r.ct)) rest.push({ ct: r.ct, params: r.params, p: r.p + 1, end: r.end, q: r.q });
             }, function (e) { TV.log("stalker: " + r.ct.name + " page " + r.p + ": " + e.message); })
                 .then(function () { if (done) done(); });
         }, src);
@@ -261,31 +251,49 @@
         var out = base, vodCats = {};
         out.type = "stalker";
         /* prev (a refresh of the full catalog, js/data.js): its titles stay, and only the newer ones are asked for */
-        var prev = out.prev || null, known = {}, savedCats = {};
+        var prev = out.prev || null, known = Object.create(null), savedCats = Object.create(null);
         delete out.prev;
-        if (prev) prev.movies.items.concat(prev.series.items).forEach(function (x) { known[x.id] = true; savedCats[String(x.cat).replace(":v", ":")] = true; });
+        // The portal is asked for newest first. A page of known IDs is the refresh boundary,
+        // including on portals that omit the date field.
+        if (prev) ["movies", "series"].forEach(function (k) {
+            prev[k].items.forEach(function (x) {
+                known[x.id] = true;
+                if (!x.cat) return;
+                var cat = k === "series" && x.cat.indexOf(src.id + ":v") === 0 ? src.id + ":" + x.cat.slice(src.id.length + 2) : x.cat;
+                if (!savedCats[cat]) savedCats[cat] = Object.create(null);
+                savedCats[cat][x.id] = true;
+            });
+        });
         function quick(kinds) {
-            return prev && {
+            return prev && !prev.unfinished && {
                 saved: function (ct) { return !!savedCats[ct.id]; },
-                more: function (d) { return d.some(function (m) { return m && !kinds.some(function (k) { return known[src.id + k + m.id]; }); }); }
+                more: function (d, ct) {
+                    return d.some(function (m) {
+                        return m && !kinds.some(function (k) { return savedCats[ct.id][src.id + k + m.id]; });
+                    });
+                }
             };
         }
         function keepSaved() {
             var fresh = {};
-            // the shows filed among the movies: their categories are made as their titles are read, few are read here
-            prev.series.cats.forEach(function (ct) {
-                var parent = ct.id.replace(":v", ":");
-                if (parent !== ct.id && (out.failed.movies || out.movies.cats.some(function (m) { return m.id === parent; })) &&
-                    !out.series.cats.some(function (x) { return x.id === ct.id; })) out.series.cats.push(ct);
-            });
             ["movies", "series"].forEach(function (k) {
-                if (out.failed[k]) return;                                   // js/data.js keeps the ones from before
-                var cats = {}, have = {};
-                out[k].cats.forEach(function (ct) { cats[ct.id] = true; });
-                var rows = out[k].items.filter(function (x) { if (have[x.id]) return false; have[x.id] = true; return true; });
+                var seenCats = Object.create(null), seenItems = Object.create(null);
+                out[k].cats.forEach(function (ct) { seenCats[ct.id] = true; });
+                prev[k].cats.forEach(function (ct) {
+                    if (!seenCats[ct.id]) { seenCats[ct.id] = true; out[k].cats.push(ct); }
+                });
+                var rows = out[k].items.filter(function (x) {
+                    if (seenItems[x.id]) return false;
+                    seenItems[x.id] = true;
+                    return true;
+                });
                 fresh[k] = rows.filter(function (x) { return !known[x.id]; }).length;
-                prev[k].items.forEach(function (x) { if (!have[x.id] && cats[x.cat] && rows.length < MAX_ITEMS) { have[x.id] = true; rows.push(x); } });
+                prev[k].items.forEach(function (x) {
+                    if (!seenItems[x.id]) { seenItems[x.id] = true; rows.push(x); }
+                });
                 out[k].items = rows;
+                // A request failure does not invalidate the saved titles or require a full retry.
+                if (!prev.unfinished && prev[k].items.length) delete out.failed[k];
             });
             TV.log("stalker: new titles only: " + (fresh.movies || 0) + " movies, " + (fresh.series || 0) + " series");
         }

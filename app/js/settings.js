@@ -440,7 +440,7 @@
             // asked for here: a Jellyfin or Emby server that refused the password gets one more try (even when the
             // refusal came in the background after this page was drawn)
             if (s.type === "jellyfin" || s.type === "stremio") { s.refused = false; D.updateSource(id, { refused: false }); }
-            loadWithProgress(s, function () { redraw(); });
+            loadWithProgress(s, function () { redraw(); }, true);
         } });
         rows.push({ label: T("Delete This Playlist"), danger: true, run: function () {
             TV.alert({ title: T("Delete “{name}”?", { name: s.name }), message: T("Its channels, favorites and guide will be removed from APL TV."), buttons: [
@@ -924,7 +924,7 @@
     function stopPhone() { clearInterval(pollTimer); pollTimer = null; TV.helper.close(); }
 
     /* ---------- loading, with progress ---------- */
-    function loadWithProgress(src, done) {
+    function loadWithProgress(src, done, refresh) {
         var rootA = TV.$("alert");
         rootA.innerHTML = "";
         var box = el("div", "alert__box");
@@ -934,7 +934,7 @@
         var blocker = { key: function () {} };
         TV.pushNav(blocker);
         var msg = box.querySelector(".alert__msg");
-        D.loadSource(src, function (m) { msg.textContent = m; }, true).then(function () {
+        D.loadSource(src, function (m) { msg.textContent = m; }, true, false, refresh && !!D.catalogOf(src.id)).then(function () {
             rootA.classList.remove("is-open"); TV.popNav(blocker);
             D.rebuild();
             done(true);
@@ -950,7 +950,7 @@
         var i = 0;
         (function next() {
             if (i >= list.length) { TV.epg.loadAll(true); redraw(); return; }
-            loadWithProgress(list[i++], next);
+            loadWithProgress(list[i++], next, true);
         })();
     }
 
