@@ -75,6 +75,8 @@
         saveSources(sources().filter(function (s) { return s.id !== id; }));
         TV.idb.del("cat:" + id); TV.idb.del("catm:" + id); TV.idb.del("cats:" + id); TV.idb.del("epg:" + id);
         delete cats[id];
+        clearTimeout(catalogTimers[id]);
+        delete catalogTimers[id];
         rebuild();
     }
     function updateSource(id, patch) {
@@ -262,38 +264,37 @@
     }
 
     /* ---------- Stalker portal (MAG): js/stalker.js, in the same catalog shape ---------- */
-    /* A big portal takes minutes (#19; #30: 5,400 pages after the first ones), and closed before the end, nothing was
-       kept: each start began again with no movies at all. What has come in is now saved as it goes (once the first
-       pages are in, then every 3 minutes when it grew by a third), marked unfinished: the next start shows it at
-       once and loads the portal again. Never over a fuller copy from before (a refresh keeps the old one until the
-       end). */
-    var loading = {};            // source id -> { text, share } while a Stalker portal loads
-    function count(c) { return c ? (c.movies && c.movies.items ? c.movies.items.length : 0) + (c.series && c.series.items ? c.series.items.length : 0) : 0; }
-    /* A refresh merges into the saved catalog. Missing or unfinished catalogs still need a complete scan. */
+    var loading = {};            // source id -> progress for Settings
     function loadStalker(src, progress, onFirst, quick) {
         if (!TV.stalker) return Promise.reject(new Error("no Stalker support"));
+        var old = cats[src.id];
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "stalker", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
-        var before = count(cats[src.id]), savedN = 0, timer = null, old = cats[src.id];
         if (quick && src.lazy === false && old && !old.lazy && old.movies && old.series) out.prev = old;
-        // how far the loading has got, for Settings (#36): the message, and the share of the background pages
-        var info = loading[src.id] = { text: "", share: 0, at: Date.now(), stop: function () { src.stopCatalog = true; } };
+        var info = loading[src.id] = { text: "", share: 0, lazy: src.lazy !== false, at: Date.now(), stop: function () { src.stopCatalog = true; } };
         var shown = progress;
         progress = function (m) { info.text = m || info.text; shown(m); };
-        progress.share = function (r) { info.share = r; };
-        function snap() {
-            var n = count(out);
-            if (quick || (old && !old.unfinished && !old.lazy) || !stillThere(src.id) || n <= before || n < savedN * 1.3) return;
-            savedN = n;
-            saveCatalog({ id: out.id, v: out.v, at: out.at, type: out.type, account: out.account || null, live: out.live, unfinished: true,
-                          movies: { cats: out.movies.cats.slice(), items: out.movies.items.slice() }, series: { cats: out.series.cats.slice(), items: out.series.items.slice() } })
-                .then(function (ok) { if (ok) TV.log("unfinished catalog of " + src.name + " saved: " + n + " titles so far"); });
-        }
-        var p = TV.stalker.load(src, progress, out, function (c) {
-            if (onFirst) onFirst(c);
-            snap();
-            timer = setInterval(snap, 3 * 60000);
+        var p = TV.stalker.load(src, progress, out, onFirst);
+        p.then(function () { delete loading[src.id]; }, function () { delete loading[src.id]; });
+        return p;
+    }
+
+    var channelLoads = {};
+    function refreshChannels(src, progress) {
+        if (channelLoads[src.id]) return channelLoads[src.id];
+        var at = Date.now();
+        var p = TV.stalker.loadChannels(src, progress || function () {}).then(function (live) {
+            var c = cats[src.id];
+            if (!c || !stillThere(src.id)) return;
+            if (!live.chans.length && c.live.chans.length) throw new Error(T("no list"));
+            c.live = live;
+            c.liveAt = at;
+            updateSource(src.id, { counts: { live: live.chans.length, movies: c.movies.items.length, series: c.series.items.length } });
+            rebuild();
+            return saveCatalog(c, false, ["live"]);
         });
-        p.then(function () { clearInterval(timer); delete loading[src.id]; }, function () { clearInterval(timer); delete loading[src.id]; });
+        channelLoads[src.id] = p;
+        function done() { delete channelLoads[src.id]; }
+        p.then(done, done);
         return p;
     }
 
@@ -572,6 +573,7 @@
     function keepFound(srcId, found) {
         var c = cats[srcId], added = 0;
         if (!c) return 0;
+        restoreResumeMovies(found.movies);
         found.cats.forEach(function (v) {
             var parent = v.id.replace(srcId + ":v", srcId + ":");
             if (parent !== v.id && c.movies.cats.some(function (m) { return m.id === parent; }) &&
@@ -601,22 +603,40 @@
         return added;
     }
 
-    var retryTimers = {};
+    var retryTimers = {}, catalogTimers = {};
+    function resumeCatalog(src, c) {
+        clearTimeout(catalogTimers[src.id]);
+        if (!c.catalogPending || c.saveFailed) return;
+        catalogTimers[src.id] = setTimeout(function () {
+            whenQuiet(function () {
+                var current = sourceOf({ src: src.id }), saved = cats[src.id];
+                if (!current || current.off || current.lazy !== false || !saved || !saved.catalogPending || saved.saveFailed) return;
+                if (saved.catalogRetryAt > Date.now()) { resumeCatalog(current, saved); return; }
+                refresh([current], function () {}, false);
+            }, true);
+        }, Math.max(0, c.catalogRetryAt - Date.now()));
+    }
     var behind = {};             // source id -> the end of a Stalker portal's titles still coming in the background
     function stillThere(id) { return sources().some(function (s) { return s.id === id; }); }
-    /* early: for a screen that waits (adding a playlist, Refresh, the first start). A Stalker portal gives its
-       titles 14 at a time and a big one took minutes (#19): the screen can be used once the channels and the
-       newest titles of every category are in, and the rest arrives in the background. */
+    /* First-time Stalker setup can show channels while the first batch of titles is downloading. */
     function loadSource(src, progress, early, liveOnly, quick) {
         if (src.type === "stalker") src = sourceOf({ src: src.id }) || src;
         if (behind[src.id]) {
-            if (src.lazy !== false && loading[src.id] && loading[src.id].stop) {
+            if (loading[src.id] && loading[src.id].lazy !== (src.lazy !== false)) {
                 loading[src.id].stop();
-                return behind[src.id].then(function () { return loadFull(src, progress, liveOnly, quick); });
+                return behind[src.id].then(function () { return loadSource(src, progress, early, liveOnly, quick); });
             }
             return behind[src.id];
         }
-        if (!early || quick || src.type !== "stalker") return loadFull(src, progress, liveOnly, quick);
+        if (src.type !== "stalker") return loadFull(src, progress, liveOnly, quick);
+        var old = cats[src.id];
+        if (quick && src.lazy === false && old && old.catalogPending && old.catalogRetryAt > Date.now()) return Promise.resolve(old);
+        if (!early || quick) {
+            var running = behind[src.id] = loadFull(src, progress, liveOnly, quick);
+            function clear() { if (behind[src.id] === running) delete behind[src.id]; }
+            running.then(clear, clear);
+            return running;
+        }
         return new Promise(function (resolve, reject) {
             var first = false, done = null;
             var full = loadStalker(src, function (m) { if (!first) progress(m); }, function (c) {
@@ -633,15 +653,14 @@
                     updateSource(src.id, { error: "", at: part.at, counts: { live: part.live.chans.length, movies: part.movies.items.length, series: part.series.items.length }, account: part.account || null });
                 } catch (e) { TV.log("first part of " + src.name + ": " + e.message); return; }
                 first = true;
-                behind[src.id] = done;
                 resolve(part);
             });
             done = full.then(function (c) {
-                if (!first) return took(src, c);
                 if (!stillThere(src.id) || src.stopCatalog) return null;
+                if (!first) return took(src, c);
                 return took(src, c).then(function (c2) {
                     rebuild();
-                    if (c2 && !c2.unfinished && !c2.saveFailed) TV.toast(T("“{name}”: all its movies and series are here ({movies} movies, {series} series)", { name: src.name, movies: c2.movies.items.length, series: c2.series.items.length }), true);
+                    if (c2 && !c2.unfinished && !c2.catalogPending && !c2.saveFailed) TV.toast(T("“{name}”: all its movies and series are here ({movies} movies, {series} series)", { name: src.name, movies: c2.movies.items.length, series: c2.series.items.length }), true);
                     return c2;
                 });
             }, function (e) {
@@ -649,6 +668,7 @@
                 TV.log("background " + src.name + ": " + e.message);
                 return cats[src.id] || null;
             });
+            behind[src.id] = done;
             done.then(function (c) { delete behind[src.id]; if (!first) resolve(c); }, function (e) { delete behind[src.id]; reject(e); });
         });
     }
@@ -664,6 +684,11 @@
            instead of an empty Movies tab until the next refresh, and APL TV asks again in 10 minutes. */
         var prev = cats[src.id], failed = c.failed || {}, missed = [];
         delete c.failed;
+        if (!stillThere(src.id) || src.stopCatalog) return Promise.resolve(null);
+        if (src.type === "stalker" && prev && prev.liveAt > (c.liveAt || 0)) {
+            c.live = prev.live;
+            c.liveAt = prev.liveAt;
+        }
         var vodKept = !!(c.keptVod && prev);
         if (vodKept) { c.movies = prev.movies; c.series = prev.series; }      // a refresh of the channels only (liveOnly)
         delete c.keptVod;
@@ -701,7 +726,11 @@
         }
         cats[src.id] = c;
         updateSource(src.id, { error: "", at: c.at, counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length }, account: c.account || null });
-        return saveCatalog(c, vodKept).then(function (ok) { c.saveFailed = !ok; return c; });
+        return saveCatalog(c, vodKept).then(function (ok) {
+            c.saveFailed = !ok;
+            if (src.type === "stalker") resumeCatalog(src, c);
+            return c;
+        });
     }
 
     /* Saved in parts (channels, movies, series) and packed: rows of values instead of objects that repeat
@@ -762,10 +791,19 @@
     function saveNow(c, vodKept, parts) {
         var id = c.id, entries = [];
         if (!stillThere(id) || (parts && cats[id] !== c)) return false;
+        if (parts && parts[0] === "live") return TV.idb.get("cat:" + id).then(function (saved) {
+            if (!saved || !stillThere(id)) return false;
+            saved.live = saved.parts ? pack(c.live, "live", id) : c.live;
+            return TV.idb.setMany([["cat:" + id, saved]]);
+        });
         if (!parts) {
             var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3 };
             if (c.lazy) head.lazy = true;
             if (c.unfinished) head.unfinished = true;
+            if (c.type === "stalker" && !c.lazy) {
+                head.catalogPending = c.catalogPending;
+                if (c.catalogPending) head.catalogRetryAt = c.catalogRetryAt;
+            }
             entries.push(["cat:" + id, head]);
         }
         (parts || (vodKept ? [] : ["movies", "series"])).forEach(function (kind) {
@@ -818,16 +856,27 @@
                 sequence(partial, function (s) { return loadSource(s, function () {}, false, false, true).catch(function (e) { TV.log("background " + s.name + ": " + e.message); }); }).then(rebuild);
             }, 4000);
             rebuild();
+            list.forEach(function (s) {
+                var c = cats[s.id];
+                if (s.off || s.type !== "stalker" || !c) return;
+                refreshChannels(s).catch(function (e) { TV.log("channel refresh " + s.name + ": " + e.message); });
+                resumeCatalog(s, c);
+            });
             if (!missing.length) return;
             return sequence(missing, function (s) { return loadSource(s, progress, true).catch(function (e) { TV.log("load " + s.name + ": " + e.message); TV.toast(s.name + " : " + e.message, true); }); })
                 .then(rebuild);
         }).then(function () {
             // and the ones saved unfinished (closed while a big portal was loading, or its movies did not come)
-            var old = sources().filter(function (s) { return !s.off && !repairing[s.id] && cats[s.id] && (cats[s.id].unfinished || Date.now() - (cats[s.id].at || 0) > MAX_AGE || (cats[s.id].v || 1) < CATALOG_V); });
+            var old = sources().filter(function (s) {
+                var c = cats[s.id];
+                if (s.off || repairing[s.id] || !c || c.catalogPending) return false;
+                var needsBackfill = s.type === "stalker" && s.lazy === false && c.catalogPending === undefined;
+                return needsBackfill || c.unfinished || Date.now() - (c.at || 0) > MAX_AGE || (c.v || 1) < CATALOG_V;
+            });
             if (!old.length) return;
             var heavy = old.some(function (s) { return big(cats[s.id]); }), mark = TV.load("bigRefresh", null);
             if (mark && Date.now() - mark.at < DAY) TV.log("the last full refresh of a big playlist closed APL TV: its channels only today");
-            whenQuiet(function () { refresh(old, function () {}, function (s) { return TV.SMALL || (big(cats[s.id]) && !fullDue(s)); }); }, heavy);
+            whenQuiet(function () { refresh(old, function () {}, function (s) { return s.type !== "stalker" && (TV.SMALL || (big(cats[s.id]) && !fullDue(s))); }); }, heavy);
         });
     }
     /* Refreshing a big account is seconds of heavy work for the TV (reading and saving 200,000 titles: up
@@ -1274,17 +1323,52 @@
 
     /* Resume points: id -> { pos, dur, at, item id, series episode } (seconds) */
     function resumes() { return TV.load("resume", {}) || {}; }
-    function setResume(id, info) {
+    function setResume(id, info, item) {
         if (info && info.item) keepVirtual(info.item);
         var r = resumes();
         if (!info) delete r[id];
-        else { info.at = Date.now(); r[id] = info; }
+        else {
+            if (!info.done && item && item.kind === "movie" && item.url && item.url.indexOf("stalker:") === 0)
+                info.movie = r[id] && r[id].movie || resumeMovieCard(item);
+            info.at = Date.now();
+            r[id] = info;
+        }
         trimResumes(r);
         TV.save("resume", r);
+    }
+    function resumeMovieCard(item) {
+        // Stalker commands can be resolved again even when the title's catalog page is missing.
+        return { id: item.id, src: item.src, kind: "movie", sid: item.sid, url: item.url, name: item.name,
+                 title: item.title, cat: item.cat, poster: item.poster, year: item.year, tmdb: item.tmdb,
+                 ext: item.ext, adult: !!catOf(item).adult };
+    }
+    function restoreResumeMovies(items) {
+        if (!items.length) return;
+        var r = resumes(), changed = false;
+        items.forEach(function (item) {
+            var entry = r[item.id];
+            if (!entry || entry.done || entry.movie || !item.url || item.url.indexOf("stalker:") !== 0) return;
+            entry.movie = resumeMovieCard(item);
+            changed = true;
+        });
+        if (changed) {
+            trimResumes(r);
+            TV.save("resume", r);
+            fire("resume");
+        }
+    }
+    function savedResumeMovie(entry) {
+        var movie = entry.movie;
+        if (!movie) return null;
+        var src = sourceOf(movie);
+        if (!src || src.off || ((movie.adult || catOf(movie).adult) && !TV.pref("showAdult"))) return null;
+        return movie;
     }
     function trimResumes(r) {
         var keys = Object.keys(r);
         if (keys.length > 1500) keys.sort(function (a, b) { return r[a].at - r[b].at; }).slice(0, keys.length - 1500).forEach(function (k) { delete r[k]; });
+        var cards = keys.filter(function (k) { return r[k] && r[k].movie; });
+        if (cards.length > 80) cards.sort(function (a, b) { return r[b].at - r[a].at; }).slice(80).forEach(function (k) { delete r[k].movie; });
     }
     function resumeOf(id) { return resumes()[id] || null; }
     function isDone(id) { var e = resumes()[id]; return !!(e && e.done); }
@@ -1393,7 +1477,7 @@
             if (!e || !e.item || e.manual) return;
             // a series whose episode is over: its next episode waits here ("up next")
             if (!e.upNext && (e.pos < 60 || e.done || finished(e.pos, e.dur, !e.series && !e.ep))) return;
-            var it = (merged && (merged.movies.byId[e.item] || merged.series.byId[e.item])) || virtualById(e.item);
+            var it = (merged && (merged.movies.byId[e.item] || merged.series.byId[e.item])) || virtualById(e.item) || savedResumeMovie(e);
             if (it && !isHidden(it)) out.push({ item: it, resume: e, key: k });
         });
         var seen = {};
@@ -1852,7 +1936,7 @@
             return "";
         },
         sources: sources, addSource: addSource, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
-        keepFound: keepFound, tidyFound: tidyFound, loadSource: loadSource, finished: finished, start: start, refresh: refresh, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
+        keepFound: keepFound, tidyFound: tidyFound, loadSource: loadSource, finished: finished, start: start, refresh: refresh, refreshChannels: refreshChannels, prefold: prefold, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },
         browse: browse, onDemand: onDemand,
         catalog: function () { return merged; }, providerCategories: providerCategories,

@@ -1,8 +1,8 @@
 {
- "version": "1.4.48",
+ "version": "1.4.49",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Stalker refreshes keep the saved library and add new titles.",
+ "notes": "Resumes Stalker catalog downloads, refreshes channels separately, and keeps movies in Continue Watching.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"

@@ -22,8 +22,7 @@
     var UA = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3";
     var sessions = {};            // source id -> { api, token, at }
     var logins = {};              // source id -> the connection being made (one at a time: a new token can end the others)
-    // 80,000 movies and as many series (#30: a portal with more than 40,000 movies); 40,000 on a device with little memory
-    var MAX_PAGES = 60, JOBS = 8, CATALOG_JOBS = 2, MAX_ITEMS = TV.SMALL ? 40000 : 80000;
+    var JOBS = 8, CATALOG_JOBS = 2, CATALOG_BATCH = 300;
 
     /* "00:1a:79:12:34:56", "001A79123456" -> "00:1A:79:12:34:56" */
     function normMac(m) {
@@ -215,35 +214,57 @@
         for (var k = 0; k < Math.min(n, list.length); k++) jobs.push(next());
         return Promise.all(jobs);
     }
-    /* The first page of every category (its newest titles); the pages left come back as a list.
-       q (a refresh of the full catalog): a category already saved goes on only while its pages bring new titles */
-    function firstPages(src, list, paramsOf, add, q) {
-        var rest = [];
-        return eachLimit(list, CATALOG_JOBS, function (ct) {
-            var params = paramsOf(ct);
-            return page(src, params, 1).then(function (j) {
-                var d = (j && j.data) || [], total = parseInt(j && j.total_items, 10) || d.length, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
-                add(d, ct);
-                var count = Math.min(MAX_PAGES, Math.ceil(total / Math.max(1, per)));
-                if (q && q.saved(ct)) {
-                    if (count > 1 && q.more(d, ct)) rest.push({ ct: ct, params: params, p: 2, end: count, q: q });
-                    return;
-                }
-                for (var n = 2; n <= count; n++) rest.push({ ct: ct, params: params, p: n });
-            }, function (e) { TV.log("stalker: " + ct.name + ": " + e.message); });
-        }, src).then(function () { return rest; });
+    // A cursor advances only after a page succeeds. The caller saves cursors with the titles in one transaction.
+    function scanCatalog(src, queue) {
+        var cursor = 0, retryAt = 0;
+        queue.sort(function (a, b) { return a.ct.scanPage - b.ct.scanPage; });
+        function next() {
+            if (src.stopCatalog || retryAt || cursor >= queue.length || cursor >= CATALOG_BATCH) return Promise.resolve();
+            var job = queue[cursor++], ct = job.ct, p = ct.scanPage;
+            return eachLimit([job], 1, function () {
+                return page(src, job.params, p).then(function (j) {
+                    var rows = Array.isArray(j) ? j : j && j.data;
+                    if (!Array.isArray(rows)) throw new Error(T("Could not load this category."));
+                    var total = parseInt(j.total_items, 10), per = parseInt(j.max_page_items, 10) || rows.length;
+                    var signature = rows.length && JSON.stringify([rows[0] && rows[0].id, rows[rows.length - 1] && rows[rows.length - 1].id, rows.length]);
+                    var more = rows.length && (total > 0 ? p * per < total :
+                        signature !== ct.scanLast && (!j.max_page_items || rows.length >= per));
+                    job.add(rows, ct);
+                    ct.scanPage = more && (!job.more || job.more(rows, ct)) ? p + 1 : 0;
+                    if (ct.scanPage) {
+                        if (!(total > 0)) ct.scanLast = signature;
+                        queue.push(job);
+                    } else {
+                        delete ct.scanLast;
+                        delete ct.scanQuick;
+                    }
+                }).catch(function (e) {
+                    retryAt = Date.now() + (e.busy || e.status === 429 ? 5 : 2) * 60000;
+                    TV.log("stalker: saved cursor for " + ct.name + " page " + p + ": " + e.message);
+                });
+            }, src).then(next);
+        }
+        var workers = [];
+        for (var i = 0; i < CATALOG_JOBS; i++) workers.push(next());
+        return Promise.all(workers).then(function () { return retryAt; });
     }
-    /* done(): one page more, for the share loaded so far (Settings shows it, #36) */
-    function restPages(src, rest, add, full, done) {
-        return eachLimit(rest, CATALOG_JOBS, function (r) {
-            if (full(r)) { if (done) done(); return; }
-            return page(src, r.params, r.p).then(function (j) {
-                var d = (j && j.data) || [];
-                add(d, r.ct);
-                if (r.q && r.p < r.end && r.q.more(d, r.ct)) rest.push({ ct: r.ct, params: r.params, p: r.p + 1, end: r.end, q: r.q });
-            }, function (e) { TV.log("stalker: " + r.ct.name + " page " + r.p + ": " + e.message); })
-                .then(function () { if (done) done(); });
-        }, src);
+
+    function loadChannels(src, progress) {
+        progress(T("Loading channels…"));
+        return Promise.all([call(src, "type=itv&action=get_genres"), call(src, "type=itv&action=get_all_channels", 120000)]).then(function (r) {
+            var list = Array.isArray(r[1]) ? r[1] : r[1] && r[1].data;
+            if (!Array.isArray(list)) throw new Error(T("no list"));
+            var live = { cats: cats(r[0], src.id, "live", ""), chans: [] };
+            list.forEach(function (c) {
+                if (!c || !c.cmd || S.isSeparator(c.name)) return;
+                var info = S.channel(c.name), num = live.chans.length + 1;
+                live.chans.push({
+                    id: src.id + "|" + c.id, src: src.id, sid: c.id, url: addr(src, "itv", c.cmd), num: parseInt(c.number, 10) || num, name: info.name, raw: c.name !== info.name ? c.name : undefined,
+                    q: info.quality, key: info.key, logo: img(src, c.logo), cat: src.id + ":" + c.tv_genre_id, epg: c.xmltv_id || "", arch: 0
+                });
+            });
+            return live;
+        });
     }
     /* The catalog. onFirst(out), when given, is called once the channels and the first page of every category
        are in: the screen can be used while the other pages come (#19: a big portal took minutes). */
@@ -251,28 +272,43 @@
         var out = base, vodCats = {};
         out.type = "stalker";
         /* prev (a refresh of the full catalog, js/data.js): its titles stay, and only the newer ones are asked for */
-        var prev = out.prev || null, known = Object.create(null), savedCats = Object.create(null);
+        var prev = out.prev || null, savedCats = Object.create(null);
         delete out.prev;
-        // The portal is asked for newest first. A page of known IDs is the refresh boundary,
-        // including on portals that omit the date field.
-        if (prev) ["movies", "series"].forEach(function (k) {
-            prev[k].items.forEach(function (x) {
-                known[x.id] = true;
-                if (!x.cat) return;
-                var cat = k === "series" && x.cat.indexOf(src.id + ":v") === 0 ? src.id + ":" + x.cat.slice(src.id.length + 2) : x.cat;
-                if (!savedCats[cat]) savedCats[cat] = Object.create(null);
-                savedCats[cat][x.id] = true;
+        // Only categories continuing an incremental refresh need an ID index.
+        // Older catalogs have no page checkpoints and need one backfill to discover any gaps.
+        if (prev) {
+            var incremental = Object.create(null);
+            ["movies", "series"].forEach(function (k) {
+                prev[k].cats.forEach(function (ct) {
+                    if (ct.scanQuick || (ct.scanPage === 0 && !prev.catalogPending)) incremental[ct.id] = true;
+                });
             });
-        });
-        function quick(kinds) {
-            return prev && !prev.unfinished && {
-                saved: function (ct) { return !!savedCats[ct.id]; },
-                more: function (d, ct) {
-                    return d.some(function (m) {
-                        return m && !kinds.some(function (k) { return savedCats[ct.id][src.id + k + m.id]; });
+            ["movies", "series"].forEach(function (k) {
+                prev[k].items.forEach(function (x) {
+                    if (!x.cat) return;
+                    var cat = k === "series" && x.cat.indexOf(src.id + ":v") === 0 ? src.id + ":" + x.cat.slice(src.id.length + 2) : x.cat;
+                    if (!incremental[cat]) return;
+                    if (!savedCats[cat]) savedCats[cat] = Object.create(null);
+                    savedCats[cat][x.id] = true;
+                });
+            });
+        }
+        var queue = [];
+        function schedule(list, oldPart, paramsOf, add, kinds) {
+            var oldCats = Object.create(null);
+            if (oldPart) oldPart.cats.forEach(function (ct) { oldCats[ct.id] = ct; });
+            list.forEach(function (ct) {
+                var old = oldCats[ct.id];
+                if (old && old.scanPage === 0 && prev.catalogPending) { ct.scanPage = 0; return; }
+                ct.scanPage = old && old.scanPage || 1;
+                if (old && old.scanLast) ct.scanLast = old.scanLast;
+                ct.scanQuick = !!(old && (old.scanQuick || (old.scanPage === 0 && savedCats[ct.id])));
+                queue.push({ ct: ct, params: paramsOf(ct), add: add, more: ct.scanQuick && savedCats[ct.id] && function (rows) {
+                    return rows.some(function (row) {
+                        return row && !kinds.some(function (kind) { return savedCats[ct.id][src.id + kind + row.id]; });
                     });
-                }
-            };
+                } });
+            });
         }
         function keepSaved() {
             var fresh = {};
@@ -282,20 +318,15 @@
                 prev[k].cats.forEach(function (ct) {
                     if (!seenCats[ct.id]) { seenCats[ct.id] = true; out[k].cats.push(ct); }
                 });
-                var rows = out[k].items.filter(function (x) {
-                    if (seenItems[x.id]) return false;
-                    seenItems[x.id] = true;
-                    return true;
-                });
-                fresh[k] = rows.filter(function (x) { return !known[x.id]; }).length;
-                prev[k].items.forEach(function (x) {
+                var rows = prev[k].items.slice();
+                rows.forEach(function (x) { seenItems[x.id] = true; });
+                out[k].items.forEach(function (x) {
                     if (!seenItems[x.id]) { seenItems[x.id] = true; rows.push(x); }
                 });
+                fresh[k] = Math.max(0, rows.length - prev[k].items.length);
                 out[k].items = rows;
-                // A request failure does not invalidate the saved titles or require a full retry.
-                if (!prev.unfinished && prev[k].items.length) delete out.failed[k];
             });
-            TV.log("stalker: new titles only: " + (fresh.movies || 0) + " movies, " + (fresh.series || 0) + " series");
+            TV.log("stalker: titles added: " + (fresh.movies || 0) + " movies, " + (fresh.series || 0) + " series");
         }
         /* A series filed among the movies (is_series): many portals keep their shows in the video club (#30). It goes to
            Series, in a category of the same name. Its episodes come with it when the portal lists them there, or are
@@ -303,7 +334,6 @@
         // a show's name without the category some portals end it with ("Severance - English TV Shows")
         function showTitle(t) { return t.replace(/\s+[-|]\s+(?:[a-z]+\s+){0,2}(?:tv|web)\s+(?:shows?|series)(?=$|\s+(?:s|season\s*)\d{1,2}$)/i, "").trim() || t; }
         function addVodSeries(s, ct) {
-            if (out.series.items.length >= MAX_ITEMS) return;
             var cid = src.id + ":v" + ct.id.split(":").pop();
             ct.hasSeries = true;                                                 // its pages are still wanted when the movies are full
             if (!vodCats[cid]) { vodCats[cid] = 1; out.series.cats.push({ id: cid, name: ct.name, raw: ct.raw, tag: ct.tag, lang: ct.lang, adult: ct.adult, kind: "series", count: 0 }); }
@@ -323,7 +353,6 @@
                     addVodSeries(m, ct); return;
                 }
                 if (!m.cmd) return;
-                if (out.movies.items.length >= MAX_ITEMS) return;
                 var name = m.name || m.o_name || "", t = S.title(name);
                 out.movies.items.push({
                     id: src.id + "|m" + m.id, src: src.id, sid: m.id, url: addr(src, "vod", m.cmd) + "::m" + encodeURIComponent(m.id), kind: "movie", name: name, title: t.title !== name ? t.title : undefined,
@@ -335,7 +364,7 @@
         }
         function addSeries(d, ct) {
             d.forEach(function (s) {
-                if (!s || out.series.items.length >= MAX_ITEMS) return;
+                if (!s) return;
                 var name = s.name || s.o_name || "", t = S.title(name), shown = showTitle(t.title);
                 out.series.items.push({
                     id: src.id + "|s" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: shown !== name ? shown : undefined,
@@ -393,12 +422,18 @@
             });
         }
         out.lazy = src.lazy !== false;
-        var restM = [], restS = [];
+        var directoryRetryAt = 0;
+        function directoryError(kind, e) {
+            TV.log("stalker " + kind + ": " + e.message);
+            out.failed[kind] = e.message;
+            if (e.busy || e.status === 429) directoryRetryAt = Date.now() + 300000;
+        }
+
         progress(T("Connecting to {name}…", { name: src.name }));
         /* The session of a few minutes ago when there is one (same portal, same MAC): a new handshake at each refresh
            ended the token a channel or a movie was using, whose requests then made one more, ending this one's (#30:
            three handshakes in 12 s, then "refused this MAC" on 48 pages and 0 movies) */
-        return login(src).then(function (ses) {
+        var account = prev ? Promise.resolve().then(function () { out.account = prev.account; }) : login(src).then(function (ses) {
             return call(src, "type=account_info&action=get_main_info").then(function (a) {
                 /* The subscription's end, where portals write it (#36: none shown for a portal): the account's end_date,
                    expire_billing_date or phone, or the profile's; "2026-12-31 23:59:59", "December 31, 2026, 12:00 am",
@@ -410,21 +445,12 @@
                 if (!t) TV.log("stalker: no end date (" + (raw ? "\"" + raw.slice(0, 40) + "\"" : "account fields " + Object.keys(a || {}).slice(0, 15).join(",")) + ")");
                 out.account = { exp: t, max: 1, formats: [] };
             }, function () {});
+        });
+        return account.then(function () {
+            if (prev) { out.live = prev.live; out.liveAt = prev.liveAt; return; }
+            out.liveAt = Date.now();
+            return loadChannels(src, progress).then(function (live) { out.live = live; });
         }).then(function () {
-            progress(T("Loading channels…"));
-            return Promise.all([call(src, "type=itv&action=get_genres"), call(src, "type=itv&action=get_all_channels", 120000)]);
-        }).then(function (r) {
-            out.live.cats = cats(r[0], src.id, "live", "");
-            var list = (r[1] && r[1].data) || (Array.isArray(r[1]) ? r[1] : []), num = 0;
-            list.forEach(function (c) {
-                if (!c || !c.cmd || S.isSeparator(c.name)) return;
-                var info = S.channel(c.name);
-                num++;
-                out.live.chans.push({
-                    id: src.id + "|" + c.id, src: src.id, sid: c.id, url: addr(src, "itv", c.cmd), num: parseInt(c.number, 10) || num, name: info.name, raw: c.name !== info.name ? c.name : undefined,
-                    q: info.quality, key: info.key, logo: img(src, c.logo), cat: src.id + ":" + c.tv_genre_id, epg: c.xmltv_id || "", arch: 0
-                });
-            });
             progress(T("Loading movies…"));
             return call(src, "type=vod&action=get_categories").then(function (vc) {
                 out.movies.cats = cats(vc, src.id, "movie", "");
@@ -432,9 +458,10 @@
                     out.movies.cats.forEach(function (ct) { ct.categoryType = categoryType(ct.raw || ct.name); });
                     return;
                 }
-                return firstPages(src, out.movies.cats, movieParams, addMovies, quick(["|m", "|v"])).then(function (r) { restM = r; });
-            }).catch(function (e) { TV.log("stalker movies: " + e.message); out.failed.movies = e.message; });
+                schedule(out.movies.cats, prev && prev.movies, movieParams, addMovies, ["|m", "|v"]);
+            }).catch(function (e) { directoryError("movies", e); });
         }).then(function () {
+            if (directoryRetryAt && !out.lazy) return;
             progress(T("Loading series…"));
             return call(src, "type=series&action=get_categories").then(function (sc) {
                 /* Only the series module's own categories are asked to it. The ones found among the movies were asked
@@ -451,12 +478,12 @@
                 }
                 out.series.cats = own.concat(out.series.cats);                       // before the ones found among the movies
                 if (out.lazy) return;
-                return firstPages(src, own, seriesParams, addSeries, quick(["|s"])).then(function (r) { restS = r; });
+                schedule(own, prev && prev.series, seriesParams, addSeries, ["|s"]);
             }).catch(function (e) {
                 /* Nothing at all for the series section, even with a new token: a portal without one (its shows are among
                    its movies). Not a failure: as one, it was asked again with the whole portal every 10 minutes (#30) */
                 if (e && e.message === "token") { TV.log("stalker: no series section on this portal (its series come from its movies)"); return; }
-                TV.log("stalker series: " + e.message); out.failed.series = e.message;
+                directoryError("series", e);
             });
         }).then(function () {
             if (out.lazy) {
@@ -470,14 +497,15 @@
                 });
                 return;
             }
-            TV.log("stalker: " + out.live.chans.length + " channels, first pages: " + out.movies.items.length + " movies, " + out.series.items.length + " series; " + (restM.length + restS.length) + " pages left");
-            if (onFirst && restM.length + restS.length) onFirst(out);
-            var all = restM.length + restS.length, got = 0;
-            var tick = function () { got++; if (progress.share && all) progress.share(Math.min(1, got / all)); };
-            /* A movie category stops once the movies are full; one that holds series goes on while the series aren't (#30:
-               40,000 movies reached early, and every series category, filed among the movies, kept its first 14 shows) */
-            return restPages(src, restM, addMovies, function (r) { return r.ct.hasSeries ? out.series.items.length >= MAX_ITEMS : out.movies.items.length >= MAX_ITEMS; }, tick)
-                .then(function () { return restPages(src, restS, addSeries, function () { return out.series.items.length >= MAX_ITEMS; }, tick); });
+            if (onFirst && queue.length) onFirst(out);
+            return (directoryRetryAt ? Promise.resolve(directoryRetryAt) : scanCatalog(src, queue)).then(function (retryAt) {
+                var directoryFailed = out.failed.movies || out.failed.series;
+                out.catalogPending = !!(directoryFailed || queue.some(function (job) { return job.ct.scanPage > 0; }));
+                if (out.catalogPending) out.catalogRetryAt = retryAt || Date.now() + (directoryFailed ? 300000 : 15000);
+                // Full imports own their retries and keep everything from successful pages.
+                out.failed = {};
+                TV.log("stalker: " + (out.catalogPending ? "catalog batch paused with pages remaining" : "catalog scan finished"));
+            });
         }).then(function () {
             if (prev && !out.lazy) keepSaved();
         }).then(function () {
@@ -806,5 +834,5 @@
         var part = { movies: { items: [] }, series: { cats: [], items: [] } };
         return load(src, function () {}, part, null, { kind: kind, ct: ct, number: number, query: query });
     }
-    TV.stalker = { browse: browse, load: load, seriesInfo: seriesInfo, resolve: resolve, shortEpg: shortEpg, normMac: normMac, normPortal: normPortal, apiCandidates: apiCandidates };
+    TV.stalker = { browse: browse, load: load, loadChannels: loadChannels, seriesInfo: seriesInfo, resolve: resolve, shortEpg: shortEpg, normMac: normMac, normPortal: normPortal, apiCandidates: apiCandidates };
 })(window);

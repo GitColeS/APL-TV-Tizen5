@@ -435,7 +435,15 @@
         if (s.type === "xtream" || s.type === "m3u") rows.push({ label: T("User Agent"), value: s.ua || T("Automatic"), acc: "chevron",
             desc: T("The name APL TV gives your provider's server, for its lists and its streams. Empty: automatic (APL TV tries the names players use if the server refuses it)."),
             run: function (row) { edit(row, { value: s.ua || "", onDone: function (v) { v = String(v || "").trim().slice(0, 200); s.ua = v; D.updateSource(id, { ua: v }); redraw(); } }); } });
-        rows.push({ label: fmtCount(s), desc: s.error || "" });
+        var catalog = D.catalogOf(id);
+        var catalogStatus = catalog && s.type === "stalker" && (catalog.saveFailed ? T("Could not save the catalog to this device.") :
+            catalog.catalogPending && !ld ? T("Catalog download will resume in the background.") : "");
+        rows.push({ label: fmtCount(s), desc: s.error || catalogStatus || "" });
+        if (s.type === "stalker" && !s.off && D.catalogOf(id)) {
+            rows.push({ label: T("Refresh Channels"), icon: "refresh", run: function () {
+                loadWithProgress(s, function () { redraw(); }, false, true);
+            } });
+        }
         rows.push({ label: T("Refresh Now"), icon: "refresh", run: function () {
             // asked for here: a Jellyfin or Emby server that refused the password gets one more try (even when the
             // refusal came in the background after this page was drawn)
@@ -924,7 +932,7 @@
     function stopPhone() { clearInterval(pollTimer); pollTimer = null; TV.helper.close(); }
 
     /* ---------- loading, with progress ---------- */
-    function loadWithProgress(src, done, refresh) {
+    function loadWithProgress(src, done, refresh, channelsOnly) {
         var rootA = TV.$("alert");
         rootA.innerHTML = "";
         var box = el("div", "alert__box");
@@ -934,7 +942,15 @@
         var blocker = { key: function () {} };
         TV.pushNav(blocker);
         var msg = box.querySelector(".alert__msg");
-        D.loadSource(src, function (m) { msg.textContent = m; }, true, false, refresh && !!D.catalogOf(src.id)).then(function () {
+        function progress(m) { msg.textContent = m; }
+        var cached = !!D.catalogOf(src.id);
+        var loading = Promise.resolve();
+        if (channelsOnly || (refresh && cached && src.type === "stalker" && src.lazy === false && !src.off)) {
+            loading = D.refreshChannels(src, progress);
+            if (!channelsOnly) loading = loading.catch(function (e) { TV.log("channel refresh " + src.name + ": " + e.message); });
+        }
+        if (!channelsOnly) loading = loading.then(function () { return D.loadSource(src, progress, true, false, refresh && cached); });
+        loading.then(function () {
             rootA.classList.remove("is-open"); TV.popNav(blocker);
             D.rebuild();
             done(true);
