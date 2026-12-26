@@ -365,6 +365,11 @@
        stream, as before. An address of the server itself (127.0.0.1) is asked on the server's own name. Jellyfin: an address
        only the server can reach (a container's own name) fails here, and its static stream has a try then (strmFailed) */
     var strm = {};
+    /* (3.4, report 438) Samsung: the server's stream has no name, so an .mkv there was never read before it plays (no track
+       names, js/mkv.js) nor given again by the helper when Samsung's player receives it and doesn't start (js/player.js
+       viaHelper). The server says what the file is in the same answer: its link is then "stream.mkv", the same bytes */
+    var mkvs = {};
+    function isMkv(ms) { return /(^|,)(mkv|matroska)(,|$)/i.test(String((ms && ms.Container) || "")) && !/\.strm$/i.test(String(ms.Path || "")); }
     function strmUrl(src, ms) {
         var p = String((ms && ms.Path) || "").trim(), host = (/^https?:\/\/(\[[^\]]+\]|[^\/:?#]+)/i.exec(src.base) || [])[1];
         if (!/^https?:\/\//i.test(p)) return "";
@@ -378,6 +383,7 @@
             function end(u, sure) { clearTimeout(t); if (sure) strm[k] = u; if (u) TV.log((src.kind === "emby" ? "emby" : "jellyfin") + ": a .strm item, the address inside it is played"); resolve(u); }
             jfGet(src, "/Users/" + src.userId + "/Items?" + qs({ Ids: id, Fields: "MediaSources" }), 4000).then(function (j) {
                 var x = (j && j.Items && j.Items[0]) || {}, ms = (x.MediaSources || [])[0], u = strmUrl(src, ms);
+                if (!u && isMkv(ms)) mkvs[k] = 1;
                 if (u || !ms || !/\.strm$/i.test(String(ms.Path || ""))) return end(u, !!x.Id);
                 // the .strm file itself named, not what is in it: asked as for a playback
                 return jfGet(src, "/Items/" + encodeURIComponent(id) + "/PlaybackInfo?" + qs({ UserId: src.userId }), 4000).then(function (p) { end(strmUrl(src, (p && p.MediaSources || [])[0]), true); });
@@ -395,7 +401,7 @@
     }
     function jfStream(src, id) {
         return (src.token ? Promise.resolve() : jfRelogin(src)).then(function () { return strmOf(src, id); }).then(function (u) {
-            return u || src.base + "/Videos/" + encodeURIComponent(id) + "/stream?" + qs({ static: "true", MediaSourceId: id, api_key: src.token, ApiKey: src.kind === "jellyfin" ? src.token : "", DeviceId: deviceId() });
+            return u || src.base + "/Videos/" + encodeURIComponent(id) + "/stream" + (TV.TIZEN && mkvs[src.id + "|" + id] ? ".mkv" : "") + "?" + qs({ static: "true", MediaSourceId: id, api_key: src.token, ApiKey: src.kind === "jellyfin" ? src.token : "", DeviceId: deviceId() });
         });
     }
     /* Where you are, told to the server: started, every 10 s, stopped. Other clients then show the same

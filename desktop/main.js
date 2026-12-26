@@ -119,6 +119,7 @@ function createWindow() {
     // (2.0) a Mac keeps its menu bar: without it, Cmd+C and Cmd+V would not copy or paste in a text field
     Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { label: "View", submenu: [{ role: "togglefullscreen" }] }, { role: "windowMenu" }]) : null);
     win.once("ready-to-show", () => { if (st.max && !win.isFullScreen()) win.maximize(); win.show(); });
+    win.webContents.on("context-menu", editMenu);
     win.on("close", saveWinState);
     win.on("query-session-end", () => { ending = true; });
     win.on("session-end", () => { ending = true; });
@@ -151,6 +152,19 @@ ipcMain.on("apl:quit", () => app.quit());
 ipcMain.on("apl:steam-keyboard", () => { shell.openExternal("steam://open/keyboard").catch(() => {}); });
 ipcMain.on("apl:minimize", () => { if (win) win.minimize(); });
 // (2.0, n°30) text the page copies (the list of your addons): the page itself may not write to the clipboard
+// (3.4, a mail) the other way: the text to paste, asked by the page's own Paste key (the app's page only, not a frame in it)
+ipcMain.on("apl:paste", (e) => { try { e.returnValue = win && e.senderFrame === win.webContents.mainFrame ? clipboard.readText().slice(0, 100000) : ""; } catch (x) { e.returnValue = ""; } });
+let editWords = ["Cut", "Copy", "Paste", "Select All"];
+ipcMain.on("apl:edit-words", (e, w) => { if (Array.isArray(w) && w.length === 4 && w.every((x) => typeof x === "string" && x)) editWords = w; });
+/* The right button on a text field: the menu any computer's app shows there (Electron has none by itself) */
+function editMenu(e, p) {
+    if (!p.isEditable) return;
+    const f = p.editFlags, wc = win.webContents;
+    Menu.buildFromTemplate([
+        { label: editWords[0], enabled: f.canCut, click: () => wc.cut() }, { label: editWords[1], enabled: f.canCopy, click: () => wc.copy() },
+        { label: editWords[2], enabled: f.canPaste, click: () => wc.paste() }, { type: "separator" }, { label: editWords[3], enabled: f.canSelectAll, click: () => wc.selectAll() }
+    ]).popup({ window: win });
+}
 ipcMain.on("apl:copy", (e, text) => { if (typeof text === "string" && text.length <= 100000) clipboard.writeText(text); });
 
 /* (2.1) A server that only lets some players in (core.js remembered which name it lets in, or you gave one in the

@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int w = r - l, h = b - t;
             if (w <= 0 || h <= 0) return;
+            if (pip != null && pip.fit(w, h)) return;       // (3.4, #224) Android's small window: drawn smaller, not laid out again
             int sw = Math.min(w, Math.round(h * 16f / 9f)), sh = Math.min(h, Math.round(sw * 9f / 16f));
             if (touch && h > w) { sw = w; sh = h; }      // (2.0) a phone held upright: the page fills it (js/core.js TV.PORTRAIT)
             FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) stage.getLayoutParams();
@@ -131,14 +132,17 @@ public class MainActivity extends Activity {
         if (touch) { root.setClipChildren(false); stage.setClipChildren(false); }
         player = new Player(this, stage);
         player.past = touch;
+        if (Pip.can(this)) pip = new Pip(this, root, stage, player);
         nowPlaying = new NowPlaying(this, (name, arg) -> runOnUiThread(() -> {
             if (web != null) web.evaluateJavascript("window.TV&&TV.mediaSession&&TV.mediaSession.native&&TV.mediaSession.native(" + JSONObject.quote(name) + "," + arg + ")", null);
         }));
         tiles = new Tiles(this, stage);
-        // (2.5.7) Amazon's version: the sound stops for Alexa and for the other apps (SoundFocus.java)
-        if ("amazon".equals(getString(R.string.apl_store))) player.soundFocus(() -> {
+        Runnable tellPause = () -> {
             if (web != null) web.evaluateJavascript("window.TV&&TV.mediaSession&&TV.mediaSession.native&&TV.mediaSession.native('pause',0)", null);
-        }, tiles);
+        };
+        player.shareWith(tellPause, tiles);
+        // (2.5.7) Amazon's version: the sound stops for Alexa and for the other apps (SoundFocus.java)
+        if ("amazon".equals(getString(R.string.apl_store))) player.soundFocus();
         web = makePage();
         stage.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -797,6 +801,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public double mvDur(int i) { return tiles.dur(i); }
         @JavascriptInterface public void mvVolume(int i, boolean on) { tiles.volume(i, on); }
         @JavascriptInterface public void mvStop(int i) { tiles.stop(i); }
+        /* (3.4, #224) js/osd.js: whether this device has the small window, a video full screen that may go to it, the player's
+           button (false: turned off for APL TV in Android's settings, their page opens), and its end (nothing plays any more) */
+        @JavascriptInterface public boolean sysPipCan() { return pip != null; }
+        @JavascriptInterface public void sysPipAuto(boolean on) { runOnUiThread(() -> { if (pip != null) pip.wanted(on); }); }
+        @JavascriptInterface public boolean sysPipNow() {
+            if (pip == null) return false;
+            boolean ok = pip.allowed();
+            runOnUiThread(() -> { if (ok) pip.enter(); else pip.openSettings(); });
+            return ok;
+        }
+        @JavascriptInterface public void sysPipEnd() { runOnUiThread(() -> { if (pip != null && pip.on()) moveTaskToBack(true); }); }
         @JavascriptInterface public void landscape(boolean on) {
             if (!touch) return;
             videoLand = on;
@@ -809,6 +824,8 @@ public class MainActivity extends Activity {
            always the TV's layout, its words 2 mm high. */
         @JavascriptInterface public boolean videoStage() { return videoLand; }
         @JavascriptInterface public float density() { return getResources().getDisplayMetrics().density; }
+        /* (3.4, #224) Development builds only: Android 8 to 11's way into the small window, on a newer one */
+        @JavascriptInterface public void sysPipOld(boolean on) { if (BuildConfigDebug.on(MainActivity.this)) Pip.old = on; }
         /* Development builds only: our MP2 decoder before the device's, to try it on a device that has one (#33);
            the player is made again at the next video */
         @JavascriptInterface public void mp2First(boolean on) {
@@ -846,6 +863,23 @@ public class MainActivity extends Activity {
         away = true;
         Crash.onScreen(this, false);    // (2.4.2) kept at once, the page's own note a few seconds later (Crash.java)
         if (web == null) return;
+        if (pip != null && pip.stays()) { leftLater = true; return; }       // (3.4, #224) the video goes on: the page too
+        leavePage();
+    }
+    /* (3.4, #224) Android's Picture in Picture (Pip.java). onPause comes before Android says whether the small window
+       opens: the page is then told it leaves only once APL TV is off the screen for good (onStop) */
+    private Pip pip = null;
+    private boolean leftLater = false;
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); if (pip != null) pip.leaving(); }
+    @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
+        super.onPictureInPictureModeChanged(in, c);
+        if (pip != null) pip.changed(in);
+        pageEvent("syspip", String.valueOf(in));
+        if (!in) immersive();
+    }
+    // a window of our own (a file to choose, a voice, another player): not a way out of APL TV
+    @Override public void startActivityForResult(Intent i, int req, Bundle o) { if (pip != null) pip.quiet(); super.startActivityForResult(i, req, o); }
+    private void leavePage() {
         wake();                     // (2.0.1) a still page is shown again: it then hears that APL TV leaves the screen
         // the page told it leaves the screen before its timers stop: a stop in the background is then no "Oops" (js/core.js)
         web.evaluateJavascript("window.TV&&TV.blackbox&&TV.blackbox.away&&TV.blackbox.away(true)", null);
@@ -908,7 +942,8 @@ public class MainActivity extends Activity {
         }
         pageEvent("external", "{\"pos\":" + pos + ",\"dur\":" + dur + ",\"ended\":" + ended + "}");
     }
-    @Override protected void onResume() { super.onResume(); away = false; Crash.onScreen(this, true); if (web != null) { web.onResume(); web.evaluateJavascript("window.TV&&TV.blackbox&&TV.blackbox.away&&TV.blackbox.away(false)", null); } }
+    @Override protected void onResume() { super.onResume(); away = false; leftLater = false; Crash.onScreen(this, true); backPage(); if (pip != null) pip.back(); }
+    private void backPage() { if (web != null) { web.onResume(); web.evaluateJavascript("window.TV&&TV.blackbox&&TV.blackbox.away&&TV.blackbox.away(false)", null); } }
     private NowPlaying nowPlaying;
     /* (2.5) What a start, a list read again or a page of covers left behind, given back at a calm moment (js/core.js TV.tidy)
        and a minute after APL TV was left. WebView listens to Android's "memory is short" through the application: told so,
@@ -924,8 +959,8 @@ public class MainActivity extends Activity {
     private void tidy() {
         try { getApplication().onTrimMemory(TRIM_MEMORY_RUNNING_CRITICAL); } catch (Throwable t) { }
     }
-    @Override protected void onStop() { super.onStop(); visible = false; tidyLater.postDelayed(leftAMinute, 60000); if (nowPlaying != null) nowPlaying.visible(false); if (player != null) player.suspend(); if (tiles != null) tiles.suspend(); }
-    @Override protected void onStart() { super.onStart(); visible = true; tidyLater.removeCallbacks(leftAMinute); if (nowPlaying != null) nowPlaying.visible(true); if (pageWanted) newPage(); if (player != null) player.restore(); if (tiles != null) tiles.restore(); }
+    @Override protected void onStop() { super.onStop(); if (leftLater) { leftLater = false; leavePage(); } visible = false; tidyLater.postDelayed(leftAMinute, 60000); if (nowPlaying != null) nowPlaying.visible(false); if (player != null) player.suspend(); if (tiles != null) tiles.suspend(); }
+    @Override protected void onStart() { super.onStart(); if (pip != null && pip.on()) { leftLater = true; backPage(); } visible = true; tidyLater.removeCallbacks(leftAMinute); if (nowPlaying != null) nowPlaying.visible(true); if (pageWanted) newPage(); if (player != null) player.restore(); if (tiles != null) tiles.restore(); }
     /* Android says memory is short: the guides the helper keeps go first (the page already has what it asked) */
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);

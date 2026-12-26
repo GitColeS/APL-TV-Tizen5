@@ -77,6 +77,12 @@
             if (e.ctrlKey) { var q = TV.search.query().replace(/\S*\s*$/, ""); TV.search.type("clear"); if (q) TV.search.type(q); }
             else TV.search.type("del");
             return;
+        } else if (onScreen && tab === "search" && (e.ctrlKey || e.metaKey) && !e.altKey && /^v$/i.test(k) && global.APLDesktop && global.APLDesktop.paste) {
+            // (3.4) Search: what the computer has copied, letter by letter ("clear" pasted is a word, not the Clear key)
+            e.preventDefault(); e.stopImmediatePropagation();
+            var pt = ""; try { pt = String(global.APLDesktop.paste() || "").replace(/\s+/g, " ").trim().slice(0, 60).toLowerCase(); } catch (x) {}
+            for (var pi = 0; pi < pt.length; pi++) TV.search.type(pt.charAt(pi) === " " ? "space" : pt.charAt(pi));
+            return;
         } else if (onScreen && tab === "search" && plain(e) && k.length === 1) {
             // Search open: what is typed goes in as typed (its page knows A-Z by key code only)
             e.preventDefault(); e.stopImmediatePropagation();

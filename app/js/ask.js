@@ -73,6 +73,7 @@
         reduceMotion: { n: T("Reduce Motion"), v: "onoff", after: body("reduce", "reduceMotion") },
         autoNext: { n: T("Autoplay Next Episode"), v: "onoff" },
         skipIntro: { n: T("Skip Intros"), v: [["button", T("Show a Button")], ["auto", T("Automatic")], ["off", T("Off")]] },
+        leavePip: { n: T("Picture in Picture"), v: "onoff", no: function () { return !TV.osd.sysCan(); } },
         backToCorner: { n: T("Back Keeps Playing"), v: "onoff", no: function () { return TV.PHONE; } },
         autoPreview: { n: T("Automatic Preview"), v: "onoff" },
         liveKeep: { n: T("Keep Playing in the Channel List"), v: "onoff" },

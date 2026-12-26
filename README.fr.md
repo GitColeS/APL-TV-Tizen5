@@ -66,6 +66,8 @@ Ensuite, ajoute ta playlist : sur une TV, APL TV affiche un QR code et tu tapes 
 - **Demande à APL TV** avec tes mots, **retrouve une scène** par une réplique dont tu te souviens, **apprends une langue** avec tes séries.
 - **Le vrai Liquid Glass sur iPhone** (iOS 26) : la barre, la recherche et le retour sont le verre d'Apple lui-même.
 - **Les soirs de match** : le Mode stade (les alertes de but attendent ton image, les lumières prennent les couleurs de ton équipe), les commentaires de la radio sur l'image, et Couch Cup, une ligue de pronostics entre amis.
+- **Quitte l'app, garde la vidéo** : sur les téléphones et tablettes Android, ta chaîne, ton film ou ton épisode continue dans la petite fenêtre d'Android, avec ses sous-titres.
+- **Plusieurs playlists, plus faciles à distinguer** : le nom de chacune est écrit avant ses catégories dans Direct, Films, Séries et le Guide.
 - **Une meilleure lecture** : la qualité à côté du titre, des images d'aperçu quand tu te déplaces dans un film, un volume pour chaque chaîne, le Mode nuit, l'image plus nette.
 - **Le chinois simplifié** ; **l'arabe**, de droite à gauche partout ; des photos de profil ; des catégories propres à chaque profil ; une soixantaine de services de streaming en plus, trouvés dans tes playlists.
 - **Sur tous les écrans** : les TV, l'iPhone, l'iPad, les téléphones et tablettes Android, Windows (il se met maintenant à jour tout seul), Mac, Linux, le Steam Deck et [APL TV Web](http://web.aplsuite.com), avec un compte APL TV facultatif qui garde tes profils, Reprendre et Ma liste d'un écran à l'autre, chiffrés d'abord sur ton écran.

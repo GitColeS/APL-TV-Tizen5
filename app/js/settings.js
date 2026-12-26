@@ -151,6 +151,7 @@
         ].concat((TV.family && TV.family.kidRow()) || [], TV.passport ? [TV.passport.row()] : [], TV.year ? [TV.year.row()] : [],
             TV.family && TV.family.grown ? [{ label: T("All Settings"), acc: "chevron", icon: "lock", desc: T("Every setting, as on a grown-up's profile. It asks for the grown-up's code."), run: openAll }] : []) };       // (2.5) js/family.js, js/passport.js
     }
+    function whenLabel(t) { return new Date(t).toLocaleString(TV.locale, { weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }); }
     function mainPage() {
         if (asKid) return kidPage();
         var rows = [];
@@ -306,6 +307,8 @@
             run: function () { choose(T("Video Format"), "videoCodec", VC); } });
         // (2.2) Back sends the video into the corner instead of stopping it (js/osd.js cornerOnBack); not on a phone
         if (!TV.PHONE) rows.push(toggleRow(T("Back Keeps Playing"), "backToCorner", T("Back in the player keeps the movie or channel playing in a corner while you browse. Stop closes it. Off: Back stops it, as before.")));
+        // (3.4, #224) Android's own small window, on a phone or a tablet (js/osd.js sysPip, Pip.java)
+        if (TV.osd.sysCan()) rows.push(toggleRow(T("Picture in Picture"), "leavePip", T("When you leave APL TV during a video, it keeps playing in a small window over your other apps.")));
         // (2.5.5, #190) js/osd.js tickStay
         rows.push(choiceRow(T("Clock Over the Video"), "videoClock", [["", T("Off")], ["left", T("Top Left")], ["right", T("Top Right")]],
             T("A small dim clock that stays in a corner while a video plays full screen. It moves by a few pixels, so it never marks the screen.")));
@@ -530,9 +533,11 @@
         if (TV.pref("tvGuide")) rows.push({ label: T("Automatic Update"), value: TV.pref("guideEvery") ? everyLabel(+TV.pref("guideEvery")) : T("Automatic"), acc: "chevron",
             desc: T("How often the programs are downloaded again while APL TV is open. Automatic: every 3 hours."),
             run: function () { choose(T("Automatic Update"), "guideEvery", [[0, T("Automatic")]].concat([1, 3, 6, 12].map(function (h) { return [h, everyLabel(h)]; }))); } });
+        // (3.4, #223) as on a playlist's page
+        if (TV.pref("tvGuide") && TV.epg.updatedAt()) rows.push({ label: T("Last Updated"), value: whenLabel(TV.epg.updatedAt()) });
         if (TV.pref("tvGuide")) rows.push({ label: T("Update the TV Guide"), icon: "refresh", desc: T("Downloads the programs of the next 24 hours again."), run: function () {
             TV.toast(T("Updating the TV guide…"));
-            TV.epg.loadAll(true).then(function () { TV.toast(T("TV guide updated")); });
+            TV.epg.loadAll(true).then(function () { TV.toast(T("TV guide updated")); if (visible && !TV.$("menu").classList.contains("is-open") && !pages[pages.length - 1].custom) redraw(); });
         } });
         // (2.3) not in a browser: an XMLTV guide is read by the helper (no helper there; the provider's guide is shown)
         if (TV.pref("tvGuide") && !TV.WEB) rows.push({ label: T("Your Guides"), value: (TV.pref("myGuides") || []).length ? String((TV.pref("myGuides") || []).length) : T("None"), acc: "chevron", icon: "plus",
@@ -705,7 +710,7 @@
                 qr.appendChild(el("div", "alert__qrurl", esc(TV.DONATE.replace(/^https?:\/\//, ""))));
                 TV.alert({ title: T("Support APL TV"), message: T("Scan the code with your phone's camera to open the Supporter page on aplsuite.com. Thank you!"), node: qr, buttons: [{ label: T("Close") }] });
             } });
-        rows.push({ label: "APL TV", value: T("Version {v}", { v: TV.VERSION }) + (TV.updater && TV.updater.runsBeta() ? " " + T("Beta") : "") + (TV.ANDROID ? " · " + T("Package {v}", { v: apkVersion() || T("older than 1.0.15") }) : ""),
+        rows.push({ label: "APL TV", value: T("Version {v}", { v: TV.VERSION }) + (TV.updater && TV.updater.runsBeta() ? " " + T("Beta") : "") + (TV.ANDROID ? (phoneLook() ? "\n" : " · ") + T("Package {v}", { v: apkVersion() || T("older than 1.0.15") }) : ""), two: true,   // (3.4) a phone: on two lines, the package's number was cut
                     desc: T("Created by Knikt (Gero Corp.)") + "\n" + T("A player for your own playlists. APL TV comes with no channels.") });
         // (2.5.8) asked by the TV stores: the policy reached from the app itself
         rows.push({ label: T("Privacy Policy"), acc: "chevron", icon: "lock", desc: T("What APL TV does with your data. In short: your playlists stay on your screens unless you choose to sync them, encrypted. No ads and no tracking."), run: function () {
@@ -1914,7 +1919,7 @@
         // the subscription's end, for every playlist that gives it (Xtream, Stalker), as OTT Navigator shows it (#36)
         if (s.account && s.account.exp) rows.push({ label: T("Subscription Ends"), value: new Date(s.account.exp).toLocaleDateString(TV.locale) });
         // (2.4.6, Reddit) when it was read last: people refreshed by hand at each start, not knowing it was up to date
-        if (s.at && s.type !== "free") rows.push({ label: T("Last Updated"), value: new Date(s.at).toLocaleString(TV.locale, { weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }),
+        if (s.at && s.type !== "free") rows.push({ label: T("Last Updated"), value: whenLabel(s.at),
             desc: s.file || s.type === "folder" ? undefined : T("APL TV reads it again by itself when it starts, if the list is a few hours old. Refresh Now does it at once.") });
         // (#179) how often it is read again by itself, and what is taken from it
         if (s.type !== "free" && !s.file && s.type !== "folder") rows.push({ label: T("Automatic Refresh"), value: everyLabel(s.every), acc: "chevron",
@@ -1947,7 +1952,8 @@
             } });
         rows.push({ label: fmtCount(s), desc: s.error || "" });
         if (s.type === "folder") rows = rows.concat(TV.folders.rows(s, { again: function () { loadWithProgress(D.sources().filter(function (x) { return x.id === id; })[0], function () { replaceTop(sourcePage(id)); }); } }));          // (3.1)
-        if (!s.file) rows.push({ label: T("Refresh Now"), icon: "refresh", run: function () {
+        if (!s.file) rows.push({ label: T("Refresh Now"), icon: "refresh",
+            desc: TV.pref("tvGuide") && (s.type === "xtream" || s.type === "m3u" || s.type === "stalker") ? T("This playlist's channels, movies and series. The programs have their own update: Settings, TV Guide.") : undefined, run: function () {
             // asked for here: a Jellyfin or Emby server that refused the password gets one more try (even when the
             // refusal came in the background after this page was drawn)
             if (s.type === "jellyfin" || s.type === "stremio") { s.refused = false; D.updateSource(id, { refused: false }); }
@@ -3027,7 +3033,7 @@
     function edit(row, o) {
         var r = row._el;
         r.classList.add("is-editing");
-        var v = r.querySelector(".srow__value");
+        var v = r.querySelector(".srow__value"), was = v ? v.innerHTML : "";
         /* (2.1) a phone: the row's name keeps its width while the text typed shows at its right (the name was squeezed onto
            a second line as the text grew, and the row grew under the finger) */
         if (phoneLook() && v) {
@@ -3038,7 +3044,7 @@
         TV.editText({ value: o.value, secret: o.secret, url: o.url,
             onInput: function (t) { if (v) v.textContent = o.secret ? new Array(Math.min(t.length, 12) + 1).join("•") : t; },
             onDone: function (t) { ended(); o.onDone(t); },
-            onCancel: function () { ended(); if (o.onCancel) o.onCancel(); } });
+            onCancel: function () { ended(); if (v) v.innerHTML = was; if (o.onCancel) o.onCancel(); } });   // (3.4) "Not set" again, not an empty line
     }
     /* (2.1) a phone: a page opened slides in from the right over the one it leaves, which goes a third of the way to the
        left and darkens; Back, the other way round (iOS). The page left is moved as it is into a layer of its own for the
@@ -3240,7 +3246,7 @@
             if (PH) {
                 // (2.1) no icon on a phone: every row's name starts where the others', the section names and the lines do
                 e.innerHTML = "<span class='srow__label'>" + (r.badge || "") + esc(r.label) + "</span>" +
-                    (sw ? "" : r.value !== undefined && r.value !== "" ? "<span class='srow__value" + (r.secret ? " is-secret" : "") + "'>" + esc(r.value) + "</span>" : "") +
+                    (sw ? "" : r.value !== undefined && r.value !== "" ? "<span class='srow__value" + (r.secret ? " is-secret" : "") + (r.two ? " is-two" : "") + "'>" + esc(r.value) + "</span>" : "") +
                     (r.acc === "chevron" ? "<span class='srow__acc'>" + TV.icon("chevron", 24) + "</span>" : "") +
                     (r.desc && r.desc !== saidDesc ? "<span class='srow__desc'>" + esc(r.desc) + "</span>" : "");
                 saidDesc = r.desc || "";                      // (2.5) the same text under twenty rows (Hidden Themes): once, under the first

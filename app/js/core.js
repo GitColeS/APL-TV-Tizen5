@@ -551,7 +551,7 @@
     TV.forget = function (fullKey) { delete memo[fullKey]; if (/^prefs(@|$)/.test(fullKey)) prefsReload(); };
 
     var DEFAULTS = { whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
-                     audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
+                     audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, leavePip: true, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
                      phoneRemote: true };                           // (2.3) js/remote.js: a phone of the account can control this screen
     /* a store's package: the services' logos are for those who ask for them (Settings > Streaming Services). Shown first to someone
        who has no playlist yet, they look like an app that offers those services, which stores refuse */
@@ -960,9 +960,12 @@
         if (freeing) return freeing;
         if (!first && Date.now() - freedAt < MIN) return Promise.resolve(0);
         freedAt = Date.now();
-        var pics = 0;
+        var pics = 0, copies = 0;
         try { pics = TV.imgcache && TV.imgcache.free ? TV.imgcache.free() || 0 : 0; } catch (e) {}
         freeing = (ready ? Promise.resolve() : loadBook(d)).then(function () {
+            // (3.4, reports #401 #440) a catalog waits for room: first the copies no list shows (js/data.js spareCopies)
+            return first && TV.idb.spare ? TV.idb.spare().then(function (n) { copies = n || 0; }, function () {}) : null;
+        }).then(function () {
             return Promise.all(ROOMS.map(function (r) {
                 // an old screen that can't list the keys: all of that family goes, as before 2.4.2
                 if (!checked) return Promise.all(r.pre.map(function (p) { return TV.idb.drop(p); })).then(function () { r.keys = {}; r.total = 0; dirty(); return -1; });
@@ -972,8 +975,8 @@
             freeing = null;
             if (TV.save) TV.save("idbRooms", { at: Date.now(), r: ROOMS.map(function (r) { return r.room; }) });
             say("storage full", (why || "storage full") + ": " + ROOMS.map(function (r, i) { return (n[i] < 0 ? "all" : n[i]) + " " + r.name; }).join(", ") + (pics ? ", " + pics + " covers" : "") +
-                   " removed (made again when needed); title pages kept under " + Math.round(ROOMS[0].room / 1e5) / 10 + " MB from now on");
-            return n.reduce(function (a, b) { return a + Math.abs(b); }, pics);
+                   " removed (made again when needed); title pages kept under " + Math.round(ROOMS[0].room / 1e5) / 10 + " MB from now on" + (gives ? "; the screen gives " + Math.round(gives / 1e6) + " MB in all" : ""));
+            return n.reduce(function (a, b) { return a + Math.abs(b); }, pics + copies);
         }, function () { freeing = null; return 0; });
         return freeing;
     }
@@ -993,11 +996,11 @@
     // the book read 20 s after the start even with nothing new to keep (the limits applied, the storage nearly full seen)
     setTimeout(function () { db().then(function (d) { if (d) loadBook(d); }); }, 20000);
     /* The room this screen gives the app, { quota, usage } in bytes, or null when it doesn't tell; asked once a start */
-    var storeP = null;
+    var storeP = null, gives = 0;
     TV.storageRoom = function () {
         if (storeP) return storeP;
         storeP = new Promise(function (resolve) {
-            var nav = global.navigator || {}, done = function (q, u) { resolve(q > 0 ? { quota: q, usage: u || 0 } : null); };
+            var nav = global.navigator || {}, done = function (q, u) { if (q > 0) gives = q; resolve(q > 0 ? { quota: q, usage: u || 0 } : null); };
             setTimeout(function () { done(0); }, 3000);
             try {
                 if (nav.storage && nav.storage.estimate) return nav.storage.estimate().then(function (e) { done(e && e.quota, e && e.usage); }, function () { done(0); });
@@ -1076,6 +1079,21 @@
                         tx.oncomplete = function () { forget(prefix); resolve(n); };
                         tx.onerror = tx.onabort = function () { resolve(n); };
                     } catch (e) { resolve(n); }
+                });
+            });
+        },
+        // (3.4) the keys that start with prefix, their values not read; [] on an old screen that can't list them
+        names: function (prefix) {
+            return db().then(function (d) {
+                if (!d) return Object.keys(mem).filter(function (k) { return k.indexOf(prefix) === 0; });
+                return new Promise(function (resolve) {
+                    try {
+                        var st = d.transaction("kv", "readonly").objectStore("kv");
+                        if (!st.getAllKeys) { resolve([]); return; }
+                        var q = st.getAllKeys(global.IDBKeyRange.bound(prefix, prefix + "\uffff"));
+                        q.onsuccess = function () { resolve((q.result || []).map(String)); };
+                        q.onerror = function () { resolve([]); };
+                    } catch (e) { resolve([]); }
                 });
             });
         },

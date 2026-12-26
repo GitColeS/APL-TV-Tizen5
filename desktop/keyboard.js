@@ -18,7 +18,7 @@
         ".dk__title{width:1500px;margin:0 auto 10px;font-size:24px;color:rgba(255,255,255,.6)}" +
         ".dk__row{display:flex;justify-content:center;margin-bottom:12px}" +
         ".dk__k{min-width:104px;height:78px;margin:0 6px;border-radius:18px;background:rgba(255,255,255,.1);color:#fff;font-size:32px;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0 18px;transition:transform .12s,background .12s}" +
-        ".dk__k.is-wide{min-width:200px;font-size:24px}.dk__k.is-space{min-width:520px}.dk__k.is-ok{background:#0a84ff;min-width:200px;font-size:26px}" +
+        ".dk__k.is-wide{min-width:200px;font-size:24px}.dk__k.is-space{min-width:520px}.dk.has-steam .dk__k.is-space{min-width:300px}.dk__k.is-ok{background:#0a84ff;min-width:200px;font-size:26px}" +
         ".dk__k.is-on{background:rgba(255,255,255,.28)}.dk__k.is-focused{background:#fff;color:#000;transform:scale(1.08)}.dk__k.is-ok.is-focused{background:#fff;color:#0a84ff}" +
         ".dk.is-compact{padding:22px 0 26px}.dk__input{display:block;border:0;outline:0;font:inherit;font-size:34px;color:#fff;caret-color:#0a84ff;box-sizing:border-box;padding:0 30px;user-select:text;-webkit-user-select:text}.dk__hint{width:1500px;margin:0 auto 14px;font-size:22px;color:rgba(255,255,255,.55)}";
     (document.head || document.documentElement).appendChild(st);
@@ -26,19 +26,28 @@
     var root = null, open = null;
     /* (2.0) A real keyboard in use (a letter, a digit or a sign typed: the Steam Deck's D-pad sent as arrow keys does not
        count): a text is typed in a plain field, as in any computer's app, without the keys on the screen (one press shows
-       them). The gamepad or a finger brings the keys back. */
-    var physical = false;
+       them). The gamepad or a finger brings the keys back.
+       (3.4, a mail) So does a mouse, except on a Steam Deck (its trackpad is one): the plain field at once. With the keys
+       on the screen, nothing took Ctrl+V: an address had to be typed by hand, or a letter first, which nobody guesses. */
+    var physical = false, mouse = false, DK = global.APLDesktop || {}, DECK = !!(DK.steamDeck || DK.deck);
     global.addEventListener("keydown", function (e) {
+        if (e._aplTouch && mouse) return;                  // a click made into keys (js/touch.js), not a gamepad
         if (e._aplPad) { physical = false; if (open && open.toKeys) open.toKeys(); return; }
         if (!e._aplKey && e.isTrusted && e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey) physical = true;
     }, true);
-    global.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") physical = false; }, true);
+    global.addEventListener("pointerdown", function (e) {
+        mouse = e.pointerType === "mouse";
+        if (!mouse) physical = false; else if (!DECK) physical = true;
+        if (open && open.outside) open.outside(e);
+    }, true);
+    // the text the computer has copied, on one line ("" : none, or an app from before 3.4)
+    function copied() { try { return String((DK.paste && DK.paste()) || "").replace(/[\r\n]+/g, " ").trim(); } catch (e) { return ""; } }
     function layout() { return /^fr/.test((global.TV && TV.lang) || "") ? "azerty" : "qwerty"; }
 
     function editText(o) {
         if (open) open.cancel();
         var TV = global.TV, value = String(o.value || ""), before = value, caps = false, sym = false, nav, done = false, compact = physical;
-        if (!root) { root = el("div", "dk"); document.body.appendChild(root); }
+        if (!root) { root = el("div", "dk" + (DK.steam && DK.paste ? " has-steam" : "")); document.body.appendChild(root); }
         function show() {
             return o.secret ? new Array(value.length + 1).join("•") : value;
         }
@@ -58,8 +67,18 @@
             if (k === "steam") { try { global.APLDesktop.steamKeyboard(); } catch (e) {} return; }
             if (k === "clear") { value = ""; changed(); return; }
             if (k === "showkeys") { compact = false; build(); return; }
+            if (k === "paste") { paste(copied()); return; }
             value += caps ? k.toUpperCase() : k;
             changed();
+        }
+        // in the plain field: where its caret is, over what is selected; with the keys on the screen: at the end
+        function paste(t) {
+            if (field && field.tagName === "INPUT") {
+                if (t) { field.setRangeText(t, field.selectionStart, field.selectionEnd, "end"); value = field.value; if (o.onInput) o.onInput(value); }
+                try { field.focus(); } catch (x) {}
+                return;
+            }
+            if (t) { value += t; changed(); }
         }
         function build(keep) {
             root.innerHTML = "";
@@ -85,8 +104,10 @@
                 var T = function (x) { return global.TV ? TV.t(x) : x; };
                 root.appendChild(el("div", "dk__hint", T("Enter: done · Esc: cancel · Ctrl+V: paste")));
                 var row0 = el("div", "dk__row"), more = el("div", "dk__k is-wide", "⌨  " + T("Keys on Screen"));
-                more._k = "showkeys"; row0.appendChild(more); root.appendChild(row0);
+                more._k = "showkeys";
                 keys = [more];
+                if (DK.paste) { var pk = el("div", "dk__k is-wide", T("Paste")); pk._k = "paste"; row0.appendChild(pk); keys.unshift(pk); }
+                row0.appendChild(more); root.appendChild(row0);
                 if (nav) nav.setTiles(keys, 0);
                 return;
             }
@@ -101,8 +122,9 @@
             });
             var last = el("div", "dk__row");
             [["caps", "⇧", "is-wide" + (caps ? " is-on" : "")], ["sym", sym ? "abc" : "#+=", "is-wide"], ["space", "", "is-space"], ["back", "⌫", "is-wide"],
-             ["clear", (global.TV ? TV.t("Clear") : "Clear"), "is-wide"], ["steam", "⌨ Steam", "is-wide"], ["ok", (global.TV ? TV.t("Done") : "Done"), "is-ok"]].forEach(function (a) {
-                if (a[0] === "steam" && !(global.APLDesktop && global.APLDesktop.steam)) return;
+             ["clear", (global.TV ? TV.t("Clear") : "Clear"), "is-wide"], ["paste", (global.TV ? TV.t("Paste") : "Paste"), "is-wide"], ["steam", "⌨ Steam", "is-wide"], ["ok", (global.TV ? TV.t("Done") : "Done"), "is-ok"]].forEach(function (a) {
+                if (a[0] === "steam" && !DK.steam) return;
+                if (a[0] === "paste" && !DK.paste) return;
                 var b = el("div", "dk__k " + a[2], a[1]); b._k = a[0]; last.appendChild(b); keys.push(b);
             });
             root.appendChild(last);
@@ -123,11 +145,18 @@
         build();
         nav.setTiles(keys, 0);
         root.classList.add("is-open");
+        if (DK.editWords) DK.editWords([TV.t("Cut"), TV.t("Copy"), TV.t("Paste"), TV.t("Select All")]);
         TV.pushNav(nav);
         /* a real keyboard (or Steam's on-screen one): its letters go in, Enter is Done, Escape cancels */
         function onKey(e) {
             if (field && field.tagName === "INPUT" && e.target === field) return;        // the text field types by itself
             if (e._aplPad) return;
+            // (3.4) Ctrl+V, Cmd+V, Shift+Insert with the keys on the screen: no field has the focus, so no "paste" comes
+            if (DK.paste && (((e.ctrlKey || e.metaKey) && !e.altKey && /^v$/i.test(e.key || "")) || (e.shiftKey && e.key === "Insert"))) {
+                e.preventDefault(); e.stopImmediatePropagation();
+                paste(copied()); if (!compact) { compact = true; build(); }
+                return;
+            }
             if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 value += e.key; changed(); e.preventDefault(); e.stopImmediatePropagation();
                 if (!compact) { compact = true; build(); }                // typing on a keyboard: the keys on the screen step aside
@@ -155,7 +184,19 @@
             else { value = before; if (o.onInput) o.onInput(before); if (o.onCancel) o.onCancel(); }
         }
         // a gamepad press while the plain field is on: the keys on the screen again (the field gives the keys back)
-        open = { cancel: function () { finish(false); }, toKeys: function () { if (!compact) return; compact = false; try { field.blur(); } catch (x) {} build(); } };
+        // (3.4) the plain field on: it keeps the keys, so a press on the keys under it is answered here, not by js/touch.js.
+        // A click elsewhere keeps the text, as on a phone, then does what it does (the next line opens at once); the right
+        // button, or the arrow back, puts the text back as it was
+        open = { cancel: function () { finish(false); },
+            outside: function (e) {
+                if (!compact || !e.target || !e.target.closest || e.target === field) return;
+                var k = e.target.closest(".dk__k");
+                if (!k && !e.target.closest(".dk") && e.button === 0 && !e.target.closest(".tback")) { finish(true); return; }
+                e.preventDefault(); e.stopImmediatePropagation();
+                if (k) { if (e.button === 0) setTimeout(function () { if (!done) press(k._k); }, 0); return; }
+                if (!e.target.closest(".dk")) setTimeout(function () { finish(false); }, 0);
+            },
+            toKeys: function () { if (!compact) return; compact = false; try { field.blur(); } catch (x) {} build(); } };
     }
     /* After the app's own scripts: every text it asks for goes through this keyboard */
     // the app's scripts come after this one (boot.js loads them): put in as soon as TV.editText is there

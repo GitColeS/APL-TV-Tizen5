@@ -206,7 +206,8 @@
         if (code !== KEY.ENTER && !counts(e)) { e.preventDefault(); return; }
         TV.keyAt = Date.now(); TV.keyCode = code;       // (2.5) the last key: js/core.js blackbox
         if (code === KEY.ENTER && swallowEnter) {
-            if (Date.now() - swallowEnter < 450) { swallowEnter = Date.now(); e.preventDefault(); return; }
+            // (3.4) a new click or tap (js/touch.js) is no rest of the Enter that closed a text: the next line, clicked at once, opened nothing
+            if (!(e._aplTouch && !e.repeat) && Date.now() - swallowEnter < 450) { swallowEnter = Date.now(); e.preventDefault(); return; }
             swallowEnter = 0;
         }
         if (TV.onAnyKey) TV.onAnyKey(e);

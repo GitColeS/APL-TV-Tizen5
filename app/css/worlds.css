@@ -397,6 +397,7 @@ html.w-station .chip::before { --kw: 34px; left: -4px; right: -4px; top: -4px; b
 html.w-station.is-phone.is-touch .chip.is-focused::before { background-image: var(--w-key-l), var(--w-key-r), var(--w-key-m); }
 /* the chosen filter has its lamp, as the page's tab */
 html.w-station .chip.is-current { color: #fff; text-shadow: none; }
+html.w-station .chip.is-focused { color: var(--focus-fg); }          /* (3.4) after the line above: the category chosen, under the focus, was white on its white key */
 html.w-station .chip.is-current:not(.is-focused)::after, html.w-station.is-phone.is-touch .chip.is-current::after { content: ""; display: block; position: absolute; z-index: 1; left: 16px; right: 16px; top: auto; bottom: 5px; height: 3px; border-radius: 2px; background: #ff8a3c; box-shadow: 0 0 10px 1px rgba(255,122,40,0.60); }
 html.w-station .tabs__pill::before, html.w-station:not(.is-portrait) .tabs:not(.has-pill) .tab.is-focused::before { --kw: 32px; left: -4px; right: -4px; top: -4px; bottom: -4px; }
 

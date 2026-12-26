@@ -124,25 +124,45 @@
             } });
         }
         var finder = all.length > 12 ? [{ label: T("Find a Category"), icon: "search", run: find }] : [];
-        if (all.length <= 40) { TV.menu(title || T("Category"), finder.concat(top.concat(all).map(item))); return; }
-        var groups = [], by = {}, curGroup = null;
-        all.forEach(function (c) {
-            var g = c.grp || "";
-            if (!by[g]) { by[g] = { id: g, name: D.groupLabel ? D.groupLabel(g) : g && S && S.groupName ? S.groupName(g) : T("Other Categories"), cats: [] }; groups.push(by[g]); }
-            by[g].cats.push(c);
-            if (c.id === currentId) curGroup = g;
+        /* (3.4, r/APLSuite) several playlists: each one's categories under its name (two playlists with a "Sports" each
+           gave two "Sports", and nothing said whose) */
+        var lists = [], inList = {};
+        all.forEach(function (c) { var n = "n" + (c.srcName || ""); if (!inList[n]) { inList[n] = { name: c.srcName || "", cats: [] }; lists.push(inList[n]); } inList[n].cats.push(c); });
+        var rows = finder.concat(top.map(item)), inTop = top.some(function (t) { return t.id === currentId; });
+        lists.forEach(function (l) {
+            if (lists.length > 1 && l.name) rows.push({ header: l.name });
+            if (all.length <= 40) { rows = rows.concat(l.cats.map(item)); return; }
+            var groups = [], by = {}, curGroup = null;
+            l.cats.forEach(function (c) {
+                var g = c.grp || "";
+                if (!by[g]) { by[g] = { id: g, name: D.groupLabel ? D.groupLabel(g) : g && S && S.groupName ? S.groupName(g) : T("Other Categories"), cats: [] }; groups.push(by[g]); }
+                by[g].cats.push(c);
+                if (c.id === currentId) curGroup = g;
+            });
+            var other = by[""];
+            if (other) { groups.splice(groups.indexOf(other), 1); groups.push(other); }    // the categories of no country last
+            rows = rows.concat(groups.map(function (g) {
+                return { label: g.name + "  ·  " + g.cats.length, check: g.id === curGroup, focus: g.id === curGroup && !inTop,
+                         run: function () { TV.menu(g.name, g.cats.map(item)); } };
+            }));
         });
-        var other = by[""];
-        if (other) { groups.splice(groups.indexOf(other), 1); groups.push(other); }    // the categories of no country last
-        TV.menu(title || T("Category"), finder.concat(top.map(item)).concat(groups.map(function (g) {
-            return { label: g.name + "  ·  " + g.cats.length, check: g.id === curGroup, focus: g.id === curGroup && top.every(function (t) { return t.id !== currentId; }),
-                     run: function () { TV.menu(g.name, g.cats.map(item)); } };
-        })));
+        TV.menu(title || T("Category"), rows);
+    }
+    /* (3.4) The name of a playlist in a row of categories, before its own (each time the playlist changes along the row);
+       none when they all come from the same one. Live TV's, and the provider's categories in Movies and Series */
+    function severalLists(list) { var f = ""; return list.some(function (c) { if (!c.srcName) return false; if (!f) f = c.srcName; return c.srcName !== f; }); }
+    function listMarks(list) {
+        var on = severalLists(list), last = "";
+        return function (c) {
+            if (!on || !c.srcName || c.srcName === last) return null;
+            last = c.srcName;
+            return el("div", "chips__src", esc(last));
+        };
     }
     /* (2.0) The chips made again only when what they show changed (coming back to Live TV made them all again) */
     var chipsSig = "";
     function buildChips() {
-        var sig = cats.map(function (c) { return c.id + ":" + c.count + ":" + c.name + (isPinned(c) ? ":p" : ""); }).join("|");
+        var sig = cats.map(function (c) { return c.id + ":" + c.count + ":" + c.name + ":" + (c.srcName || "") + (isPinned(c) ? ":p" : ""); }).join("|");
         if (sig === chipsSig && chipEls.length) return;
         chipsSig = sig;
         chipStrip.innerHTML = "";
@@ -150,7 +170,10 @@
         lensEl = el("div", "chip chip--lens", TV.icon("search", 24));
         chipStrip.appendChild(lensEl);
         lens = false;
+        var mark = listMarks(cats);
         chipEls = cats.map(function (c) {
+            var from = mark(c);
+            if (from) chipStrip.appendChild(from);
             var icon = c.id === "fav" ? TV.icon("star", 22) + "&nbsp;&nbsp;" : c.id === "pick" ? TV.icon("list", 22) + "&nbsp;&nbsp;" : c.mine || c.own ? TV.icon("tv", 22) + "&nbsp;&nbsp;" :
                        isPinned(c) ? TV.icon("pin", 22) + "&nbsp;&nbsp;" : "";
             var e = el("div", "chip", icon + (c.tag ? "<span class='lrow__flag'>" + esc(c.tag) + "</span>" : "") + esc(c.name) + (c.count ? "<span class='chip__n'>" + c.count + "</span>" : ""));
@@ -1221,7 +1244,7 @@
         stageTap: stageTap, current: current, playingNow: function () { return playing; }, play: function (ch, ctx) { fullScreen(ch, ctx); }, findNumber: findNumber, playChannel: function (ch, rect, url, more) { playChannel(ch, rect, url, more); },
         // (2.3) js/sports.js: the channel behind its banner stopped (not one you watch)
         stopped: function () { if (!TV.osd.playing()) { clearTimeout(previewTimer); playing = null; markPlaying(); } },          // (2.5) js/guide.js stopped it, or the sleep timer (js/osd.js)
-        release: function () { if (quiet && playing === quiet && !TV.osd.playing()) { TV.player.stop(); playing = null; markPlaying(); } quiet = null; }, pickCategory: pickCategory, guideMenu: guideMenu,
+        release: function () { if (quiet && playing === quiet && !TV.osd.playing()) { TV.player.stop(); playing = null; markPlaying(); } quiet = null; }, pickCategory: pickCategory, listMarks: listMarks, severalLists: severalLists, guideMenu: guideMenu,
         // (3.1, #200) js/ownedit.js: one of Your Channels came or went (a season, a theme found, one made)
         regroup: function (changed) { if (!built || !visible || !changed()) return; var c = cats[catIndex], x = cards.current(); afterGroups(); if (c && c.own) loadCategory(x && x.id); },
         recall: recall, categories: function () { if (!built || !visible) return false; chooseCategory(); return true; }, catFavItem: catFavItem };          // (2.4) the Guide's category held: all its channels in Favorites

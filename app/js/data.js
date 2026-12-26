@@ -1645,6 +1645,34 @@
             });
         }
     }
+    /* (3.4, reports #401 #440) The saved copies no list shows took the room of the ones that are: a playlist deleted on
+       another screen (js/account.js takes it out of the list only) left its copy here for good, and one turned off keeps
+       its own. The storage full, the playlist you watch was never saved, and came whole from the provider at each start.
+       The copies of the ones gone go after each start; full: also those of the ones turned off, once a catalog finds no
+       room (turned on again, it is read from the provider: readSaved). Promise of how many went. */
+    function spareCopies(full) {
+        return Promise.all(["cat:", "catm:", "cats:"].map(TV.idb.names)).then(function (l) {
+            var list = TV.load("sources", null), by = {}, ids = {}, listed = false, gone = [], off = [];
+            if (!Array.isArray(list) || !list.length) return 0;          // no playlist at all: maybe a list not read, nothing touched
+            list.forEach(function (s) { if (s && s.id) by[s.id] = s; });
+            l.forEach(function (keys) { keys.forEach(function (k) { listed = true; ids[k.replace(/^cat[ms]?:/, "").replace(/\/.*$/, "")] = 1; }); });
+            Object.keys(listed ? ids : by).forEach(function (id) {
+                if (saving[id]) return;
+                if (!by[id]) { if (!cats[id]) gone.push(id); }
+                else if (full && by[id].off) off.push(id);
+            });
+            if (!gone.length && !off.length) return 0;
+            return Promise.all(gone.concat(off).map(function (id) {
+                if (by[id]) delete cats[id];                             // as after a start: a playlist turned off is not in memory
+                return Promise.all([TV.idb.del("cat:" + id), dropVod("catm:" + id), dropVod("cats:" + id), by[id] ? null : TV.idb.del("epg:" + id)]);
+            })).then(function () {
+                if (gone.length) TV.log("saved copies of " + gone.length + " playlists that are gone: removed");
+                if (off.length) TV.log("storage full: the saved copies of " + off.length + " playlists turned off removed (read from the provider when turned on again)");
+                return gone.length + off.length;
+            });
+        });
+    }
+    TV.idb.spare = function () { return spareCopies(true); };
     /* (2.1, #84) A saved catalog is read in two steps: its head and its channels (a moment), then its movies and series.
        A big Stalker portal's 155,000 movies and 41,000 series took more than 20 s to read on an LG UR7500: boot.js took
        the update for a broken one and went back to the version installed, and installed by hand it sat on the APL TV
@@ -1755,6 +1783,7 @@
                 var bb = TV.blackbox && TV.blackbox.prev, quick = !!(bb && bb.v === 1 && bb.shown && !bb.end && bb.at && bb.started && bb.at - bb.started < 5 * 60000);
                 if (partial.length && quick) { TV.log("movies and series: not loaded again (" + partial.length + "): APL TV stopped soon after its last start"); partial = []; }
                 setTimeout(resaveOld, 30000);
+                spareCopies(false).then(null, function () {});
                 if (partial.length) setTimeout(function () {
                     TV.log("movies and series: loading again in the background (" + partial.length + ")");
                     sequence(partial, function (s) { return loadSource(s, function () {}).catch(function (e) { TV.log("background " + s.name + ": " + e.message); }); }).then(rebuild);

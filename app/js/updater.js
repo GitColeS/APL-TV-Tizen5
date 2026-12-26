@@ -381,7 +381,7 @@
        our own MP2 decoder is in the app since 2.4.2, and nothing told it was the app. APP_LAST: the last version that changed
        the app itself, offered quietly in Settings > Updates; and said (crash report #432: a TCL with the app of 2.5.9, four
        stops in a day) after a freeze, since that version no longer makes Android wait for the device's storage. */
-    var APP_MIN = "2.5.7", APP_LAST = "3.1.0";
+    var APP_MIN = "2.5.7", APP_LAST = "3.4.0";
     function appBelow(v) { return TV.ANDROID && !TV.IOS && !store() && !!U.installed && U.cmp(U.installed, v) < 0; }
     function newerApp() { return appBelow(APP_LAST); }
     function oldApp() { return appBelow(APP_MIN) || newerApp() && !!TV.crash && TV.crash.froze(); }

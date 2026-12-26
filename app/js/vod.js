@@ -333,7 +333,10 @@
             lensEl = el("div", "chip chip--lens", TV.icon("search", 26));
             chipStrip.appendChild(lensEl);
             lens = false;
+            var mark = TV.live.listMarks(chips);
             chipEls = chips.map(function (c) {
+                var from = mark(c);
+                if (from) chipStrip.appendChild(from);
                 var e = el("div", "chip" + ((c.id === "sort" && sort !== "default") || (c.id === "filter" && filterOn()) ? " is-on" : ""),
                     (c.id === "together" ? TV.icon(TV.supporter() ? "thumbsUp" : "lock", 24) + "&nbsp;&nbsp;" : c.id === "sort" ? TV.icon("sort", 24) + "&nbsp;&nbsp;" : c.id === "genres" ? TV.icon("list", 24) + "&nbsp;&nbsp;" : c.id === "filter" ? TV.icon("quality", 24) + "&nbsp;&nbsp;" : c.id === "store" ? TV.icon(TV.store3d.icon(), 24) + "&nbsp;&nbsp;" : "") +
                     (c.tag ? "<span class='lrow__flag'>" + esc(c.tag) + "</span>" : "") + esc(c.name));
@@ -348,7 +351,7 @@
         function provChips() {
             var cat = D.catalog(), adult = TV.pref("showAdult");
             return (cat ? cat[key].cats : []).filter(function (c) { return c.name && (adult || !c.adult) && !c.off && !D.catNameHidden(c.name) && c.count !== 0; })
-                .slice(0, 150).map(function (c) { return { id: c.id, name: c.name, tag: c.tag, prov: true }; });
+                .slice(0, 150).map(function (c) { return { id: c.id, name: c.name, tag: c.tag, srcName: c.srcName, prov: true }; });
         }
         function provHas(id) { for (var i = 0; i < chips.length; i++) if (chips[i].prov && chips[i].id === id) return true; return catMode() !== "apl" && provChips().some(function (c) { return c.id === id; }); }
         function chipOf(id) { for (var i = 0; i < chips.length; i++) if (chips[i].id === id) return i; return -1; }

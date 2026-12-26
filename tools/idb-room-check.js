@@ -198,6 +198,30 @@ async function fill(app, from, n, keep) {
         ok(idb.bytesNow() <= 3e6, "the store within its 3 MB");
     }
 
+    console.log("4. (3.4, reports #401 #440) the store full of catalogs: the copies no list shows go for the one being saved");
+    {
+        const idb = fakeIDB(4e6), app = start(idb, { quota: 4e6 });
+        ok(await app.idb.set("catm:old/0", { rows: "o".repeat(2e6) }) === true, "the copy of a playlist turned off saved");
+        const names = await app.idb.names("catm:");
+        ok(names.length === 1 && names[0] === "catm:old/0", "its key listed: " + names.join(", "));
+        let asked = 0;
+        app.idb.spare = () => { asked++; return app.idb.drop("catm:old/").then(() => 1); };
+        await app.TV.storageRoom();
+        ok(await app.idb.set("catm:new/0", { rows: "n".repeat(3e6) }) === true && idb.data.has("catm:new/0") && !idb.data.has("catm:old/0"), "the catalog saved in its place");
+        ok(asked === 1, "asked once");
+        ok(app.logs.some((l) => /storage full:.*the screen gives 4 MB in all/.test(l)), "the screen's room in the log");
+        app.clock.t += 61000;
+        await app.idb.set("meta:v5:movie:a", page(1)); await app.idb.set("meta:v5:movie:big", { o: "m".repeat(1.5e5) });
+        app.idb.spare = () => { asked++; return Promise.reject(new Error("no")); };
+        const n0 = asked;
+        ok(await app.idb.set("catm:new/1", { rows: "n".repeat(3e6) }) === false && asked === n0 + 1, "nothing to give: the write refused, no loop");
+        idb.put("x", "x".repeat(4e6 - idb.bytesNow() - 60));
+        app.clock.t += 61000;
+        const n1 = asked;
+        await app.idb.set("meta:v5:movie:b", page(2));
+        ok(asked === n1, "a title page refused never costs a playlist its copy");
+    }
+
     console.log("\n" + (fails ? fails + " of " + checks + " checks FAILED" : "all " + checks + " checks passed"));
     process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });

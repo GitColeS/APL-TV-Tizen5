@@ -89,8 +89,8 @@ html.bm-on .toast { bottom: 150px; }
 .no-gap .guide__cat > .dot { margin-left: calc(14px + 14px); }
 .no-gap .guide__meta > * + * { margin-left: 14px; }
 .no-gap .guide__meta > .dot { margin-left: calc(14px + 14px); }
-.no-gap .grow__ch > * + * { margin-left: 14px; }
-.no-gap .grow__ch > .dot { margin-left: calc(14px + 14px); }
+.no-gap .grow__ch > * + * { margin-left: 10px; }
+.no-gap .grow__ch > .dot { margin-left: calc(14px + 10px); }
 .no-gap .vod__chipstrip > * + * { margin-left: 16px; }
 .no-gap .vod__chipstrip > .dot { margin-left: calc(14px + 16px); }
 .no-gap .detail__btns > * + * { margin-left: 22px; }
@@ -320,7 +320,7 @@ html.has-tx .live__desc { font-size: calc(23px * var(--tx, 1)); }
 html.has-tx .live__next { font-size: calc(22px * var(--tx, 1)); }
 html.has-tx .guide__meta { font-size: calc(23px * var(--tx, 1)); }
 html.has-tx .guide__desc { font-size: calc(23px * var(--tx, 1)); }
-html.has-tx .grow__name { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .grow__name { font-size: calc(20px * var(--tx, 1)); }
 html.has-tx .gcell__t { font-size: calc(22px * var(--tx, 1)); }
 html.has-tx .gcell__h { font-size: calc(18px * var(--tx, 1)); }
 html.has-tx .detail__meta { font-size: calc(25px * var(--tx, 1)); }

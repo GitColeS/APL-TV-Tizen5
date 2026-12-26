@@ -351,7 +351,7 @@
             var bb = TV.blackbox;
             if (bb && bb.ready) bb.ready.then(function () { look(then); }, function () { look(then); }); else look(then);
         },
-        // (3.4, crash report #432) it stopped answering last time, on screen (js/updater.js oldApp)
+        // (3.4, crash reports #432 #437) it stopped answering last time, or keeps closing (js/updater.js oldApp)
         froze: function () { return froze; },
         relay: relay,
         mask: mask
@@ -361,7 +361,8 @@
         var r = null;
         try { r = last(); } catch (e) { TV.log("crash check: " + e.message); }
         if (!r) { then(); return; }
-        froze = r.why === "it stopped answering";
+        // (3.4, crash report #437) or closed three times or more in a day: a Mi Box with the app of 2.5.9, five times
+        froze = r.why === "it stopped answering" || (TV.load("stops", null) || []).filter(function (t) { return Date.now() - t < 86400000; }).length >= 3;
         TV.log("the last session stopped on screen (" + r.kind + (r.why ? ", " + r.why : "") + ", " + Math.round(r.upFor / 60) + " min after its start)");
         // Android closed it for memory, on a TV with little of it, Light Mode turned off (a crash report: 3 times in a row)
         if (r.kind === "memory" && TV.ANDROID && (TV.LOW_RAM || TV.AUTO_LIGHT) && !TV.SMALL) setTimeout(function () { TV.toast(T("Android closed APL TV to free memory. Light Mode (Settings > Display) keeps it open on this TV."), true); }, 8000);

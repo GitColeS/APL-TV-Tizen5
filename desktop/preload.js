@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld("APLDesktop", {
     fullscreen: (on) => ipcRenderer.send("apl:fullscreen", on),
     minimize: () => ipcRenderer.send("apl:minimize"),
     copy: (text) => ipcRenderer.send("apl:copy", String(text)),
+    // (3.4) the text the computer has copied, for the Paste key (keyboard.js), and the words of a text field's right click
+    paste: () => ipcRenderer.sendSync("apl:paste"),
+    editWords: (w) => ipcRenderer.send("apl:edit-words", (Array.isArray(w) ? w : []).slice(0, 4).map((x) => String(x || "").slice(0, 40))),
     // (2.1) the name a server's streams are asked with ("" = APL TV's own again), js/player.js deskUa
     // (3.4, #221) why a video's server gives nothing (js/player.js deskWhy, certs.js)
     why: (url) => ipcRenderer.invoke("apl:why", String(url || "")),

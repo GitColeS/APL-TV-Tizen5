@@ -57,6 +57,7 @@
             case "external": if (global.TV && TV.external) TV.external.back(a); break;        // (2.4, #96) back from another player
             case "videostall": if (global.TV && TV.player && TV.player.onVideoStall) TV.player.onVideoStall(a); break;
             case "mverror": if (global.TV && TV.multiview && TV.multiview.tileError && a) TV.multiview.tileError(a.i, a.why); break;    // (2.0) Tiles.java
+            case "syspip": if (global.TV && TV.osd && TV.osd.sysPip) TV.osd.sysPip(!!a); break;     // (3.4, #224) Pip.java: in Android's small window, or back
             case "memory": if (global.TV && TV.memoryLow) TV.memoryLow(a); break;     // (2.0.1) MainActivity.onTrimMemory
             // (2.1.3) the video's decoder and tunneling (Player.java decoderSaid): for the crash reports
             case "decoder": if (global.TV && TV.player && TV.player.onDecoder && a) TV.player.onDecoder(a.name); if (global.TV && TV.log && a) TV.log("video decoder: " + a.name + (a.kind ? " (" + a.kind + ")" : "") + ", tunneling " + a.tunnel + (a.ms ? ", ready in " + a.ms + " ms" : "")); break;

@@ -76,6 +76,7 @@ final class Player {
         void again() { invalidate(); }
     }
     private com.knikt.apltv.mp2.Mp2Guard guard;
+    private SoundLevel loud;                     // (3.4, #152) how loud the stream's own sound is
     private WebView web;
     private String url = null;
     private boolean prepared = false, wantPlay = false, suspended = false, wasPlaying = false;
@@ -121,6 +122,7 @@ final class Player {
     static final class SyncedRenderers extends DefaultRenderersFactory {
         // (2.4.2, #152) a device MP2 decoder that gives no sound: left out, or listened to (mp2/Mp2Guard.java)
         final com.knikt.apltv.mp2.Mp2Guard guard = new com.knikt.apltv.mp2.Mp2Guard();
+        final SoundLevel loud = new SoundLevel();          // (3.4, #152)
         SyncedRenderers(android.content.Context c) { super(c); com.knikt.apltv.mp2.Mp2Guard.load(c); VideoGuard.load(c); }
         // (2.5.7, crash report #370) the picture: as ExoPlayer does, without a chip's decoder on the small old films it fails on
         @Override protected void buildVideoRenderers(android.content.Context c, int mode, androidx.media3.exoplayer.mediacodec.MediaCodecSelector sel, boolean fallback,
@@ -153,11 +155,11 @@ final class Player {
                 }
                 // (2.4.2, #152) the sound as the decoders give it: the MP2 guard hears whether it is only silence
                 @Override public void configure(Format f, int size, int[] channels) throws androidx.media3.exoplayer.audio.AudioSink.ConfigurationException {
-                    guard.configured(f);
+                    guard.configured(f); loud.configured(f);
                     super.configure(f, size, channels);
                 }
                 @Override public boolean handleBuffer(java.nio.ByteBuffer b, long ptsUs, int units) throws androidx.media3.exoplayer.audio.AudioSink.InitializationException, androidx.media3.exoplayer.audio.AudioSink.WriteException {
-                    guard.pcm(b, ptsUs);
+                    guard.pcm(b, ptsUs); loud.pcm(b, ptsUs);
                     return super.handleBuffer(b, ptsUs, units);
                 }
                 @Override public void flush() { guard.flushed(); super.flush(); }
@@ -229,7 +231,7 @@ final class Player {
         Cushion load = new Cushion(bufferBytes);
         meter = new DefaultBandwidthMeter.Builder(act).build();
         SyncedRenderers renderers = new SyncedRenderers(act);
-        guard = renderers.guard;
+        guard = renderers.guard; loud = renderers.loud;
         exo = new ExoPlayer.Builder(act, renderers.setEnableDecoderFallback(true))
             .setTrackSelector(selector)
             .setBandwidthMeter(meter)
@@ -288,7 +290,7 @@ final class Player {
                 } else if (s == androidx.media3.common.Player.STATE_ENDED) event("ended", null);
             }
             @Override public void onPlayerError(PlaybackException e) {
-                if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && focus != null) { exo.seekToDefaultPosition(); exo.prepare(); return; }
+                if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && always) { exo.seekToDefaultPosition(); exo.prepare(); return; }
                 if (mp2Rescue(e) || videoRescue(e) || rescue(e)) return;
                 // (2.4) the server's answer too (403, 458, 509...): the page tells a refusal from a missing film
                 String code = "";
@@ -415,7 +417,7 @@ final class Player {
             // (2.4) this video's start, its frame rate (Match Frame Rate), its 4K refusal and its format rescue
             openAt = android.os.SystemClock.elapsedRealtime(); firstFrameAt = 0; rebuffers = 0; highestOnce = false;
             rescued = false; rescuedAs = ""; uhdSaid = false; rateWanted = true; ptsN = 0;
-            guard.newVideo(); picture.newVideo(); audioTold = "";              // (2.4.2, #152)
+            guard.newVideo(); loud.newVideo(); picture.newVideo(); audioTold = "";              // (2.4.2, #152)
             ui.removeCallbacks(rateBack);
             DefaultTrackSelector.Parameters.Builder pb = selector.buildUponParameters().setForceHighestSupportedBitrate(false).clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setTunnelingEnabled(tunnel);
             if (noUhd) pb.setMaxVideoSize(1920, 1088).setExceedVideoConstraintsIfNecessary(false);
@@ -499,9 +501,26 @@ final class Player {
     private boolean quiet = false;               // the multiview, silent since another app plays: until someone acts in it
     private Runnable tellPause;
     private Tiles others;
-    void soundFocus(Runnable tellPause, Tiles others) {
-        this.tellPause = tellPause; this.others = others;
+    void shareWith(Runnable tellPause, Tiles others) { this.tellPause = tellPause; this.others = others; }
+    private boolean always = false;
+    void soundFocus() {
+        always = true;
         others.changed = () -> { quiet = false; soundCheck(); };
+        listen();
+    }
+    /* (3.4, #224) in Android's small window over another app (Pip.java): one of the two sounds at a time, on every version */
+    void shareSound(boolean on) {
+        if (always || others == null) return;
+        if (on && focus == null) { listen(); soundCheck(); }
+        else if (!on && focus != null) { focus.drop(); focus = null; waiting = false; quiet = false; if (level != 1f) setLevel(1f); }
+    }
+    boolean running() {
+        if (exo == null || url == null || !exo.getPlayWhenReady()) return false;
+        int s = exo.getPlaybackState();
+        return s != androidx.media3.common.Player.STATE_IDLE && s != androidx.media3.common.Player.STATE_ENDED;
+    }
+    boolean hasPicture() { return exo != null && exo.getVideoFormat() != null; }           // (a radio: no window)
+    private void listen() {
         focus = new SoundFocus(act, new SoundFocus.Ear() {
             @Override public void level(float f) { setLevel(f); }
             @Override public void moment(boolean on) {
@@ -515,7 +534,7 @@ final class Player {
                 // the page's own sound (a radio in place of the channel's) takes the focus, then turns this one off: not a loss
                 ui.postDelayed(() -> {
                     if (heard()) stopForOthers();
-                    else if (others.heard()) { quiet = true; focus.forget(); }
+                    else if (others.heard()) { quiet = true; if (focus != null) focus.forget(); }
                     else { waiting = false; setLevel(1f); }
                 }, 700);
             }
@@ -680,6 +699,9 @@ final class Player {
     private void mp2Tick() {
         long now = android.os.SystemClock.elapsedRealtime(), dt = mp2TickAt == 0 ? 0 : Math.min(1000, now - mp2TickAt);
         mp2TickAt = now;
+        Format af = exo.getAudioFormat();
+        String said = af == null ? null : loud.tick(exo.isPlaying(), dt, describe(af) + (af.sampleRate > 0 ? " " + af.sampleRate + " Hz" : "") + ", decoder " + (guard.decoderName().isEmpty() ? "?" : guard.decoderName()));
+        if (said != null) log(said);
         String r = guard.tick(exo.isPlaying(), dt);
         if (r == null) return;
         if (r.startsWith("switch: ")) {
@@ -994,6 +1016,8 @@ final class Player {
                 if (a.channelCount > 0) o.put("channels", a.channelCount);
                 if (a.sampleRate > 0) o.put("rate", a.sampleRate);
                 if (a.bitrate > 0) o.put("abitrate", a.bitrate);
+                Integer db = loud.now();                 // (3.4, #152)
+                if (db != null) o.put("level", db);
             }
             if (meter != null) o.put("bandwidth", meter.getBitrateEstimate());
             o.put("buffered", exo.getTotalBufferedDuration() / 1000.0);
@@ -1070,7 +1094,7 @@ final class Player {
     /* (2.5.7) Amazon's version: out of the screen, the decoders go back to the device (Fire TV's rules, 1.3), and the video
        is read again from the same place on return; a channel whose place is gone by then starts at live (onPlayerError) */
     private boolean gone = false;
-    private void letGo() { if (focus != null && exo.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE) { gone = true; exo.stop(); } }
+    private void letGo() { if (always && exo.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE) { gone = true; exo.stop(); } }
     private void takeBack() { if (gone && url != null) exo.prepare(); gone = false; }
     void restore() { ui.post(() -> { if (exo == null || !suspended) return; suspended = false; takeBack(); if (wasPlaying) exo.setPlayWhenReady(true); }); }
     void release() { ui.removeCallbacks(ticker); if (focus != null) focus.drop(); if (exo != null) { exo.release(); exo = null; } }

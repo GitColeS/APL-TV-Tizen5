@@ -519,6 +519,8 @@
         if (e.target && e.target.closest && e.target.closest(".home__sound.is-on") && TV.homeSound) { e.preventDefault(); e.stopPropagation(); down = null; TV.homeSound(); return; }
         // a screen that answers the finger itself (the movie player: js/osd.js)
         if (e.target && e.target.closest && e.target.closest("[data-own-touch]")) { down = null; return; }
+        // (3.4, a mail) a text field: its own right click (Paste), not Back
+        if (e.button === 2 && isField(e.target)) { down = null; return; }
         if (e.button === 2) {
             e.preventDefault();
             // (2.0) a right click on a channel, a title, a programme or an episode: its menu, as OK held (what a
@@ -650,7 +652,7 @@
         bringFocus(d.item, function () { tap(K.OK); });
     }, true);
     global.addEventListener("pointercancel", function (e) { var d = down; down = null; clearTimeout(holdTimer); unpress(d); if (d && d.slide) edgeEnd(d, TV.along(e.clientX), true); if (d && d.bar) TV.shell.lensDrop(false); if (d && d.drag) letGo(d.drag); }, true);
-    global.addEventListener("contextmenu", function (e) { e.preventDefault(); }, true);
+    global.addEventListener("contextmenu", function (e) { if (!isField(e.target)) e.preventDefault(); }, true);
 
     /* A mouse wheel or a touchpad (a Steam Deck's left trackpad): the list under the pointer glides to where the wheel
        sends it (a step of the wheel is no jump); elsewhere, the arrows */

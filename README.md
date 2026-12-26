@@ -66,6 +66,8 @@ Then add your playlist: on a TV, APL TV shows a QR code and you type your link o
 - **Ask APL TV** in your own words, **find a scene** from a line you remember, **learn a language** with your series.
 - **Real Liquid Glass on iPhone** (iOS 26): the bar, Search and Back are Apple's own glass.
 - **For match days**: Stadium Mode (goal alerts that wait for your picture, lights in your team's colors), the radio's commentary over the picture, and Couch Cup, a predictions league between friends.
+- **Leave the app, keep the video**: on Android phones and tablets, your channel, movie or episode goes on in Android's small window, with its subtitles.
+- **Several playlists, easier to tell apart**: each one's name comes before its categories in Live TV, Movies, Series and the Guide.
 - **Better playback**: quality marks beside the title, preview pictures when you move in a movie, a volume for each channel, Night Mode, Sharper Picture.
 - **Simplified Chinese**; **Arabic**, from right to left everywhere; profile pictures; categories of its own for each profile; about 60 more streaming services found in your playlists.
 - **On every screen**: TVs, iPhone, iPad, Android phones and tablets, Windows (it now updates itself), Mac, Linux, the Steam Deck and [APL TV Web](http://web.aplsuite.com), with an optional APL TV account that keeps your profiles, Continue Watching and My List in step, encrypted on your screen first.

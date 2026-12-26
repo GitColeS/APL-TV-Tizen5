@@ -1186,7 +1186,7 @@ html.is-portrait { --lvh: calc(var(--pw, 760px) * 0.5625); }            /* the c
 .is-portrait .guide__grid { left: calc(20px + var(--safe-left, 0px)); top: 380px; width: calc(var(--pw, 760px) - 40px - var(--safe-left, 0px) - var(--safe-right, 0px)); height: calc(100vh - 284px - var(--safe-top, 0px) - var(--bar-room)); }
 .is-portrait .guide__ruler, .is-portrait .grow__progs { left: 176px; }
 .is-portrait .grow__ch { width: 166px; padding: 0 10px; justify-content: center; }
-.is-portrait .grow__num, .is-portrait .grow__name { display: none; }
+.is-portrait .grow__txt { display: none; }
 .is-portrait .grow__logo { width: 130px; height: 60px; font-size: 19px; }
 .is-portrait .gcell { padding: 0 14px; }
 .is-portrait .gcell__t { font-size: 21px; }
@@ -1368,6 +1368,8 @@ html.is-wide { --lvw: calc((var(--pw) - var(--safe-left, 0px) - var(--safe-right
 .pip { position: fixed; z-index: 38; display: none; border-radius: 14px; pointer-events: auto;
        box-shadow: 0 0 0 7px #07080c, 0 0 0 9px rgba(255,255,255,0.26), 0 26px 70px rgba(0,0,0,0.65); }
 .pip.is-on { display: block; }
+/* (3.4, #224) Android's small window (Pip.java): the picture and its subtitles, nothing else of the page */
+body.is-syspip > *:not(#osd):not(#av), body.is-syspip #osd > *:not(.osd__subs) { opacity: 0 !important; transition: none !important; }
 .pip__bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 44px 22px 16px; border-radius: 0 0 14px 14px;
             background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.8)); opacity: 0; transition: opacity 300ms ease; }
 .pip.is-told .pip__bar, .pip.is-paused .pip__bar { opacity: 1; }
@@ -1742,6 +1744,7 @@ html .is-ph .srow.is-editing .srow__value, html.is-phone.is-touch .is-ph .srow.i
 .is-ph .srow__desc { font-size: 21px; line-height: 1.32; color: rgba(235,235,245,0.55); white-space: pre-line; overflow-wrap: break-word; word-wrap: break-word;
                      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .is-ph .srow__value { min-width: 0; max-width: none; font-size: 25px; line-height: 1.2; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-ph .srow__value.is-two { white-space: pre-line; }
 .is-ph .srow__acc { display: flex; align-items: center; }
 .is-ph .srow--action .srow__label { color: var(--blue, #0a84ff); font-weight: 600; }
 .is-ph .srow--danger .srow__label { color: #ff453a; }

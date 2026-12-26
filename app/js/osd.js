@@ -255,7 +255,7 @@
         tickClock(); tickStay(); clearInterval(clockTimer);
         var ticks = 0;
         clockTimer = setInterval(function () {
-            tickStay();
+            tickStay(); sysTell();
             if (mode === "vod" && vod && !pip) { checkNextCard(); checkSkip(); checkPause(); if (TV.opinions) TV.opinions.tick(vod, root, (segOf("credits") || {}).start || 0); }          // (3.0) js/opinions.js
             if (pop && pop.kind === "info") refreshPop();
             watchQualities();
@@ -283,6 +283,7 @@
         if (pip) pipOff();
         vodOpts = null;
         TV.popNav(screen);
+        sysTell(); sysOver();
         TV.toastRoom();                                    // a message still there: back to its usual place
     }
 
@@ -1015,6 +1016,8 @@
         row(T("Video Format"), [codecName(s.vcodec), s.hdr || ""].filter(Boolean).join(" · "));
         row(T("Video Bitrate"), +s.vbitrate > 0 ? mbps(s.vbitrate) : "");
         row(T("Sound"), [codecName(s.acodec), chName(s.channels), +s.rate ? (s.rate >= 1000 ? Math.round(s.rate / 100) / 10 : s.rate) + " kHz" : "", +s.abitrate > 0 ? mbps(s.abitrate) : ""].filter(Boolean).join(" · "));
+        // (3.4, #152) Android (SoundLevel.java): no sound in the room, is it the stream or what comes after?
+        row(T("Sound Level"), s.level === undefined ? "" : s.level < -900 ? T("Silent: this stream sends no sound") : s.level + " dB");
         row(T("Connection Speed"), +s.bandwidth > 0 ? mbps(s.bandwidth) : "");
         row(T("Buffer"), s.buffered !== undefined && s.buffered >= 0 ? T("{n} s ahead", { n: Math.round(s.buffered) }) : "");
         row(T("Dropped Frames"), s.dropped !== undefined ? String(s.dropped) + (s.frames ? " / " + s.frames : "") : "");
@@ -1204,7 +1207,7 @@
         out.push("audio");
         if (hasQuality()) out.push("quality");
         out.push("picture");
-        if (pipCan()) out.push("pip");                       // (2.4, #142) from Live TV and the Guide too
+        if (pipCan() || sysCan()) out.push("pip");           // (2.4, #142) from Live TV and the Guide too
         if (startOverOf()) out.push("startover");            // (#207) its button too, it was only in the menu
         if (progsCan()) out.push("progs");                   // (3.2, #218) this channel's programmes, its replay
         out = out.concat(extraIds("live"));
@@ -1216,7 +1219,7 @@
     }
     /* (2.0) "more": the player's menu (the remote's OK held: Playback Speed, Watch Together, Sleep Timer, the episode
        before, Favorites, Record…). A mouse and a finger had no way to it: a right click is Back, a finger held is 2×. */
-    function vodIcons() { return ["subs", "audio"].concat(hasQuality() ? ["quality"] : [], ["picture"], pipCan() ? ["pip"] : [], extraIds("vod", true), ["info"], TOUCHY ? ["more"] : []); }
+    function vodIcons() { return ["subs", "audio"].concat(hasQuality() ? ["quality"] : [], ["picture"], pipCan() || sysCan() ? ["pip"] : [], extraIds("vod", true), ["info"], TOUCHY ? ["more"] : []); }
     function drawLive() {
         if (!ch) return;
         var n = TV.epg.now(ch), cur = n && n.cur, next = n && n.next, logo = el("div", "osd__logo");
@@ -1428,7 +1431,7 @@
         // (2.5) this channel's own volume, kept for it (js/audiofx.js; only where the player can: not Samsung's, not LG's)
         if (TV.audiofx && TV.audiofx.volumeShown()) items.push(TV.audiofx.volumeItem(ch, drawLive));
         if (hasQuality()) items.push({ label: qLabel(), icon: "quality", run: function () { openPop("quality"); } });
-        if (pipCan()) items.push({ label: T("Picture in Picture"), icon: "pip", run: function () { pipStart(); } });
+        if (pipCan() || sysCan()) items.push({ label: T("Picture in Picture"), icon: "pip", run: function () { (sysCan() ? sysStart : pipStart)(); } });
         items = items.concat(extraItems("live"));
         items.push({ label: T("Stream Info"), icon: "info", run: function () { openPop("info"); } });
         // (2.3) js/party.js: a channel watched together, each on the same channel of their own playlists; js/friends.js
@@ -2310,7 +2313,7 @@
                 }));
             } });
         }
-        if (pipCan()) items.push({ label: T("Picture in Picture"), icon: "pip", run: function () { pipStart(); } });
+        if (pipCan() || sysCan()) items.push({ label: T("Picture in Picture"), icon: "pip", run: function () { (sysCan() ? sysStart : pipStart)(); } });
         // (2.0, n°7) js/party.js: friends watch it at the same moment, each from their own playlists
         if (TV.party && vod && vod.item && (vod.item.kind === "movie" || vod.item.kind === "series") && !/^(rec|replay):/.test(String(vod.item.id))) {
             items.push(TV.party.menuItem());
@@ -2457,6 +2460,32 @@
     /* (2.4) Stop on the corner: the video stops. A channel sent there from Live TV or the Guide went on playing behind
        their page, at the corner's size and without its frame (their own close keeps a channel on, js/live.js) */
     function pipEnd() { if (!pip) return; if (mode === "live") TV.player.stop(); finish(); }
+    /* (3.4, #224) A phone or a tablet with Android: its own small window over the other apps (Pip.java). Leaving APL TV while a
+       video plays full screen puts it there (Settings > Playback > Picture in Picture), and so does the player's
+       Picture in Picture button. The page is drawn small with the video, so its subtitles come along; all the rest of the
+       player steps aside meanwhile (is-syspip), and a video that ends there takes the window with it. An iPhone has its
+       own (Player.swift). */
+    var sys = { can: null, told: null, on: false };
+    function sysCan() {
+        if (sys.can === null) { var A = global.APLAndroid; try { sys.can = !!(TV.ANDROID && !TV.IOS && TV.PHONE && A && typeof A.sysPipCan === "function" && A.sysPipCan()); } catch (e) { sys.can = false; } }
+        return sys.can;
+    }
+    function sysTell() {
+        if (!sysCan()) return;
+        var may = open && !!TV.player.current() && !(TV.multiview && TV.multiview.isOpen()) && !(TV.matchview && TV.matchview.isOpen()) && (sys.on || TV.pref("leavePip") !== false);
+        if (may !== sys.told) { sys.told = may; try { global.APLAndroid.sysPipAuto(may); } catch (e) {} }
+    }
+    function sysStart() {
+        closePop(true); hideBar();
+        try { if (!global.APLAndroid.sysPipNow()) TV.toast(T("Allow Picture in Picture for APL TV in Android's settings."), true); } catch (e) {}
+    }
+    function sysPip(on) {
+        sys.on = on;
+        document.body.classList.toggle("is-syspip", on);
+        TV.log("Android's small window: " + (on ? "in" : "out"));
+        if (on && open) { closePop(true); hideBar(); }
+    }
+    function sysOver() { if (sys.on) setTimeout(function () { if (sys.on && !open) try { global.APLAndroid.sysPipEnd(); } catch (e) {} }, 1500); }
     /* (2.2) Settings › Playback › Back Keeps Playing (off by default): Back in the player sends the movie or channel into
        the corner, the pages usable beside it; ⏹ closes it. Not where the corner can't be (multiview, a phone). */
     function cornerOnBack() { return TV.pref("backToCorner") === true && pipCan(); }
@@ -2913,7 +2942,7 @@
         if (within(t, ".osd__skip")) { doSkip(); return; }
         if (within(t, ".osd__nextcard")) { goEpisode(vod.next); return; }
         var i = vb ? vb.icons.indexOf(within(t, ".pv__btn")) : -1;
-        if (i >= 0 && vb.kinds[i] === "pip") { pipStart(); return; }
+        if (i >= 0 && vb.kinds[i] === "pip") { (sysCan() ? sysStart : pipStart)(); return; }
         if (i >= 0 && vb.kinds[i] === "more") { zone = "icons"; iconIndex = i; drawVod(); vodMenu(); return; }
         if (i >= 0 && extraOf(vb.kinds[i])) { zone = "icons"; iconIndex = i; drawVod(); extraRun(vb.kinds[i]); return; }
         if (i >= 0) { zone = "icons"; iconIndex = i; drawVod(); openPop(vb.kinds[i] || "subs"); return; }
@@ -2989,7 +3018,7 @@
             if (simple()) { TV.simple.showList(); return; }             // (2.3) Simple TV: OK shows its channels
             if (mode === "live") {
                 if (prog) { progOk(); return; }
-                if (zone === "icons" && !root.classList.contains("has-list")) { var k = liveIcons()[iconIndex]; if (k === "golive") { zone = "live"; iconIndex = 0; tsCatchUp(); return; } if (k === "recall") { if (!tsAsk(K.PREV_CH)) { zone = "live"; iconIndex = 0; recall(); } return; } if (k === "ts") { if (tsh && tsh.paused) tsResume(); else tsPause(); drawLive(); return; } if (k === "pip") { pipStart(); return; } if (k === "more") { liveMenu(); return; } if (k === "startover") { startOver(); return; } if (k === "progs") { openProgs(); return; } if (extraRun(k)) return; if (k) openPop(k); return; }
+                if (zone === "icons" && !root.classList.contains("has-list")) { var k = liveIcons()[iconIndex]; if (k === "golive") { zone = "live"; iconIndex = 0; tsCatchUp(); return; } if (k === "recall") { if (!tsAsk(K.PREV_CH)) { zone = "live"; iconIndex = 0; recall(); } return; } if (k === "ts") { if (tsh && tsh.paused) tsResume(); else tsPause(); drawLive(); return; } if (k === "pip") { (sysCan() ? sysStart : pipStart)(); return; } if (k === "more") { liveMenu(); return; } if (k === "startover") { startOver(); return; } if (k === "progs") { openProgs(); return; } if (extraRun(k)) return; if (k) openPop(k); return; }
                 if (tsh && tsh.paused && !root.classList.contains("has-list")) { tsResume(); return; }
                 if (root.classList.contains("has-list")) {
                     var c = vlist.current();
@@ -3002,7 +3031,7 @@
             if (TV.opinions && TV.opinions.ok()) return;               // (3.0)
             if (zone === "next") { goEpisode(vod.next); return; }
             if (zone === "skip") { doSkip(); return; }                 // "Skip Intro" (IntroDB)
-            if (zone === "icons") { if (vb && vb.kinds[iconIndex] === "pip") { pipStart(); return; } if (vb && vb.kinds[iconIndex] === "more") { vodMenu(); return; } if (vb && extraRun(vb.kinds[iconIndex])) return; openPop((vb && vb.kinds[iconIndex]) || "subs"); return; }
+            if (zone === "icons") { if (vb && vb.kinds[iconIndex] === "pip") { (sysCan() ? sysStart : pipStart)(); return; } if (vb && vb.kinds[iconIndex] === "more") { vodMenu(); return; } if (vb && extraRun(vb.kinds[iconIndex])) return; openPop((vb && vb.kinds[iconIndex]) || "subs"); return; }
             if (zone === "tabs") {
                 var t = vb.tabDefs[tabIndex];
                 if (t && t.id === "said") { whatSaid(); zone = "track"; drawVod(); show(); }
@@ -3103,6 +3132,7 @@
         // (2.5) js/stadium.js: how long behind live this channel plays (a pause, a step back in it), in ms
         tsAgain: tsAgain,
         lateBy: function () { return open && mode === "live" && tsBehind() ? Math.max(0, Date.now() - tsNow() - (tsh.lag || 0)) : 0; },
+        sysPip: sysPip, sysCan: sysCan,                          // (3.4, #224) Android's small window
         pip: { on: function () { return pip; }, full: pipFull, end: pipEnd, title: pipTitle,
                // (2.2) APL Launcher's Home (js/app.js homeKey): into the corner when it can; false when it can't
                start: function () { pipStart(); return pip; } }

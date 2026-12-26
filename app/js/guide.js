@@ -120,9 +120,8 @@
             var chEl = el("div", "grow__ch" + (playingId === ch.id ? " is-current" : ""));
             var logo = el("div", "grow__logo");
             TV.logoBox(logo, ch);
-            chEl.appendChild(el("div", "grow__num", String(ch.num)));
             chEl.appendChild(logo);
-            chEl.appendChild(el("div", "grow__name", esc(ch.name)));
+            chEl.appendChild(el("div", "grow__txt", "<div class='grow__num'>" + esc(String(ch.num)) + "</div><div class='grow__name'>" + esc(ch.name) + "</div>"));
             r.appendChild(chEl);
             var pr = el("div", "grow__progs");
             cells[i] = [];
@@ -131,7 +130,7 @@
             progsOf(ch).forEach(function (p) {
                 var x = Math.max(0, xOf(p[0])), w = Math.min(GRID_W, xOf(p[1])) - x - 6;
                 if (w < 8) return;
-                var c = el("div", "gcell" + (p[4] ? " is-empty" : "") + (p[0] <= now && p[1] > now ? " is-now" : "") + (p[1] <= now ? " is-past" : "") + (w < 60 ? " is-tiny" : "") +
+                var c = el("div", "gcell" + (p[4] ? " is-empty" : "") + (p[0] <= now && p[1] > now ? " is-now" : "") + (p[1] <= now ? " is-past" : "") + (w < 60 ? " is-tiny" : w > 220 ? " is-two" : "") +
                                (since && !p[4] && !p[6] && p[1] <= now && p[0] > since ? " has-replay" : ""));
                 TV.start(c, x + "px"); c.style.width = w + "px";
                 c.innerHTML = "<div class='gcell__t'>" + (!p[4] && p[0] > now && reminded(ch, p) ? "<span class='gcell__bell'>" + TV.icon("bell", 20) + "</span>" : "") + esc(p[2] || (p[4] ? "" : "")) + "</div>" + (w > 150 && !p[4] ? "<div class='gcell__h'>" + TV.hhmm(p[0]) + " – " + TV.hhmm(p[1]) + "</div>" : "");
@@ -176,12 +175,14 @@
     function describe(p, ch) {
         descTok++;
         var cat = catId === "fav" ? { name: T("Favorites") } : catId === "all" ? { name: T("All Channels") } : catId === "own" ? { name: T("Your Channels") } : String(catId).indexOf("grp:") === 0 ? (D.chanGroupOf(catId) || {}) : D.catOf({ cat: catId });
+        // (3.4) several playlists: whose category it is (a phone's button has no room for it)
+        var whose = !TV.PORTRAIT && cat.srcName && TV.live.severalLists(D.catalog().live.cats) ? cat.srcName : "";
         top.innerHTML = "";
         var cr = el("div", "guide__cat");
         // the magnifier, left of the category: opens the quick search (the one of the Search tab) from here
         lensEl = el("div", "chip chip--lens" + (zone === "cat" && lens && TV.shell.focusOn() === "view" ? " is-focused" : ""), TV.icon("search", 24));
         cr.appendChild(lensEl);
-        catBtn = el("div", "chip chip--cat" + (zone === "cat" && !lens && catAt === 0 && TV.shell.focusOn() === "view" ? " is-focused" : ""), TV.icon("list", 24) + "&nbsp;&nbsp;<span class='chip__t'>" + esc(cat.name || T("Channels")) + "</span>");
+        catBtn = el("div", "chip chip--cat" + (zone === "cat" && !lens && catAt === 0 && TV.shell.focusOn() === "view" ? " is-focused" : ""), TV.icon("list", 24) + "&nbsp;&nbsp;<span class='chip__t'>" + esc(cat.name || T("Channels")) + "</span>" + (whose ? "<span class='chip__n'>" + esc(whose) + "</span>" : ""));
         cr.appendChild(catBtn);
         findBtn = el("div", "chip" + (zone === "cat" && catAt === 1 && TV.shell.focusOn() === "view" ? " is-focused" : ""), TV.icon("search", 24) + "&nbsp;&nbsp;" + esc(TV.PORTRAIT ? T("Search") : T("Search the Guide")));        // (2.5) short on a phone: it cut the category's name
         findBtn.style[TV.RTL ? "marginRight" : "marginLeft"] = "16px";
