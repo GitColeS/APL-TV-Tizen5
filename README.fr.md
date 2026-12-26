@@ -112,7 +112,7 @@ La même app sur chaque écran : même look, mêmes fonctions, mêmes mises à j
 
 ### Pour toute la maison
 
-- **Les profils** avec Qui regarde ?, un code pour chacun si tu veux, les **profils enfants** (tous leurs réglages s'ouvrent avec le code d'un adulte), et le profil d'APL Launcher repris au démarrage. Chaque profil peut avoir une photo (un emoji ou une image à toi), sa propre playlist (son abonnement, ses favoris et ses catégories masquées), ses propres catégories et son propre accueil : Gérer les profils › un profil.
+- **Les profils** avec Qui regarde ?, un code pour chacun si tu veux, les **profils enfants** (tous leurs réglages s'ouvrent avec le code d'un adulte, demandé partout ou seulement sur leurs profils), et le profil d'APL Launcher repris au démarrage. Chaque profil peut avoir une photo (un emoji ou une image à toi), sa propre playlist (son abonnement, ses favoris et ses catégories masquées), ses propres catégories et son propre accueil : Gérer les profils › un profil.
 - **Tes favoris à l'abri.** Seules les vraies suppressions passent d'un écran à l'autre, et APL TV garde chaque jour une copie de tes favoris, de leur ordre, des catégories masquées et des groupes : Réglages › Playlists › Restaurer les favoris et les catégories masquées.
 - **Masquer ce que tu ne veux pas voir.** Les catégories pour adultes sont masquées d'office. Masque des thèmes entiers (violence, horreur, gore… 20 en tout), des titres, des chaînes, des pays et des catégories.
 - **Les âges conseillés à l'échelle de ton pays** (France -12 / -16, États-Unis PG-13 / R, Allemagne FSK 16…).

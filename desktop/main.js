@@ -4,7 +4,7 @@
    full screen by default (F11 or Alt+Enter to leave it), the mouse hidden while the remote, a gamepad or the
    keyboard is used. */
 "use strict";
-const { app, BrowserWindow, Menu, ipcMain, shell, session, clipboard, screen, dialog } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, shell, session, clipboard, screen, dialog, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -70,10 +70,12 @@ function windowsMenuEntry() {
 
 let update = null;           // (#178) Windows: a new version of the app downloaded and installed (winupdate.js)
 let ending = false;          // Windows is shutting down or signing out: nothing installed then
+let certs = null;
 function startHelper() {
     try {
         const svc = require(path.join(WWW, "service", "service.js"));
         svc.onStart();
+        try { certs = require("./certs.js")(app, session, net, ipcMain, svc, (u) => uaOfHost.get(hostKey(u)) || ""); } catch (e) { console.error("certs: " + (e && e.stack || e)); }      // (3.4, #221)
         update = require("./winupdate.js")(app, svc);
     } catch (e) { console.error("helper: " + (e && e.stack || e)); }
 }
@@ -137,7 +139,7 @@ function createWindow() {
 let downloads = null;
 try { downloads = require("./downloads.js")(app, ipcMain, () => win); } catch (e) { console.error("downloads: " + (e && e.stack || e)); }
 // (3.0, #96, #122) Dolby Digital in movies, which Chromium can't decode (desktop/sound/)
-try { require("./sound/main.js")(app, ipcMain, () => win, () => downloads.root()); } catch (e) {
+try { require("./sound/main.js")(app, ipcMain, () => win, () => downloads.root(), () => certs && certs.get); } catch (e) {
     console.error("sound: " + (e && e.stack || e));
     ipcMain.on("apl:sound-open", (x) => { x.returnValue = null; });      // (the page waits for this answer: no, then the film's own way)
 }

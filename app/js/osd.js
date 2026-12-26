@@ -1862,6 +1862,10 @@
                 if (/^HTTP 401/.test(String(e))) { error(T("Your provider refuses this video."), String(e), T("Your subscription may have ended: check it with your provider.")); return; }
                 // (3.2, #218) a replay none of whose addresses plays: it is the provider's, said as such
                 if ((o.item || {}).kind === "replay" && !dec) { error(T("This replay can't be played."), String(e), T("Your provider lists it, but doesn't send it. Try another program, or this channel in another quality.")); return; }
+                // (3.4, #221) a computer (js/player.js deskWhy): refused, or a server it never reached
+                if (/^HTTP 403/.test(String(e)) && global.APLDesktop) { error(T("Your provider refuses this video."), String(e), T("Your subscription may have ended: check it with your provider.")); return; }
+                var net = netHint(e);
+                if (net) { error(T("This computer can't reach the video's server."), String(e), net); return; }
                 var ck = TV.player.codecInfo && TV.player.codecInfo(e);
                 if (ck) { error(T("This video can't play on a computer."), String(e), codecHint(ck)); return; }
                 // (2.5, #148) Samsung: a file whose sound is only in a format its player has no decoder for (js/mkv.js)
@@ -2494,6 +2498,13 @@
              : f.picture ? T("Its picture is in {picture}, a format this computer can't decode. It plays on a TV.", f)
              : T("Its format can't be played on this computer. It plays on a TV.");
     }
+    /* (3.4, #221) a computer whose player never reached the server ("NET ERR_...", js/player.js deskWhy): what to try */
+    function netHint(e) {
+        var m = /^NET (ERR_[A-Z0-9_]+)/.exec(String(e || ""));
+        return !m || /UNSAFE_PORT|ERR_FAILED/.test(m[1]) ? "" : /DISCONNECTED|NETWORK_CHANGED/.test(m[1]) ? T("Can't reach the server. Check your internet connection; if it works, the server may be down: try again later.")
+             : /CERT/.test(m[1]) ? T("Its security certificate is no longer valid. Try again later, or ask your provider.")
+             : T("An antivirus, a VPN or your internet provider may be blocking it. Try another network, your phone's for example.");
+    }
     function error(title, detail, hint) {
         if (pip) { TV.toast(title, true); finish(); return; }
         errBox.innerHTML = "<h3>" + esc(title) + "</h3><p>" + esc(hint || T("Try another channel, or try again later.")) + (detail ? "<br><small style='opacity:.6'>" + esc(detail) + "</small>" : "") + "</p>";
@@ -3034,7 +3045,7 @@
     };
 
     TV.osd = {
-        live: live, tsAuto: tsAuto, tsAutoCan: tsAutoCan, vod: vodPlay, isOpen: function () { return open && !pip; }, tap: liveTap, leave: function () { if (open) finish(); }, screenNav: screen, buffering: buffering, error: error, codecHint: codecHint, number: number,
+        netHint: netHint, live: live, tsAuto: tsAuto, tsAutoCan: tsAutoCan, vod: vodPlay, isOpen: function () { return open && !pip; }, tap: liveTap, leave: function () { if (open) finish(); }, screenNav: screen, buffering: buffering, error: error, codecHint: codecHint, number: number,
         close: function () { if (open) finish(); }, current: function () { return ch; }, voice: voice,
         zapTo: function (c) { if (open && mode === "live") zapTo(c); },         // (2.3) js/simpletv.js: a channel of its list
         // (2.3) js/mediasession.js: what plays, for the system's media controls (in the corner too)

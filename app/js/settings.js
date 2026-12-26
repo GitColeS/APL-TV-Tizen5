@@ -641,7 +641,7 @@
             run: function () {
                 if (TV.pref("settingsPin")) {
                     TV.askPin({ title: T("Lock the Settings"), message: T("Type the code to take the lock off."), check: function (p) { return TV.pinHash(p) === TV.pref("settingsPin"); },
-                        onDone: function () { TV.setPref("settingsPin", ""); TV.toast(T("Settings no longer locked")); redraw(); } });
+                        onDone: function () { TV.setPref("settingsPin", ""); TV.setPref("kidsCodeOnly", false); TV.toast(T("Settings no longer locked")); redraw(); } });
                     return;
                 }
                 TV.askPin({ title: T("Choose a Code"), message: T("Four digits you will remember."), onDone: function (p1) {
@@ -652,8 +652,13 @@
                 } });
             } });
         // (3.4, #219) the same code to go from a kids profile to a grown-up's: some parents only want the Settings locked
-        if (TV.pref("settingsPin") && TV.profiles.list().some(function (p) { return p.kid; }))
-            rows.push(toggleRow(T("Code to Leave a Kids Profile"), "kidLeaveCode", T("Off: a kids profile can switch to a grown-up's without the code. The Settings stay locked. With Family Mode, the code is always asked.")));
+        if (TV.pref("settingsPin") && TV.profiles.list().some(function (p) { return p.kid; })) {
+            // (3.4, #220) the code on the kids profiles alone (js/core.js settingsCode)
+            rows.push(toggleRow(T("Code for Kids Profiles Only"), "kidsCodeOnly", T("On: a grown-up's profile opens its Settings without the code. A kids profile still asks for it.")));
+            rows.push(toggleRow(T("Code to Leave a Kids Profile"), "kidLeaveCode", TV.pref("kidsCodeOnly")
+                ? T("Off: a kids profile can switch to a grown-up's without the code, and open the Settings there. With Family Mode, the code is always asked.")
+                : T("Off: a kids profile can switch to a grown-up's without the code. The Settings stay locked. With Family Mode, the code is always asked.")));
+        }
         // (2.0) none in the App Store's iPhone version (js/updater.js): the App Store updates it
         if (TV.updater && !TV.WEB) {             // (2.3) a browser always has the last version
             rows.push({ section: T("Updates") });

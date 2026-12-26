@@ -112,7 +112,7 @@ The same app on every screen: same look, same features, same updates.
 
 ### For everyone at home
 
-- **Profiles** with Who's Watching, a code for each one if you want, **kids profiles** (all their settings open with a grown-up's code), and APL Launcher's profile picked up at the start. Each profile can have a picture (an emoji or a photo), its own playlist (its own subscription, favorites and hidden categories), its own categories and its own Home: Manage Profiles › a profile.
+- **Profiles** with Who's Watching, a code for each one if you want, **kids profiles** (all their settings open with a grown-up's code, asked everywhere or on their profiles only), and APL Launcher's profile picked up at the start. Each profile can have a picture (an emoji or a photo), its own playlist (its own subscription, favorites and hidden categories), its own categories and its own Home: Manage Profiles › a profile.
 - **Your favorites kept safe.** Only real deletions travel between screens, and APL TV keeps a copy of your favorites, their order, hidden categories and groups each day: Settings › Playlists › Restore Favorites and Hidden Categories.
 - **Hide what you don't want to see.** Adult categories are hidden by default. Hide whole themes (violence, horror, gore… 20 of them), single titles, channels, countries and categories.
 - **Age ratings in your country's own scale** (France -12 / -16, United States PG-13 / R, Germany FSK 16…).

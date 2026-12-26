@@ -105,7 +105,7 @@ async function reading() {
 
     group("asked by someone else than the app");
     const other = crypto.randomBytes(16).toString("hex");
-    await out("without the secret", "/folder/" + f + "/list"); await out("with another secret", "/folder/" + other + "/" + f + "/list"); await out("with the first letters of the secret", "/folder/" + F.key().slice(0, 31) + "0/" + f + "/v/" + id + ".mp4");
+    await out("without the secret", "/folder/" + f + "/list"); await out("with another secret", "/folder/" + other + "/" + f + "/list"); await out("with the first letters of the secret", "/folder/" + F.key().slice(0, 31) + (F.key().slice(-1) === "0" ? "1/" : "0/") + f + "/v/" + id + ".mp4");
     await out("with the secret of the start before", "/folder/" + F0.key() + "/" + f + "/v/" + id + ".mp4");
     for (const h of ["evil.example", "evil.example:" + PORT, "127.0.0.1.evil.example", "192.168.1.20:" + PORT, "localhost.evil.example", "", null]) await out("a website whose name points here (Host: " + h + ")", V(), { Host: h });
     for (const h of ["https://evil.example", "http://127.0.0.1.evil.example", "http://127.0.0.1:9999"]) await out("a website's page (Origin: " + h + ")", V(), { Origin: h });

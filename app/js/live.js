@@ -456,9 +456,13 @@
                 /* (2.3) a browser: a provider's server that doesn't let a web page read its video (no CORS) looks like a
                    channel that never answers; said as such, with where it plays */
                 if (!ck && TV.WEB && !seen && /^(HLS (manifest|level|frag)Load|TS (NetworkError|Exception)|video error [24]\b)/.test(String(e))) hint = T("Your provider may not let a web browser play its channels: try this one in the APL TV app, on your TV, phone or computer.");
+                // (3.4, #221) a computer whose player never reached the server (js/player.js deskWhy)
+                var net = TV.osd.netHint(e);
+                if (net) hint = net;
                 // (2.3) the provider's refusal said as it is: in use elsewhere, gone, its server's trouble
                 var code = +((/^HTTP (\d{3})/.exec(String(e)) || [])[1] || 0);
                 var msg = ck ? T("This channel can't play on a computer.")
+                    : net ? T("This computer can't reach the video's server.")
                     // (2.4) only in 4K, and 4K is off on this screen since APL TV closed during one (js/player.js TV.noUhd)
                     : /^UHD_BLOCKED/.test(String(e)) ? T("This channel is only in 4K, and 4K is off on this screen since APL TV closed during a 4K picture. Settings > Playback turns it back on.")
                     : code === 401 ? T("Your provider refuses this channel: your subscription may have ended.")

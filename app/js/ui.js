@@ -1560,7 +1560,8 @@
         function again(focus, edit) { TV.whoIsWatching(Object.assign({}, o, { _edit: edit === undefined ? editing : edit, _focus: focus })); }
         // a code on the Settings: asked before profiles are added or changed (then open 10 minutes, as the Settings)
         function grown(fn, back) {
-            var pin = TV.pref("settingsPin");
+            // (3.4, #220) as the Settings do; but APL TV just opened and nobody chosen yet: always the code, a child may hold the remote
+            var pin = TV.profiles.wasPicked() || TV.PHONE ? TV.settingsCode() : TV.pref("settingsPin");
             if (!pin || TV.settingsOpenUntil > Date.now()) { fn(); return; }
             close();
             TV.askPin({ title: T("Settings Are Locked"), message: T("Type the code to open them."), check: function (c) { return TV.pinHash(c) === pin; },

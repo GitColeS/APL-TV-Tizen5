@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.3.1";
+    TV.VERSION = "3.3.2";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -299,14 +299,14 @@
     /* (2.4.9, #172) a kids profile: Settings is a small page of its own (js/settings.js kidPage: its Home, its colors, its
        cards), unless a grown-up said no on the profile's page. No code for it: nothing of the grown-ups is on it */
     function kidSpace() { return TV.profiles.isKid() && !TV.profiles.current().fixed; }
-    function settingsShut() { if (kidSpace()) return false; return TV.profiles.isKid() || !!(TV.pref("settingsPin") && !(TV.settingsOpenUntil > Date.now())); }
+    function settingsShut() { if (kidSpace()) return false; return TV.profiles.isKid() || !!(TV.settingsCode() && !(TV.settingsOpenUntil > Date.now())); }
     function toView() {
         // (2.0) a kids profile: Settings is where you change profile (a grown-up's asks its code)
         // Who's Watching closed without a choice: back to the tab before (Settings stayed drawn behind it, a kid's
         // screen showing the account's e-mail and playlists)
         if (current === "settings" && TV.profiles.isKid() && !kidSpace()) { var was = prevTab; toTabs(); askWho(true, function () { if (current === "settings") go(was && was !== "settings" ? was : "home"); }); return; }
         // (2.0) Settings locked by a code (Settings > Privacy): asked once, then open for 10 minutes
-        if (current === "settings" && !kidSpace() && TV.pref("settingsPin") && !(TV.settingsOpenUntil > Date.now())) {
+        if (current === "settings" && !kidSpace() && TV.settingsCode() && !(TV.settingsOpenUntil > Date.now())) {
             toTabs();                                  // the page stays shut behind the code (keys stay on the tabs)
             TV.askPin({ title: T("Settings Are Locked"), message: T("Type the code to open them."),
                 check: function (p) { return TV.pinHash(p) === TV.pref("settingsPin"); },

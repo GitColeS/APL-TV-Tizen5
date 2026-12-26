@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("APLDesktop", {
     minimize: () => ipcRenderer.send("apl:minimize"),
     copy: (text) => ipcRenderer.send("apl:copy", String(text)),
     // (2.1) the name a server's streams are asked with ("" = APL TV's own again), js/player.js deskUa
+    // (3.4, #221) why a video's server gives nothing (js/player.js deskWhy, certs.js)
+    why: (url) => ipcRenderer.invoke("apl:why", String(url || "")),
     userAgent: (origin, ua) => ipcRenderer.send("apl:ua", String(origin || ""), String(ua || "")),
     // (2.4, #96, #122) VLC or mpv of the computer (js/external.js): which are there, and a video handed to one
     players: () => ipcRenderer.invoke("apl:players"),

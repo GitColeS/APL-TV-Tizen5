@@ -549,7 +549,7 @@
 
     /* ---------- doing it ---------- */
     function kid() { return !!(TV.profiles && TV.profiles.isKid()); }
-    function locked() { return kid() || !!(TV.pref("settingsPin") && !(TV.settingsOpenUntil > Date.now())); }
+    function locked() { return kid() || !!(TV.settingsCode() && !(TV.settingsOpenUntil > Date.now())); }
     function run(o, said) {
         TV.log("ask: " + o.do + (o.set ? " " + o.set : "") + (o.page ? " " + o.page : "") + (o.problem ? " " + o.problem : ""));       // never the sentence
         if (o.do === "find") { find(o, said); return; }

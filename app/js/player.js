@@ -82,9 +82,10 @@
         return video;
     }
     /* What a <video> error does (known: the HTTP status a computer's check of the link already found, deskRescue) */
-    function videoFailed(why, code, known) {
+    function videoFailed(why, code, known, asked) {
         if (!cur || cur.failed) return;
         if (askAgain(why)) return;                             // (3.0)
+        if (!asked && !known && deskWhy(why, code, cur.url, function (w, s) { if (w === why) videoFailed(why, code, s, true); else if (started || cur.opts.live || /^HTTP (429|45[689]|46[12]|50[39])/.test(w)) reconnect(w); else emit("onError", w); })) return;       // (3.4)
         // LG refuses some MPEG-TS streams (4K HEVC channels): the same channel in HLS goes through LG's
         // own player, which reads them. Tried at once, and remembered for that channel.
         if (TV.WEBOS && code === 4 && !started && !cur.opts._hls && /\.ts(\?|$)/i.test(cur.url)) {
@@ -186,7 +187,7 @@
                     // (2.1.3, #97) no version of the stream in a format the computer decodes (a 4K channel in HEVC with
                     // Dolby Digital Plus): said as such, not as a channel that is not available (js/live.js, js/osd.js)
                     if (d.details === "manifestIncompatibleCodecsError") { onErr(codecsSaid(d.reason)); return; }
-                    onErr("HLS " + d.details);
+                    onErr("HLS " + d.details, d.url || (d.frag && d.frag.url) || (d.context && d.context.url) || url);
                 });
                 h.loadSource(url); h.attachMedia(v);
                 return { way: way, hls: h };
@@ -195,7 +196,7 @@
                 var set = { enableWorker: true, liveBufferLatencyChasing: false, lazyLoad: false }, AS = global.APLSound;
                 if (AS && AS.config && !opts.small) set = AS.config(set, soundKeys(url, opts));          // (3.0) a channel in Dolby Digital
                 var p = M.createPlayer({ type: "mpegts", isLive: !!opts.live, url: url }, set);
-                p.on(M.Events.ERROR, function (type, detail, info) { TV.log("mpegts.js: " + type + " " + detail); if (AS && AS.dropped && !opts.small && /MSEError/.test(detail) && AS.dropped(String((info && info.msg) || ""))) return; onErr("TS " + detail); });
+                p.on(M.Events.ERROR, function (type, detail, info) { TV.log("mpegts.js: " + type + " " + detail); if (AS && AS.dropped && !opts.small && /MSEError/.test(detail) && AS.dropped(String((info && info.msg) || ""))) return; onErr(detail === "HttpStatusCodeInvalid" && info && info.code >= 400 ? "HTTP " + info.code : "TS " + detail, url); });
                 p.attachMediaElement(v); p.load();
                 return { way: way, ts: p };
             }
@@ -233,7 +234,7 @@
         if (hs && !opts.live && deskWay(url, opts) === "file") from = S.source(v, url, hs);
         // (2.1.3, #97) a format this computer can't decode is given up at once: trying it again after the start timeout
         // only played the same refusal again, 25 s later, behind the message
-        var d = desk = attach(v, from, opts, function (msg) { if (/^CODECS/.test(msg)) fail(msg); else if (!deskRescue(msg, undefined, d)) emit("onError", msg); });
+        var d = desk = attach(v, from, opts, function (msg, at) { if (/^CODECS/.test(msg)) fail(msg); else if (!deskRescue(msg, undefined, d) && !deskWhy(msg, undefined, at || url, function (w) { emit("onError", w); })) emit("onError", msg); });
         if (hs && S.stream) S.stream(v, url, d, hs);
         if (TV.audiofx && TV.MSE_PLAYER) TV.audiofx.source(v, url, d && d.way);       // (2.5) Channel Volume and Night Mode (js/audiofx.js)
     }
@@ -320,9 +321,36 @@
             d.held = [];
             held.forEach(function (e) {
                 if (cur !== c || c.failed) return;
-                if (e[1] === undefined) emit("onError", e[0]);
+                if (e[1] === undefined) { if (!deskWhy(e[0], undefined, c.url, function (w) { emit("onError", w); })) emit("onError", e[0]); }
                 else videoFailed(e[0], e[1], status);
             });
+        });
+        return true;
+    }
+    /* (3.4, #221) A computer, before any picture: the player only says that nothing came ("TS Exception", "video error 4
+       Format error"). The app asks the server itself (desktop/certs.js): a certificate that is not valid is let in, as it was
+       for the list, and the video starts again; else what the server or the network answered is said ("HTTP 403", "NET
+       ERR_CONNECTION_RESET"). at: what failed (a piece of an HLS stream can be on another server). then(why): what goes on.
+       Returns true when it holds the failure; an app from before 3.4 has no such question. */
+    function deskWhy(why, code, at, then) {
+        var A = global.APLDesktop, c = cur, o = c && c.opts;
+        if (!A || !A.why || useAv || !c || started || c.failed || !/^https?:\/\//i.test(String(at))) return false;
+        if (c.asking) return true;                            // (the <video> says the same failure after mpegts.js)
+        if (!(code === 4 || (code === undefined && /^(TS Exception|TS ConnectingTimeout|HLS (manifest|level|frag|key)Load)/.test(why)))) return false;
+        if (o._why >= 3) { if (o._whyIs) then(o._whyIs); return !!o._whyIs; }      // (its reconnections don't ask again and again)
+        o._why = (o._why || 0) + 1;
+        c.asking = true;
+        A.why(String(at)).then(null, function () { return null; }).then(function (r) {
+            if (cur !== c || c.failed) return;
+            c.asking = false;
+            if (r && r.again) {
+                TV.log("this server's certificate is not valid (" + r.cert + "): its video is asked without the check, as its list was");
+                open(c.url, o, false);
+                return;
+            }
+            if (r && r.error) TV.log("this server can't be reached from here: " + r.error);
+            o._whyIs = r && r.error ? "NET " + r.error : r && r.status >= 400 ? "HTTP " + r.status : "";
+            then(o._whyIs || why, r ? r.status : undefined);      // (its status: not asked a second time)
         });
         return true;
     }

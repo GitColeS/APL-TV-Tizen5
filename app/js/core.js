@@ -550,7 +550,7 @@
     TV.fullKey = sk;
     TV.forget = function (fullKey) { delete memo[fullKey]; if (/^prefs(@|$)/.test(fullKey)) prefsReload(); };
 
-    var DEFAULTS = { whoAtStart: true, kidLeaveCode: true, guideEvery: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
+    var DEFAULTS = { whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
                      audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
                      phoneRemote: true };                           // (2.3) js/remote.js: a phone of the account can control this screen
     /* a store's package: the services' logos are for those who ask for them (Settings > Streaming Services). Shown first to someone
@@ -705,6 +705,12 @@
     };
     document.documentElement.classList.toggle("is-kid", kidNow);
     document.documentElement.classList.toggle("is-simple", simpleNow());
+    /* (3.4, #220) the code the Settings ask for on this profile: none on a grown-up's when it was chosen for the kids
+       profiles only (Settings > Privacy), as long as there is one */
+    TV.settingsCode = function () {
+        var pin = TV.pref("settingsPin");
+        return pin && TV.pref("kidsCodeOnly") && !kidNow && !simpleNow() && plist().some(function (p) { return p.kid; }) ? "" : pin || "";
+    };
     TV.onPref = function (fn) { prefListeners.push(fn); };
     /* A Fire TV (Amazon's sticks and cubes): live channels in HLS by default (Settings > Playback > Live Stream Format).
        Its MPEG-TS playback stuttered or froze where HLS played. A choice made in Settings stays, an Xtream account that

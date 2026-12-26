@@ -3,7 +3,7 @@
 const { net, session } = require("electron"), fs = require("fs"), path = require("path"), { fileURLToPath } = require("url");
 const relay = require("./relay.js");
 
-module.exports = function (app, ipcMain, getWin, folder) {
+module.exports = function (app, ipcMain, getWin, folder, getter) {
     let R = null;
     // a downloaded video, and nothing else of the disk: a file right in a folder of the Downloads folder
     function local(url) {
@@ -14,7 +14,7 @@ module.exports = function (app, ipcMain, getWin, folder) {
     }
     function get() {
         return R || (R = relay({
-            get: relay.chromiumGet(net, session.defaultSession), local,
+            get: getter && getter() || relay.chromiumGet(net, session.defaultSession), local,          // (3.4, #221: desktop/certs.js)
             tell: (id, m) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send("apl:sound", Object.assign({ id }, m)); },
             log: (t) => { if (process.argv.includes("--apl-debug")) console.log(t); }
         }));
