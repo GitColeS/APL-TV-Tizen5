@@ -373,4 +373,7 @@ html.has-tx .frow__desc { font-size: calc(20px * var(--tx, 1)); }
 html.has-tx .vod__imeta { font-size: calc(22px * var(--tx, 1)); }
 html.has-tx .vod__iplot { font-size: calc(23px * var(--tx, 1)); }
 html.has-tx.is-portrait .osd:not(.osd--vod) .osd__next { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .give__m { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx.is-portrait .give__m { font-size: calc(30px * var(--tx, 1)); }
+html.has-tx.is-wide .give__m { font-size: calc(25px * var(--tx, 1)); }
 /* ---- end of the generated spacing ---- */

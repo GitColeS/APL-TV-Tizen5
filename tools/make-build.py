@@ -97,7 +97,7 @@ def compat_css():
 # (2.1) Settings > Display > Text Size (js/settings.js applyTextSize): the words you read (plots, the guide, Live TV's
 # information, lists, Settings) a size larger, on <html class="has-tx"> with --tx (1.15 or 1.3). Each rule that sizes
 # one of these is repeated with its size times --tx, a little more precise than its own, so it wins where it did.
-TX_CLASSES = ("catcol__t", "hero__desc", "hero__meta", "live__desc", "live__now", "live__next", "guide__desc", "guide__meta", "gcell__t", "gcell__h",
+TX_CLASSES = ("catcol__t", "give__m", "hero__desc", "hero__meta", "live__desc", "live__now", "live__next", "guide__desc", "guide__meta", "gcell__t", "gcell__h",
               "grow__name", "detail__desc", "detail__meta", "detail__tagline", "detail__people", "ep__t", "ep__d", "ep__n", "sheet__desc",
               "lv__desc", "lcard__t", "lcard__p", "crow__name", "crow__prog", "osd__next", "pv__sub", "pz__plot", "srow__desc", "srow__label",
               "srow__value", "person__bio", "vod__iplot", "vod__imeta", "card__sub", "card__cap", "menu__item", "alert__msg", "frow__desc", "frow__label")

@@ -364,7 +364,9 @@
         if (!Y) return;
         // (2.1.3) a match's page keeps its Back button: its one-line board at the top has the room for it (js/sports.js)
         if (t.classList.contains("match__in")) { backAway(false); return; }
-        barFollow({ axis: "y" }, Math.max(0, v), Math.max(0, prev));
+        // (3.7.1) the bounce at either end is no scrolling back
+        var end = Math.max(0, t.scrollHeight - t.clientHeight);
+        barFollow({ axis: "y" }, TV.clamp(v, 0, end), TV.clamp(prev, 0, end));
         // (a page's focus stays where it was: a tap takes it straight to what it touches, js/ui.js pointStrips)
     }, true);
     function snapshot() {
@@ -374,7 +376,7 @@
     var drag = null, glide = null;
     /* The tab bar while a page scrolls (css/tv2.css .touch-bar): near the top, or scrolling back up, it shows; scrolling
        down, it steps aside. Only on the tabs' own screens; a key of the remote gives the bar back to the focus. */
-    var barShown = false;
+    var barShown = false, ran = 0;
     function bar(on) {
         if (on === barShown) return; barShown = on; document.body.classList.toggle("touch-bar", on);
         // (2.1) a phone: the tabs' capsule shrinks to its circle scrolling down, opens again scrolling up (js/app.js)
@@ -385,7 +387,11 @@
         if (d.axis !== "y") return;
         // (08/12) a title's page on a phone: the Back button steps aside the same way (css/tv2.css .tback.is-away)
         if (!onTabsScreen()) { if (TV.PHONE) backAway(v < 140 || v < prev - 3 ? false : v > prev + 3 ? true : null); return; }
-        if (v < 140) bar(true); else if (v < prev - 3) bar(true); else if (v > prev + 3) bar(false);
+        /* (3.7.1) a real move one way, not each hesitation of the finger (3 px): the bar closed and opened by turns */
+        if (v < 140) { ran = 0; bar(true); return; }
+        if ((v - prev) * ran < 0) ran = 0;
+        ran += v - prev;
+        if (ran < -60) bar(true); else if (ran > 60) bar(false);
     }
     function begin(sc, axis, at) {
         ++walk;                                         // a focus still on its way after the last scroll: stopped

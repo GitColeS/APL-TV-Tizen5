@@ -731,12 +731,7 @@
         else if (TV.DONATE) rows.push({ label: T("Support APL TV"), acc: "chevron", icon: "star",
             desc: fan ? T("You're a Supporter: thank you! OK shows the Supporter page, to manage it from your phone.")
                       : T("APL TV is free and made by one person. Becoming a Supporter keeps its servers running and new versions coming: OK shows a code to scan with your phone."),
-            run: function () {
-                var qr = el("div", "alert__qr");
-                qr.appendChild(TV.qr.canvas(TV.DONATE, 360));
-                qr.appendChild(el("div", "alert__qrurl", esc(TV.DONATE.replace(/^https?:\/\//, ""))));
-                TV.alert({ title: T("Support APL TV"), message: T("Scan the code with your phone's camera to open the Supporter page on aplsuite.com. Thank you!"), node: qr, buttons: [{ label: T("Close") }] });
-            } });
+            run: function () { TV.supportCard(); } });
         rows.push({ label: "APL TV", value: T("Version {v}", { v: TV.VERSION }) + (TV.updater && TV.updater.runsBeta() ? " " + T("Beta") : "") + (TV.ANDROID ? (phoneLook() ? "\n" : " · ") + T("Package {v}", { v: apkVersion() || T("older than 1.0.15") }) : ""), two: true,   // (3.4) a phone: on two lines, the package's number was cut
                     desc: T("Created by Knikt (Gero Corp.)") + "\n" + T("A player for your own playlists. APL TV comes with no channels.") });
         // (2.5.8) asked by the TV stores: the policy reached from the app itself

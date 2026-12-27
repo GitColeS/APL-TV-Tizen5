@@ -2849,7 +2849,6 @@ window.TV_LANG_IT = {
     "Check that the code on the site is the one shown here, then sign in to your APL TV account (or create it).": "Controlla che il codice sul sito sia quello mostrato qui, poi accedi al tuo account APL TV (o crealo).",
     "This browser can't play this video.": "Questo browser non può riprodurre questo video.",
     "Try it in Chrome or Edge, or in the APL TV app on your TV, phone or computer.": "Provalo in Chrome o Edge, oppure nell'app APL TV sulla TV, sul telefono o sul computer.",
-    "APL TV is free, with no ads, and made by one person. Its guides, sports, account sync and updates run on servers paid for every month. Becoming a Supporter keeps them running and new versions coming: scan the code with your phone's camera. Thank you!": "APL TV è gratuito, senza pubblicità, e fatto da una sola persona. Guide, sport, sincronizzazione dell'account e aggiornamenti girano su server pagati ogni mese. Diventare Supporter li tiene in funzione e porta nuove versioni: inquadra il codice con la fotocamera del telefono. Grazie!",
     "Change Category": "Cambia categoria",
     "Remove All from Favorites": "Rimuovi tutto dai preferiti",
     "{n} channels removed from Favorites": "{n} canali rimossi dai preferiti",
@@ -3231,7 +3230,6 @@ window.TV_LANG_IT = {
     "Playlist updated: {when}": "Playlist aggiornata: {when}",
     "Offer the Konferenz": "Proponi la Diretta Gol",
     /* 2.4 Supporter on phones and computers */
-    "APL TV is free, with no ads, and made by one person. Its guides, sports, account sync and updates run on servers paid for every month. Becoming a Supporter keeps them running and new versions coming: the address below opens the Supporter page. Thank you!": "APL TV è gratuito, senza pubblicità, e fatto da una sola persona. Guide, sport, sincronizzazione dell'account e aggiornamenti girano su server pagati ogni mese. Diventare Supporter li tiene in funzione e porta nuove versioni: l'indirizzo qui sotto apre la pagina Supporter. Grazie!",
     "You're a Supporter: thank you! The Supporter page on aplsuite.com is where you manage it.": "Sei Supporter: grazie! Lo gestisci dalla pagina Supporter su aplsuite.com.",
     "APL TV is free and made by one person. Becoming a Supporter keeps its servers running and new versions coming: the Supporter page is on aplsuite.com.": "APL TV è gratuito e fatto da una sola persona. Diventare Supporter tiene in funzione i suoi server e porta nuove versioni: la pagina Supporter è su aplsuite.com.",
     /* 2.4.2 A streaming service's catalog */
@@ -3446,6 +3444,7 @@ window.TV_LANG_IT = {
     "A 1930s movie palace: your film on its screen, between velvet curtains.": "Un palazzo del cinema degli anni '30: il tuo film sul suo schermo, tra tende di velluto.",
     "Space Station": "Stazione spaziale",
     "3D Themes": "Temi in 3D",
+    "Free, no ads, made by one person. Supporters pay for its servers and for what comes next.": "Gratis, senza pubblicità, fatto da una sola persona. I Supporter pagano i server e le prossime novità.",
     "Names on the Videos": "Nomi sui video",
     "The names stay on the videos": "I nomi restano sui video",
     "The names show for a few seconds when you choose a video": "I nomi appaiono per qualche secondo quando scegli un video",

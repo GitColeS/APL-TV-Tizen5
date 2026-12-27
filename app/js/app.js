@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.7.0";
+    TV.VERSION = "3.7.1";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -206,7 +206,7 @@
         var cur = tabEls[TABS.map(function (t) { return t.id; }).indexOf(barTab(current))];
         // (2.1.2) only for a tab the capsule shows: Settings' tab is hidden on a phone (tab--off), and scrolled there (a
         // playlist's form, typing in it) the capsule shrank to nothing, a 6-point sliver in the corner, the tabs gone
-        on = !!on && TV.PORTRAIT && !!cur && inGlass(cur) && !cur.classList.contains("tab--off") && !lensHeld;
+        on = !!on && !(TV.glassBar && TV.glassBar()) && TV.PORTRAIT && !!cur && inGlass(cur) && !cur.classList.contains("tab--off") && !lensHeld;
         if (on === nav.classList.contains("is-mini")) return;
         nav.classList.toggle("is-mini", on);
         clearTimeout(miniT);
@@ -534,7 +534,7 @@
         // a tab by its name, and the one the bar shows (js/glass.js: an iPhone's bar drawn by iOS)
         tapId: function (id) { var i = TABS.map(function (t) { return t.id; }).indexOf(id); return i >= 0 && !!tabEls[i] && TV.shell.tapTab(tabEls[i]); },
         barSel: function () { return barTab(current); },
-        lensGrab: lensGrab, lensMove: lensMove, lensDrop: lensDrop, barMini: barMini,
+        lensGrab: lensGrab, lensMove: lensMove, lensDrop: lensDrop, barMini: barMini, supportNote: supportNote,
         // (2.1) a phone's top: the switch Channels | Guide | Sports, and your picture (Settings)
         openTab: function (id) {
             if (TV.topNav() !== screen || TABS.map(function (t) { return t.id; }).indexOf(id) < 0) return false;
@@ -848,6 +848,8 @@
     /* (2.2.1) Now and then (one start after about 7 days of use), a word on what keeps APL TV going and the Supporter
        page as a code to scan. Only Close: on purpose, nothing switches it off. Never for a Supporter or Lifetime account,
        never on a kid's profile, during the first setup, over a picture or over another question (it waits, then gives up). */
+    var usedAt = 0;
+    ["pointerdown", "pointermove", "touchmove", "wheel", "keydown"].forEach(function (k) { document.addEventListener(k, function () { usedAt = Date.now(); }, true); });
     function supportNote(tries) {
         tries = tries || 0;
         if (!TV.DONATE || !TV.qr || (TV.supporter && TV.supporter()) || (TV.profiles && TV.profiles.isKid && TV.profiles.isKid())) return;
@@ -856,24 +858,11 @@
         if (st.day !== today) { st.day = today; st.days = (st.days || 0) + 1; TV.save("supportNote", st); }
         if (st.days < 7) return;
         if (busy() || TV.topNav() !== screen || TV.$("alert").classList.contains("is-open")) { if (tries < 30) setTimeout(function () { supportNote(tries + 1); }, 60000); return; }
+        // (3.7.1) never under the finger or between two presses: it came up in the middle of a scroll
+        if (Date.now() - usedAt < 6000) { setTimeout(function () { supportNote(tries); }, 3000); return; }
         st.days = 0; TV.save("supportNote", st);
         TV.log("support note shown");
-        dropIfBusy(TV.alert({ title: T("Support APL TV"),
-            message: TV.TOUCH ? T("APL TV is free, with no ads, and made by one person. Its guides, sports, account sync and updates run on servers paid for every month. Becoming a Supporter keeps them running and new versions coming: the address below opens the Supporter page. Thank you!")
-                : T("APL TV is free, with no ads, and made by one person. Its guides, sports, account sync and updates run on servers paid for every month. Becoming a Supporter keeps them running and new versions coming: scan the code with your phone's camera. Thank you!"),
-            node: supportCode(), buttons: [{ label: T("Close") }] }));
-    }
-    /* (2.4) the Supporter page: its code to scan on a TV; on a phone or a computer (nothing there to scan it with) its
-       address instead, which opens it in the browser (the note above keeps Close as its only button) */
-    function supportCode() {
-        var box = el("div", "alert__qr"), addr = TV.DONATE.replace(/^https?:\/\//, ""), url = el("div", "alert__qrurl" + (TV.TOUCH ? " is-link" : ""), esc(addr));
-        if (!TV.TOUCH) box.appendChild(TV.qr.canvas(TV.DONATE, 360));
-        else {
-            url.setAttribute("data-own-touch", "");             // js/touch.js leaves the tap to it
-            url.onclick = function () { if (!(TV.openSite && TV.openSite(TV.DONATE))) TV.toast(addr); };
-        }
-        box.appendChild(url);
-        return box;
+        dropIfBusy(TV.supportCard());
     }
     function dropIfBusy(close) {
         var root = TV.$("alert"), box = root.firstChild, slow = Date.now() + 30000;

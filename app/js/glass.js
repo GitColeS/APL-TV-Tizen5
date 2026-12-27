@@ -16,8 +16,8 @@
     if (!TV || !TV.IOS || !A || typeof A.glass !== "function" || !I || !I.glass) return;
 
     // iOS's own symbols for the tabs (a media server's own tab: a server)
-    var SF = { home: "house.fill", live: "play.tv.fill", guide: "calendar", sports: "sportscourt.fill", movies: "film.fill", series: "rectangle.stack.badge.play.fill", search: "magnifyingglass", settings: "gearshape.fill" };
-    var last = "", full = null, fullKey = "", queued = false, miniUntil = 0, wasMini = false;
+    var SF = { home: "house.fill", live: "play.tv.fill", guide: "calendar", sports: "sportscourt.fill", movies: "film.fill", series: "play.square.stack.fill", podcasts: "antenna.radiowaves.left.and.right", search: "magnifyingglass", settings: "gearshape.fill" };
+    var last = "", queued = false, drawn = false, covered = false;
 
     function wanted() { var g = TV.pref("glass"); return TV.PORTRAIT && g !== "solid" && g !== "frosted"; }
     function box(e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(function (v) { return Math.round(v * 10) / 10; }); }
@@ -26,60 +26,62 @@
         var r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, t;
         if (r.width < 4 || r.height < 4 || x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) return false;
         t = document.elementFromPoint(x, y);
-        return !!t && (t === e || e.contains(t));
+        if (t && (t === e || e.contains(t))) return true;
+        covered = !!t && !TV.$("views").contains(t) && !TV.$("top").contains(t);
+        return false;
     }
+    /* (3.7.1) The bar stays open while a page scrolls, as iOS leaves it. It closed into a circle and opened again: an empty
+       capsule with only the page's icon in it for half a second, closed in one go, and back and forth when the finger
+       hesitated (an iPhone's screen recording). So "mini" is never asked of iOS any more */
     function state() {
-        var o = { w: global.innerWidth, rtl: !!TV.RTL, on: false, back: null }, nav, cap, se, mini, tabs, key, b;
+        var o = { w: global.innerWidth, rtl: !!TV.RTL, on: false, back: null }, nav, cap, se, tabs, b, was;
+        covered = false;
         if (!wanted()) return o;
         nav = TV.$("tabs"); cap = nav && nav.querySelector(".tabs__glass"); se = nav && nav.querySelector(".tab--search");
         if (cap && nav.classList.contains("is-split") && seen(cap)) {
-            mini = nav.classList.contains("is-mini");
-            if (mini !== wasMini) { wasMini = mini; miniUntil = Date.now() + 520; }
             tabs = Array.prototype.filter.call(cap.querySelectorAll(".tab"), function (e) { return !e.classList.contains("tab--off"); });
             o.items = tabs.map(function (e) { var id = e.getAttribute("data-id") || ""; return { id: id, t: (e.querySelector(".tab__name") || {}).textContent || "", sf: SF[id] || "server.rack" }; });
-            key = o.w + "|" + o.items.map(function (x) { return x.id + x.t; }).join();
-            // its full length: read once it is still (it shrinks and opens in half a second), kept while the same tabs are in it
-            if (key !== fullKey) { full = null; fullKey = key; }
-            if (!mini && Date.now() > miniUntil) full = box(cap);
-            if (full) {
-                o.on = true; o.bar = full; o.mini = mini; o.sel = TV.shell.barSel();
-                if (se && se.offsetWidth) { o.search = box(se); o.items.push({ id: "search", t: (se.querySelector(".tab__name") || {}).textContent || "", sf: SF.search }); }
-            }
+            o.on = true; o.mini = false; o.sel = TV.shell.barSel();
+            if (se && se.offsetWidth) { o.search = box(se); o.items.push({ id: "search", t: (se.querySelector(".tab__name") || {}).textContent || "", sf: SF.search }); }
         }
-        b = document.querySelector(".tback.is-on");
+        b = document.querySelector(".tback.is-on"); was = covered;
         if (b && !b.classList.contains("is-away") && !document.body.classList.contains("is-edging") && seen(b)) o.back = box(b);
+        covered = was;
         o.tint = getComputedStyle(H).getPropertyValue("--blue").trim() || "#0a84ff";
         return o;
     }
     function sync() {
         queued = false;
-        var o = state(), s = JSON.stringify(o);
+        var o = state(), s = JSON.stringify(o) + (covered ? "+" : "");
         if (s === last) return;
         last = s;
-        // the page's own bar is back at once; it steps aside when iOS says its glass is drawn (shown, below)
-        if (!o.on) H.classList.remove("is-nglass");
+        /* the page's own bar steps aside when iOS says its glass is drawn (shown, below). (3.7.1) Under a menu or a dialog it
+           stays aside: with its other icons, it took the glass's place for an instant each time something opened */
+        if (!o.on && !(drawn && covered)) H.classList.remove("is-nglass");
         if (!o.back) H.classList.remove("is-nback");
-        A.glass(s);
+        A.glass(JSON.stringify(o));
     }
     function soon() { if (!queued) { queued = true; global.requestAnimationFrame(sync); } }
 
     global.__aplGlass = function (what, arg) {
         if (what === "tab") { TV.shell.tapId(String(arg)); soon(); }
-        else if (what === "open") { if (TV.barShow) TV.barShow(); TV.shell.barMini(false); soon(); }
+        else if (what === "open") { if (TV.barShow) TV.barShow(); soon(); }
         else if (what === "shown") {
-            var o = JSON.parse(last || "{}");
-            H.classList.toggle("is-nglass", !!o.on && /bar/.test(arg));
+            var o = JSON.parse(last.replace(/\+$/, "") || "{}");
+            if (o.on && /bar/.test(arg)) { drawn = true; H.classList.add("is-nglass"); }
+            else if (!(drawn && covered)) H.classList.remove("is-nglass");
             H.classList.toggle("is-nback", !!o.back && /back/.test(arg));
         }
     };
 
-    // at once when something opens or closes over the page, a tab changes, the capsule shrinks; else looked at 4 times a second
+    // at once when something opens or closes over the page or a tab changes; else looked at 4 times a second
     ["pushNav", "popNav"].forEach(function (k) { var f = TV[k]; TV[k] = function () { var r = f.apply(TV, arguments); soon(); return r; }; });
-    TV.onPref(function (k) { if (k === "glass" || k === "accent" || k === "theme") { last = ""; soon(); } });
-    global.addEventListener("resize", function () { full = null; last = ""; soon(); });
+    TV.onPref(function (k) { if (k === "glass" || k === "accent" || k === "theme") { if (k === "glass" && TV.shell) TV.shell.barMini(false); last = ""; soon(); } });
+    global.addEventListener("resize", function () { last = ""; soon(); });
     var nav0 = TV.$("tabs");
     if (nav0 && global.MutationObserver) new global.MutationObserver(soon).observe(nav0, { attributes: true, attributeFilter: ["class"], subtree: true, childList: true });
     setInterval(sync, 250);
     TV.glassSync = soon;
+    TV.glassBar = wanted;                                      // js/app.js barMini: this bar never closes
     TV.log("Liquid Glass: iOS's own (" + (I.system || "") + ")");
 })(window);

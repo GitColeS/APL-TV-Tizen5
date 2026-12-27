@@ -1715,10 +1715,12 @@ html.is-portrait #tabs.is-split { left: var(--pad); right: var(--pad-r); width: 
                                   justify-content: space-between; align-items: stretch; transform: none; }
 /* an iPhone on iOS 26: iOS draws the bar and the Back button over the page (js/glass.js), the page's own keep their place */
 html.is-nglass #tabs.is-split > * { opacity: 0 !important; }
-/* a little shade under iOS's glass, as its own apps have at the edge of what scrolls: the tab's name in color was lost
-   over a poster of the same color */
-html.is-nglass #tabs.is-split::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--bar-room) + 26px); z-index: -1; pointer-events: none;
-    background: linear-gradient(180deg, rgba(6,7,11,0) 0%, rgba(6,7,11,0.55) 55%, rgba(6,7,11,0.8) 100%); }
+/* under iOS's glass the page fades and blurs away, as under the bars of iOS's own apps: titles read through the glass,
+   between the tabs' names. (3.7.1: it was never drawn, the rule further down hid it) */
+html.is-nglass.is-portrait #tabs.is-split::before { content: ""; display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: calc(var(--bar-room) + 34px); padding: 0; border-radius: 0; z-index: -1;
+    opacity: 1; pointer-events: none; box-shadow: none; -webkit-mask: linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 46%); mask: linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 46%);
+    -webkit-mask-composite: source-over; mask-composite: add;
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: linear-gradient(180deg, rgba(6,7,11,0.1) 0%, rgba(6,7,11,0.62) 50%, rgba(6,7,11,0.86) 100%); }
 html.is-nback .tback.is-on { opacity: 0 !important; }
 html.is-portrait #tabs.is-split::before { display: none; }       /* (the glass edge of the bar of 2.0: the capsule has its own) */
 html.is-portrait .tabs__glass, html.is-portrait #tabs .tab--search {
@@ -3358,6 +3360,34 @@ html[dir="rtl"] .mtb__row em { direction: ltr; unicode-bidi: isolate; }         
 
 /* (2.5.8) the logo of the start keeps its order in Arabic: it read "TV APL" */
 .boot__logo { direction: ltr; }
+
+/* (3.7.1) The word on support (js/ui.js TV.supportCard): a card over the page, which stays in sight, blurred */
+html .alert.is-soft { background: rgba(6,7,11,0.62); -webkit-backdrop-filter: blur(30px) saturate(1.3); backdrop-filter: blur(30px) saturate(1.3); }
+html.lite .alert.is-soft, body.reduce .alert.is-soft { background: rgba(6,7,11,0.9) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.alert__box.is-give { position: relative; z-index: 0; box-sizing: border-box; width: 860px; padding: 0 60px 48px; border-radius: 48px; overflow: hidden; background: linear-gradient(180deg, #2a2c37 0%, #1b1c24 46%, #16171e 100%);
+    box-shadow: 0 0 0 1.5px rgba(255,255,255,0.09), 0 50px 120px rgba(0,0,0,0.6); }
+.is-give .alert__title { display: none; }
+.give__art { position: relative; height: 300px; margin: 0 -60px; }
+.give__p { position: absolute; left: 50%; top: 26px; width: 172px; height: 258px; margin-left: -86px; border-radius: 18px; object-fit: cover; box-shadow: 0 18px 40px rgba(0,0,0,0.5); }
+.give__p.is-1 { transform: translate(-330px, 44px) rotate(-13deg); } .give__p.is-2 { transform: translate(-170px, 12px) rotate(-6deg); } .give__p.is-3 { transform: none; }
+.give__p.is-4 { transform: translate(170px, 12px) rotate(6deg); } .give__p.is-5 { transform: translate(330px, 44px) rotate(13deg); }
+.give__ps { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; opacity: 0.94; -webkit-mask-image: linear-gradient(180deg, #000 22%, rgba(0,0,0,0.42) 62%, rgba(0,0,0,0) 90%); mask-image: linear-gradient(180deg, #000 22%, rgba(0,0,0,0.42) 62%, rgba(0,0,0,0) 90%); }
+.give__art.is-bare { height: 210px; }
+.give__art.is-bare::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: -110px; z-index: -1; background: radial-gradient(circle 180px at 50% 138px, rgba(255,69,58,0.26) 0%, rgba(255,69,58,0) 100%); }
+.give__ic { position: absolute; left: 50%; bottom: 6px; width: 132px; height: 132px; margin-left: -66px; border-radius: 31px; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.14), 0 20px 50px rgba(0,0,0,0.6); }
+.give__t { margin: 24px 0 10px; font-size: 46px; font-weight: 700; }
+.give__m { margin: 0 auto 32px; max-width: 700px; text-wrap: balance; font-size: 28px; line-height: 1.38; color: rgba(255,255,255,0.72); }
+.give__qr { display: flex; align-items: center; margin: 0 0 34px; padding: 22px; border-radius: 32px; background: rgba(255,255,255,0.07); text-align: left; }
+.give__qr canvas { flex: none; width: 190px; height: 190px; padding: 14px; border-radius: 22px; background: #fff; image-rendering: pixelated; margin-right: 34px; }
+.give__q { flex: 1; min-width: 0; } .give__q b, .give__q span, .give__q i { display: block; font-style: normal; }
+.give__q b { font-size: 32px; line-height: 38px; font-weight: 700; } .give__q span { margin-top: 8px; text-wrap: balance; font-size: 25px; line-height: 32px; color: rgba(255,255,255,0.72); } .give__q i { margin-top: 12px; font-size: 24px; font-weight: 600; color: rgba(255,255,255,0.9); }
+.alert__box.is-give .alert__btn { width: 100%; max-width: none; }
+.is-portrait .alert__box.is-give { max-width: 700px; padding: 0 44px 40px; } .is-portrait .give__art { margin: 0 -44px; } .is-portrait .give__t { font-size: 48px; } .is-portrait .give__m { font-size: 30px; }
+.is-portrait .alert__box.is-give .alert__btn { height: 96px; line-height: 96px; border-radius: 48px; }
+html.is-wide .give__art { height: 210px; } html.is-wide .give__p { top: -46px; } html.is-wide .give__ic { width: 104px; height: 104px; margin-left: -52px; border-radius: 25px; } html.is-wide .give__t { margin: 14px 0 6px; font-size: 38px; } html.is-wide .give__m { margin-bottom: 20px; font-size: 25px; }
+html.is-wide .alert__box.is-give { max-width: 860px; padding-bottom: 28px; } html.is-wide .is-give .alert__buttons { flex-direction: row; } html.is-wide .alert__box.is-give .alert__btn { flex: 1; width: auto; height: 80px; line-height: 80px; }
+.is-give .alert__btn.is-focused { transform: none; }
+html.w-on .alert__box.is-give { background: linear-gradient(180deg, #2a221d 0%, #17120f 100%); } html.w-station .alert__box.is-give { background: linear-gradient(180deg, #1c2430 0%, #0e131a 100%); }
 
 /* ---- GENERATED by tools/make-build.py from the gaps above: do not edit ---- */
 .no-gap * { row-gap: 0 !important; column-gap: 0 !important; }

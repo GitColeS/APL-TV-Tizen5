@@ -1397,7 +1397,9 @@
             onSelect: function (i) { close(); if (buttons[i].run) buttons[i].run(); },
             onBack: function () { close(); if (o.onCancel) o.onCancel(); }
         });
-        function close() { root.classList.remove("is-open"); TV.popNav(nav); }
+        // soft: the page stays in sight behind, blurred (the word on support); taken off once it has faded away
+        function close() { root.classList.remove("is-open"); TV.popNav(nav); if (o.soft) setTimeout(function () { if (root.firstChild !== box || !root.classList.contains("is-open")) root.classList.remove("is-soft"); }, 260); }
+        root.classList.toggle("is-soft", !!o.soft);
         root.classList.add("is-open");
         TV.pushNav(nav);
         nav.setTiles(tiles, o.focus || 0);
@@ -1428,6 +1430,33 @@
         return false;
     }
     TV.openSite = openSite;
+    /* (3.7.1) The word on support (js/app.js supportNote, now and then; Settings > About on a TV): a card over the page, a
+       few posters of the page you are on, APL TV's icon, one sentence. On a phone or a computer a button opens the site;
+       on a TV, its code to scan. It was a black screen with six lines of text. */
+    TV.supportCard = function () {
+        var here = TV.DESKTOP || TV.TOUCH, node = el("div", "give"), mine = !!(TV.supporter && TV.supporter()), art = el("div", "give__art"), fan = el("div", "give__ps"), src = [], buttons = [];
+        Array.prototype.forEach.call(document.querySelectorAll("#v-home img"), function (i) {
+            if (src.length < 5 && i.complete && i.naturalHeight > i.naturalWidth * 1.3 && src.indexOf(i.currentSrc || i.src) < 0) src.push(i.currentSrc || i.src);
+        });
+        if (src.length > 2) src.slice(0, src.length > 4 ? 5 : 3).forEach(function (u, i, l) {
+            var im = el("img", "give__p is-" + (i - (l.length - 1) / 2 + 3)); im.alt = ""; im.src = u; fan.appendChild(im);
+        });
+        else art.classList.add("is-bare");
+        art.appendChild(fan);
+        var ic = el("img", "give__ic"); ic.alt = ""; ic.onerror = function () { ic.style.display = "none"; }; ic.src = "icon-square.png"; art.appendChild(ic);
+        node.appendChild(art);
+        node.appendChild(el("h2", "give__t", esc(T("Support APL TV"))));
+        node.appendChild(el("p", "give__m", esc(mine ? T("Scan the code with your phone's camera to open the Supporter page on aplsuite.com. Thank you!")
+            : T("Free, no ads, made by one person. Supporters pay for its servers and for what comes next."))));
+        if (here) buttons.push({ label: T("Become a Supporter"), run: function () { if (!openSite(supportLink())) TV.toast(SUPPORT_URL.replace(/^https:\/\//, "")); } });
+        else {
+            var q = el("div", "give__qr"); q.appendChild(TV.qr.canvas(supportLink(), 190));
+            q.appendChild(el("div", "give__q", "<b>" + esc(mine ? T("Supporter") : T("Become a Supporter")) + "</b>" + (mine ? "" : "<span>" + esc(T("Scan it with your phone's camera")) + "</span>") + "<i dir='ltr'>" + esc(SUPPORT_URL.replace(/^https:\/\//, "")) + "</i>"));
+            node.appendChild(q);
+        }
+        buttons.push({ label: T("Close") });
+        return TV.alert({ title: "", cls: "is-give" + (here ? " is-here" : ""), soft: true, node: node, buttons: buttons });
+    };
     // what it adds, by the names these things have in the app; the ones this screen cannot do are left out
     function supports() {
         return [["film", T("Showtime")], ["grid", T("Video Store"), !TV.store3d], ["tv", T("Your Channels"), !TV.own], ["thumbUp", T("Choose Together")], ["mic", T("Talk While You Watch")], ["phone", T("Subtitles on Your Phone")],

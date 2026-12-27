@@ -2812,7 +2812,6 @@ window.TV_LANG_TR = {
     "Check that the code on the site is the one shown here, then sign in to your APL TV account (or create it).": "Sitedeki kodun burada gösterilenle aynı olduğunu denetleyin, ardından APL TV hesabınızda oturum açın (ya da hesap oluşturun).",
     "This browser can't play this video.": "Bu tarayıcı bu videoyu oynatamıyor.",
     "Try it in Chrome or Edge, or in the APL TV app on your TV, phone or computer.": "Chrome veya Edge'de ya da TV'nizde, telefonunuzda veya bilgisayarınızda APL TV uygulamasında deneyin.",
-    "APL TV is free, with no ads, and made by one person. Its guides, sports, account sync and updates run on servers paid for every month. Becoming a Supporter keeps them running and new versions coming: scan the code with your phone's camera. Thank you!": "APL TV ücretsiz, reklamsız ve tek bir kişi tarafından yapılıyor. Rehberleri, sporu, hesap eşzamanlaması ve güncellemeleri her ay ödenen sunucularda çalışıyor. Supporter olmak onların çalışmasını ve yeni sürümlerin gelmesini sağlar: kodu telefonunuzun kamerasıyla tarayın. Teşekkürler!",
     "Change Category": "Kategori Değiştir",
     "Remove All from Favorites": "Tümünü Favorilerden Kaldır",
     "{n} channels removed from Favorites": "{n} kanal Favorilerden kaldırıldı",
@@ -3191,7 +3190,6 @@ window.TV_LANG_TR = {
     "In the Konferenz": "Çoklu Maçta",
     "Playlist updated: {when}": "Oynatma listesi güncellendi: {when}",
     "Offer the Konferenz": "Çoklu Maçı Öner",
-    "APL TV is free, with no ads, and made by one person. Its guides, sports, account sync and updates run on servers paid for every month. Becoming a Supporter keeps them running and new versions coming: the address below opens the Supporter page. Thank you!": "APL TV ücretsiz, reklamsız ve tek bir kişi tarafından yapılıyor. Rehberleri, sporu, hesap eşzamanlaması ve güncellemeleri her ay ödenen sunucularda çalışıyor. Supporter olmak onların çalışmasını ve yeni sürümlerin gelmesini sağlar: aşağıdaki adres Supporter sayfasını açar. Teşekkürler!",
     "You're a Supporter: thank you! The Supporter page on aplsuite.com is where you manage it.": "Supporter'sınız: teşekkürler! Bunu aplsuite.com'daki Supporter sayfasından yönetirsiniz.",
     "APL TV is free and made by one person. Becoming a Supporter keeps its servers running and new versions coming: the Supporter page is on aplsuite.com.": "APL TV ücretsiz ve tek bir kişi tarafından yapılıyor. Supporter olmak sunucularının çalışmasını ve yeni sürümlerin gelmesini sağlar: Supporter sayfası aplsuite.com'da.",
     /* 2.4.2 A streaming service's catalog */
@@ -3406,6 +3404,7 @@ window.TV_LANG_TR = {
     "A 1930s movie palace: your film on its screen, between velvet curtains.": "1930'lardan bir sinema sarayı: filminiz perdede, kadife perdelerin arasında.",
     "Space Station": "Uzay istasyonu",
     "3D Themes": "3B Temalar",
+    "Free, no ads, made by one person. Supporters pay for its servers and for what comes next.": "Ücretsiz, reklamsız, tek bir kişinin eseri. Supporter'lar sunucuların ve yeniliklerin masrafını karşılar.",
     "Names on the Videos": "Videoların Üzerinde Adlar",
     "The names stay on the videos": "Adlar videoların üzerinde kalır",
     "The names show for a few seconds when you choose a video": "Bir video seçince adlar birkaç saniye görünür",
