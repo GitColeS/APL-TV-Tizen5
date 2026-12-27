@@ -227,7 +227,12 @@
         if (!TV.meta || !TV.meta.progAbout) return Promise.resolve(null);
         var tm = tmdbId(p), t = String(p[2] || "").trim(), f = factsOf(p), cat = TV.data.catOf ? TV.data.catOf(ch) : null;
         if (!tm && (t.length < 3 || NO_ART.test(t) || NO_ABOUT.test(f.genre) || (cat && NOT_ART_CAT.test(cat.name || "")))) return Promise.resolve(null);
-        return TV.meta.progAbout(t, f.season || f.episode || SHOW.test(f.genre) ? "tv" : "", tm ? tm[1] + "/" + tm[2] : "");
+        return TV.meta.progAbout(t, f.season || f.episode || SHOW.test(f.genre) ? "tv" : "", tm ? tm[1] + "/" + tm[2] : "", howOf(ch, p, cat));
+    }
+    // (3.6.1, #239) what tells one show from another of the same name: the channel's countries, and how long the program is
+    function howOf(ch, p, cat) {
+        var l = []; try { l = ch && cat ? logoCountries(ch, cat) : []; } catch (e) {}
+        return { lands: l, min: p[1] > p[0] ? Math.round((p[1] - p[0]) / 60000) : 0 };
     }
     function artOf(ch, p) {
         if (!p) return Promise.resolve("");
@@ -238,7 +243,7 @@
             if (ok) return url;
             if (!TV.meta) return "";
             if (tm && TV.meta.backdropOf) return TV.meta.backdropOf(tm[1], tm[2]);
-            return byTitle && TV.meta.progArt ? TV.meta.progArt(t) : "";
+            return byTitle && TV.meta.progArt ? TV.meta.progArt(t, howOf(ch, p, cat)) : "";
         });
     }
 

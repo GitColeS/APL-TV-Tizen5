@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.6.0") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.6.1") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.6.0";
+var PORT = 8765, VERSION = "3.6.1";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -2632,53 +2632,96 @@ function recCandidates() {
    drive, or an empty one of the TV's own storage that only has its name? A drive has a device number of its own, or its line
    in /proc/mounts. "": it can't be told */
 function recOnDrive(dir) {
-    var fs = require("fs"), top = dir.slice(0, dir.lastIndexOf("/")), m = "", lines, i, own = null, line = "";
+    var fs = require("fs"), top = dir.slice(0, dir.lastIndexOf("/")), m = "", lines, i, own = null, line = "", dev = "";
     try { own = fs.statSync(top).dev !== fs.statSync(top.slice(0, top.lastIndexOf("/")) || "/").dev; } catch (e) {}
     try { m = String(fs.readFileSync("/proc/mounts", "utf8")); } catch (e) {}
     lines = m.split("\n");
-    for (i = 0; i < lines.length; i++) if ((lines[i].split(" ")[1] || "").replace(/\\040/g, " ") === top) line = lines[i].split(" ")[2] || "?";
-    return { on: own || line ? "yes" : own === false && m ? "no" : "", type: line };
+    for (i = 0; i < lines.length; i++) if ((lines[i].split(" ")[1] || "").replace(/\\040/g, " ") === top) { line = lines[i].split(" ")[2] || "?"; dev = lines[i].split(" ")[0]; }
+    return { on: own || line ? "yes" : own === false && m ? "no" : "", type: line, mb: own || line ? recSize(top, dev) : 0 };
 }
-// the first place where a file can be written (a drive plugged in, not read-only); (3.6) those that are on a drive for sure first
+/* (3.6.1, #225: his 4 TB drive has two parts, the TV shows both, and APL TV recorded on the first one) A drive prepared by a
+   Mac, by Windows or by its maker often starts with a small part of 100 to 500 MB that computers hide: a recording there
+   plays on the TV, fills it at once, and is nowhere on the PC. The size of a part in MB, 0 when it can't be told */
+var REC_SMALL = 1024;
+function recSize(top, dev) {
+    var fs = require("fs"), name = String(dev || "").split("/").pop(), l, i, w, x;
+    try {
+        l = String(fs.readFileSync("/proc/partitions", "utf8")).split("\n");
+        for (i = 0; name && i < l.length; i++) { w = l[i].trim().split(/\s+/); if (w[3] === name && +w[2] > 0) return Math.max(1, Math.round(+w[2] / 1024)); }
+    } catch (e) {}
+    try { if (fs.statfsSync) { x = fs.statfsSync(top); return Math.round(x.blocks * x.bsize / 1048576); } } catch (e2) {}
+    return 0;
+}
+/* the first place where a file can be written (a drive plugged in, not read-only); (3.6) those that are on a drive for sure
+   first, (3.6.1) the small hidden parts after the others. rec.small: those parts with recordings of before */
 var recSaid = "";
 function recFindDir() {
     var fs = require("fs"), c = recCandidates();
     if (c.length && !/^Desktop/.test(String(global.APLTV_PLATFORM || ""))) {
         var where = c.map(function (d) { return { d: d, w: recOnDrive(d) }; });
-        c = where.filter(function (x) { return x.w.on !== "no"; }).concat(where.filter(function (x) { return x.w.on === "no"; })).map(function (x) { return x.d; });
-        var say = where.map(function (x) { return x.d.replace(/\/[^\/]*$/, "") + " (" + (x.w.on === "yes" ? "a drive" : x.w.on === "no" ? "NOT a drive: the screen's own storage" : "a drive or not: unknown") + (x.w.type ? ", " + x.w.type : "") + ")"; }).join(", ");
+        var rank = function (x) { return x.w.on === "no" ? 2 : x.w.mb && x.w.mb < REC_SMALL ? 1 : 0; };
+        c = [0, 1, 2].reduce(function (a, n) { return a.concat(where.filter(function (x) { return rank(x) === n; })); }, []).map(function (x) { return x.d; });
+        rec.small = where.filter(function (x) { return rank(x) === 1 && fs.existsSync(x.d + "/rec.json"); }).map(function (x) { return x.d; });
+        var say = where.map(function (x) { return x.d.replace(/\/[^\/]*$/, "") + " (" + (x.w.on === "yes" ? "a drive" : x.w.on === "no" ? "NOT a drive: the screen's own storage" : "a drive or not: unknown") + (x.w.type ? ", " + x.w.type : "") + (x.w.mb ? ", " + x.w.mb + " MB" : "") + ")"; }).join(", ");
         if (say !== recSaid) { recSaid = say; log("recordings, places: " + say); }
     }
     for (var i = 0; i < c.length; i++) {
+        var no = null;
         try {
-            try { fs.mkdirSync(c[i], { recursive: true }); } catch (e) { try { fs.mkdirSync(c[i]); } catch (x) {} }
+            try { fs.mkdirSync(c[i], { recursive: true }); } catch (e) { try { fs.mkdirSync(c[i]); } catch (x) { if (x.code !== "EEXIST") no = x; } }
             var t = c[i] + "/.write-test";
             fs.writeFileSync(t, "1"); fs.unlinkSync(t);
             return c[i];
-        } catch (e) {}
+        } catch (e) { no = no || e; if (recNo[c[i]] !== no.code) { recNo[c[i]] = no.code; log("recordings: nothing can be written in " + c[i] + " (" + (no.code || no.message) + ")"); } }
     }
     return null;
 }
+var recNo = {};
+/* (3.6.1, #225) The recordings an older APL TV left on the small hidden part stay in the list: played and deleted where they
+   are (r.at). Those still to come go to the place used now */
+function recOld() {
+    var fs = require("fs"), left = [];
+    (rec.small || []).forEach(function (d) {
+        if (d === rec.dir) return;
+        var l = [];
+        try { l = JSON.parse(fs.readFileSync(d + "/rec.json", "utf8")).list || []; } catch (e) { return; }
+        l.forEach(function (r) {
+            if (!r || !r.id || rec.list.some(function (x) { return x.id === r.id; })) return;
+            if (r.state !== "scheduled") r.at = d; else if (left.indexOf(d) < 0) left.push(d);
+            rec.list.push(r);
+        });
+    });
+    return left;                                       // the places they left: their lists are written after the new one
+}
 function recLoad() {
-    var fs = require("fs"), dir = recFindDir();
-    if (dir === rec.dir && rec.loaded) return dir;
+    // (3.6.1) while it records, the place stays the same (a drive's second part may come a moment after the first)
+    if (rec.loaded && rec.dir && Object.keys(rec.live).length && require("fs").existsSync(rec.dir)) return rec.dir;
+    var fs = require("fs"), dir = recFindDir(), small = (rec.small || []).join();
+    if (dir === rec.dir && rec.loaded && small === rec.smallWas) return dir;
+    rec.smallWas = small;
     Object.keys(rec.timers).forEach(function (k) { clearTimeout(rec.timers[k]); });
     rec.timers = {};
     rec.dir = dir; rec.loaded = true; rec.list = [];
     if (!dir) return null;
     try { rec.list = JSON.parse(fs.readFileSync(dir + "/rec.json", "utf8")).list || []; } catch (e) {}
-    var now = Date.now();
+    var left = recOld(), now = Date.now();
     rec.list.forEach(function (r) {
         // the service stopped meanwhile: what the file holds is the recording
         if (r.state === "recording" && !rec.live[r.id]) { try { r.bytes = fs.statSync(recFile(r)).size; } catch (e) {} r.state = r.bytes ? "done" : "failed"; }
         if (r.state === "scheduled") recSchedule(r, now);
     });
     recSave();
+    left.forEach(recSaveAt);
     return dir;
 }
 function recSave() {
     if (!rec.dir) return;
-    try { require("fs").writeFileSync(rec.dir + "/rec.json", JSON.stringify({ v: 1, list: rec.list })); } catch (e) { log("recordings: " + e.message); }
+    recSaveAt(rec.dir);
+}
+// at: the place whose list is written, with its own recordings only
+function recSaveAt(at) {
+    var l = rec.list.filter(function (r) { return (r.at || rec.dir) === at; });
+    try { require("fs").writeFileSync(at + "/rec.json", JSON.stringify({ v: 1, list: l }, function (k, v) { return k === "at" ? undefined : v; })); } catch (e) { log("recordings: " + e.message); }
 }
 /* (3.6, #225) What was written goes to the drive at once, not when the TV finds the time: a drive unplugged in the minutes
    after a recording had neither the file nor its folder */
@@ -2691,7 +2734,7 @@ function recFlush(fd) {
     if (fd === null || fd === undefined) { rest(); return; }
     fs.fsync(fd, function (e) { if (e) log("recordings, fsync: " + e.message); fs.close(fd, function () { rest(); }); });
 }
-function recFile(r) { return rec.dir + "/" + r.id + "." + (r.ext || "ts"); }       // (2.4) .mp4: an HLS channel in fMP4
+function recFile(r) { return (r.at || rec.dir) + "/" + r.id + "." + (r.ext || "ts"); }       // (2.4) .mp4: an HLS channel in fMP4
 function recSchedule(r, now) {
     if (r.end <= now) { r.state = "failed"; r.err = "missed"; return; }
     clearTimeout(rec.timers[r.id]);
@@ -6601,7 +6644,7 @@ function handler(req, res) {
             if (path === "/rec/delete") {
                 try { require("fs").unlinkSync(recFile(r)); } catch (e) {}
                 rec.list = rec.list.filter(function (x) { return x !== r; });
-                recSave();
+                if (r.at) recSaveAt(r.at); else recSave();
             }
             send(res, 200, { ok: 1 });
         });
