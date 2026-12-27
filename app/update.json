@@ -1,28 +1,28 @@
 {
- "version": "3.5.0",
- "made": "2026-12-27T01:48:26.747Z",
+ "version": "3.5.1",
+ "made": "2026-12-27T12:21:41.402Z",
  "service": {
-  "version": "3.5.0",
+  "version": "3.5.1",
   "file": "service/service.js",
-  "size": 591266,
-  "sha256": "b076dd1b129f0e7e949da4776609a84dacffa1d7f6328ac443513f19d3c64880"
+  "size": 605946,
+  "sha256": "2541343ba98be89b1b26302904f2c69f30b213e2c025314c9af6a25673fbf643"
  },
  "webos": {
-  "version": "3.5.0",
-  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.5.0/apl-tv-v3.5.0-lg-webos.ipk",
-  "size": 5087454,
-  "sha256": "0283514e025eda632b43f4213161ff810a6bd07d1cb4c29cd2439e31dc25c2e6"
+  "version": "3.5.1",
+  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.5.1/apl-tv-v3.5.1-lg-webos.ipk",
+  "size": 5179576,
+  "sha256": "54a2c784b8e23fbb1634afabec39e28198704083f397eb2b2a153f01767dbf4f"
  },
  "webos4k": {
-  "version": "3.5.0",
-  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.5.0/apl-tv-v3.5.0-lg-webos-4k.ipk",
-  "size": 5087450,
-  "sha256": "4e3beeace6c2ae8913760c585077ca1a8fbfa9b693e85585878271111e16a65a"
+  "version": "3.5.1",
+  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.5.1/apl-tv-v3.5.1-lg-webos-4k.ipk",
+  "size": 5179550,
+  "sha256": "a848497b495503cc576d729656bfc06a3aefc9b5cc79893c101d605c20fbd1d1"
  },
  "windows": {
-  "version": "3.5.0",
-  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.5.0/APL-TV-Setup.exe",
-  "size": 130410496,
-  "sha256": "869ab2c82b41d45c5c283b74138dee2f6f8aca01d6e6b4b581e3d1de51557c69"
+  "version": "3.5.1",
+  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.5.1/APL-TV-Setup.exe",
+  "size": 130498560,
+  "sha256": "5e950287f90b69223359dd13ca988302edf15c758269c965ef03ccc46561bb44"
  }
 }
