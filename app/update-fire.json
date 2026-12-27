@@ -1,11 +1,11 @@
 {
- "version": "3.7.1",
- "made": "2026-12-27T20:15:23.111Z",
+ "version": "3.8.0",
+ "made": "2026-12-27T21:15:07.928Z",
  "android": {
-  "version": "3.7.1",
-  "code": 30701,
-  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.7.1/apl-tv-android.apk",
-  "size": 12891336,
-  "sha256": "395348a63cf9db36436057fd68f064be80e6d088cb032dc8e6e143a26dec2e54"
+  "version": "3.8.0",
+  "code": 30800,
+  "url": "https://github.com/Knikt/APL-TV/releases/download/v3.8.0/apl-tv-android.apk",
+  "size": 12894882,
+  "sha256": "35ba9e31aaaee4ef255711226f4925d296255dfe8e168c8ebe6acee4eb35bb07"
  }
 }
