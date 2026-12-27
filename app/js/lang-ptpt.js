@@ -1133,6 +1133,7 @@ window.TV_LANG_PTPT = {
     "The file goes from the drive.": "O ficheiro é apagado da pen USB.",
     "Channels recorded to a USB drive plugged into the screen: now, or a program of the guide (OK held on it). The screen stays on while it records.": "Canais gravados numa pen USB ligada ao ecrã: agora, ou um programa do guia (mantenha OK premido nele). O ecrã fica ligado enquanto grava.",
     "No USB Drive": "Sem pen USB",
+    "Continued at {t}, where you stopped on another screen.": "A continuar em {t}, onde parou noutro ecrã.",
     "The recordings and their list stay on this drive: plugged into another screen with APL TV, they are there too.": "As gravações e a sua lista ficam nesta pen USB: ligada a outro ecrã com APL TV, também lá estão.",
     "Plug a USB drive into the screen (or a computer: its Videos folder), then come back here.": "Ligue uma pen USB ao ecrã (num computador: a pasta Vídeos) e volte aqui.",
     "In Live TV or the Guide, hold OK on a channel or a program, then Record.": "Na TV em direto ou no Guia, mantenha OK premido num canal ou programa e escolha Gravar.",

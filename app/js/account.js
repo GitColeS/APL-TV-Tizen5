@@ -732,6 +732,26 @@
         return was && was.o === now && isObj(was.k) ? was.k : {};
     }
     var busy = null, soon = null, lastErr = "", dirty = false, pulledAt = 0;
+    /* (3.8, Reddit) A TV back from standby: its network comes a few seconds after its picture, and a connection from before
+       can stay silent for minutes. A sync that failed was only tried again 10 minutes later, one without an answer held
+       every later one: a movie gone on with on the phone started again where the TV had left it. An answer has its time
+       (within), a failure is tried again soon (RETRY), and js/osd.js can wait for the next good one (fresh) */
+    var RETRY = [3000, 8000, 20000, 60000, 180000], failN = 0, waiters = [];
+    function within(p, ms) {
+        return new Promise(function (ok, no) {
+            var t = setTimeout(function () { no(new Error("Failed to fetch (no answer in " + Math.round(ms / 1000) + " s)")); }, ms);
+            p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); });
+        });
+    }
+    // null: signed out, or asked less than age ms ago; else a promise of the next good sync (25 s at most)
+    function fresh(age) {
+        if (!acct() || !S || Date.now() - pulledAt < age) return null;
+        return new Promise(function (ok, no) {
+            var w = { ok: ok, t: setTimeout(function () { waiters.splice(waiters.indexOf(w), 1); no(new Error("late")); }, 25000) };
+            waiters.push(w);
+            syncSoon(0);
+        });
+    }
     function syncNow() {
         var a = acct();
         if (!a || !S) return Promise.resolve(false);
@@ -741,7 +761,7 @@
         busy = dataKey(a).then(function (k) {
             key = k;
             return (function round() {
-                return api("/v1/sync", {}, a.token).then(function (r) {
+                return within(api("/v1/sync", {}, a.token), failN ? 25000 : 10000).then(function (r) {
                     var remote = {}, rt = {}, rg = null;
                     /* (2.4, #133) only the server's own answer is read: a page of the network (a hotel's, an operator's while
                        a SIM card changes) or a proxy answers 200 too, its text read as {}: "the account has nothing", and
@@ -816,7 +836,7 @@
                         };
                         if (!pushNeeded) return done(r.version);
                         return seal(key, te.encode(JSON.stringify({ v: 2, keys: ownBack(merged, held), times: mt, gone: mg }))).then(function (blob) {
-                            return api("/v1/sync", { method: "PUT", body: { base: r.version, data: blob } }, a.token).then(function (w) {
+                            return within(api("/v1/sync", { method: "PUT", body: { base: r.version, data: blob } }, a.token), 45000).then(function (w) {
                                 if (!isObj(w) || typeof w.version !== "number" || w.version <= r.version) throw badAnswer("put");
                                 sent = true; return done(w.version);
                             }, function (e) {
@@ -831,19 +851,21 @@
         }).then(function (version) {
             var b = acct();
             if (b) { b.version = version; b.at = Date.now(); delete b.first; delete b.fresh; delete b.aside; setAcct(b); setOwner(ownerOf(b.email)); }
-            lastErr = ""; pulledAt = Date.now(); if (sent) fullAt = 0;
+            lastErr = ""; pulledAt = Date.now(); failN = 0; if (sent) fullAt = 0;
             if (changed.length) TV.log("account: " + changed.length + " things came from another screen (" + changed.slice(0, 6).join(", ") + ")" + (sent ? ", sent" : ""));
             if (changed.some(function (k2) { return /^prefs(@|$)/.test(k2); }) && TV.onPrefsSynced) TV.onPrefsSynced();
             if (guidesCame) { guidesCame = false; if (TV.epg && TV.epg.mineAgain) TV.epg.mineAgain(); }
             if (changed.some(function (k2) { return RELOAD.test(k2); })) restartWhenIdle();
             if (changed.length && TV.data && TV.data.resumeChanged) { syncFire = true; TV.data.resumeChanged(); syncFire = false; }
             busy = null;
+            waiters.splice(0).forEach(function (w) { clearTimeout(w.t); w.ok(true); });
             return true;
         }, function (e) {
             busy = null; dirty = true;
             lastErr = why(e);
             TV.log("account: sync failed: " + (e.code || e.message));
             if (e.status === 401) { setAcct(null); setBase(null); }      // signed out elsewhere (password changed, screen removed)
+            else if (e.code !== "too_big" && failN < RETRY.length && !document.hidden) syncSoon(RETRY[failN++]);
             fire();
             throw e;
         });
@@ -918,8 +940,9 @@
     document.addEventListener("visibilitychange", function () {
         if (!acct()) return;
         if (document.hidden) { if (dirty) { clearTimeout(soon); syncNow().catch(function () {}); } }
-        else syncSoon(Date.now() - pulledAt > 5000 ? 200 : 2000);
+        else { failN = 0; syncSoon(Date.now() - pulledAt > 5000 ? 200 : 2000); }
     });
+    global.addEventListener("online", function () { if (acct() && lastErr) { failN = 0; syncSoon(500); } });
     global.addEventListener("pagehide", function () { if (acct() && dirty) syncNow().catch(function () {}); });
     setTimeout(function () { if (acct()) syncNow().catch(function () {}); }, 1500);
 
@@ -1044,6 +1067,7 @@
         email: function () { var a = acct(); return a ? a.email : ""; },
         lastSync: function () { var a = acct(); return a ? a.at : 0; },
         lastError: function () { return lastErr; },
+        fresh: fresh,
         waiting: function () { return connOn() ? null : kept; },          // (2.5.5, #192)
         can: function () { return !!S; },
         signUp: signUp, logIn: logIn, logOut: logOut, recover: recover, startLink: startLink, syncNow: syncNow,

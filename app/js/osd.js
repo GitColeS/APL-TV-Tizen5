@@ -1229,6 +1229,9 @@
     function drawLive() {
         if (!ch) return;
         var n = TV.epg.now(ch), cur = n && n.cur, next = n && n.next, logo = el("div", "osd__logo");
+        // (3.8, #244) behind live: the program of the moment you watch, and one line of time (tsLine), not two
+        var tsl = tsLine(), was = tsl && cur && tsAt() < cur[0] ? tsProg(tsAt()) : null;
+        if (was) { next = cur; cur = was; }
         TV.logoBox(logo, ch);
         bar.innerHTML = "";
         bar.appendChild(logo);
@@ -1236,9 +1239,9 @@
         txt.innerHTML = "<div class='osd__ch'>" + (TV.chNum(ch) ? "<span class='badge'>" + esc(TV.chNum(ch)) + "</span>" : "") + "<b>" + esc(ch.name) + "</b>" + (ch.q ? "<span class='badge'>" + esc(ch.q) + "</span>" : "") +
             (D.isFav(ch.id) ? "<span style='color:#ffd60a;display:flex'>" + TV.icon("star", 24) + "</span>" : "") + "</div>" +
             "<div class='osd__title'>" + esc(cur ? cur[2] : T("No program information")) + "</div>" + (TV.quality.on() ? "<div class='q-row'></div>" : "") +
-            (cur ? "<div class='osd__time'><span>" + TV.hhmm(cur[0]) + "</span><div class='bar'><i style='width:" + Math.round(TV.epg.progress(cur) * 100) + "%'></i></div><span>" + TV.hhmm(cur[1]) + "</span><span>" +
+            (cur && !tsl ? "<div class='osd__time'><span>" + TV.hhmm(cur[0]) + "</span><div class='bar'><i style='width:" + Math.round(TV.epg.progress(cur) * 100) + "%'></i></div><span>" + TV.hhmm(cur[1]) + "</span><span>" +
                 esc(T("{n} min left", { n: Math.max(1, Math.round((cur[1] - Date.now()) / 60000)) })) + "</span></div>" : "") +
-            (next ? "<div class='osd__next'>" + esc(T("Next")) + " · <b>" + TV.hhmm(next[0]) + "</b>  " + esc(next[2]) + "</div>" : "") + tsLine();
+            (next ? "<div class='osd__next'>" + esc(T("Next")) + " · <b>" + TV.hhmm(next[0]) + "</b>  " + esc(next[2]) + "</div>" : "") + tsl;
         bar.appendChild(txt);
         TV.quality.mount(txt.querySelector(".q-row"), qctx);
         var icons = liveIcons();
@@ -1701,7 +1704,7 @@
         if (!tsh || tsh.busy || tsh.hold) return;
         if (tsTarget === null) {
             var at = tsNow();
-            if (dir < 0 && at - (tsh.from || 0) < TS_LEAST) { tsNothing(); return; }
+            if (dir < 0 && at - (tsh.from || 0) < TS_LEAST) { if (!tsReplay((stepMs || 1000) * (stepMs ? 1 : skipSec()))) tsNothing(); return; }
             tsTarget = at;
         }
         var step = stepMs || (TV.isHeld() ? 3000 : 1000) * skipSec();
@@ -1721,6 +1724,18 @@
     /* (3.6.2, #244) "It pauses all the time, but I can't go back": ◀ in the first seconds of a channel had nothing kept to go
        back to, and opened it again at live each time, a cut for nothing. Said now, the picture goes on, and from three
        seconds kept (TS_LEAST) ◀ goes back in them. The provider's replay, when there is one, is the way further back */
+    function tsAt() { return tsTarget !== null ? tsTarget : tsNow(); }
+    function tsProg(t) { var l = TV.epg.range(ch, t, t + 1); return l.length ? l[0] : null; }
+    /* (3.8, #244, asked by Upper2810) At the start of what is kept, ◀ pressed once more (not held: the key repeats by itself)
+       goes on in the channel's replay, at that moment, when the provider keeps one. Its end, or Back, comes back to live */
+    function tsReplay(ms) {
+        if (!tsBehind() || TV.isHeld() || !TV.catchup) return false;
+        var t = (tsh.from || Date.now()) - ms, p = tsProg(t), c = ch, ctx0 = ctx;
+        if (!p || !TV.catchup.can(c, p[0])) return false;
+        TV.log("timeshift: the start of what is kept, on in the replay");
+        finish(); TV.catchup.play(c, p, function () { TV.live.play(c, ctx0); }, Math.max(0, Math.round((t - p[0]) / 1000)));
+        return true;
+    }
     function tsNothing() {
         TV.sound.edge(); drawLive(); show();
         if (tsh.auto) TV.toast(T(startOverOf() ? "Nothing earlier yet: APL TV keeps a channel from the moment you open it. Further back: Start Over in the menu." : "Nothing earlier yet: APL TV keeps a channel from the moment you open it."));
@@ -1769,11 +1784,12 @@
     }
     function tsLine() {
         if (!tsBehind()) return "";
-        var now = Date.now(), from = Math.min(tsh.from || now, now - 1000), at = tsTarget !== null ? tsTarget : tsNow(), behind = Math.max(0, now - at);
-        var pct = TV.clamp((at - from) / (now - from) * 100, 0, 100);
-        var label = tsh.busy ? T("Pausing…") : behind < 4000 ? T("Live") : "−" + TV.duration(Math.round(behind / 1000));
+        /* (3.8, #244) the channel's own times: at the left the moment you watch, at the right end the live point and its time */
+        var now = Date.now(), from = Math.min(tsh.from || now, now - 1000), at = tsAt(), behind = Math.max(0, now - at);
+        var pct = TV.clamp((at - from) / (now - from) * 100, 0, 100), live = behind < 4000;
         return "<div class='osd__ts" + (tsh.paused ? " is-paused" : "") + "'><span class='osd__tsicon'>" + TV.icon(tsh.paused ? "pause" : "play", 22) + "</span>" +
-            "<div class='bar'><i style='width:" + pct.toFixed(1) + "%'></i></div><b>" + esc(label) + "</b></div>" +
+            (tsh.busy ? "<b>" + esc(T("Pausing…")) + "</b>" : "<b>" + TV.hhmm(at) + "</b>" + (live ? "" : "<span class='osd__tsby'>−" + TV.duration(Math.round(behind / 1000)) + "</span>")) +
+            "<div class='bar'><i style='width:" + pct.toFixed(1) + "%'><u></u></i></div><span class='osd__tslive" + (live ? " is-on" : "") + "'>" + esc(T("Live")) + " <b>" + TV.hhmm(now) + "</b></span></div>" +
             "<div class='osd__tshint'>" + esc(T("◀ ▶ 10 s  ·  Play/Pause  ·  ▲ Back to Live").replace("10", skipSec()).split("  ·  ").slice(tsh.hold ? 1 : 0).join("  ·  ")) + "</div>";
     }
 
@@ -1963,7 +1979,46 @@
         drawVod(); show();
         clearInterval(saveTimer);
         saveTimer = setInterval(function () { save(false); tell("progress"); }, 10000);
+        elsewhere(o, false);
     }
+    /* (3.8, Reddit) A video begun here, gone on with on another screen, then taken up again here: this screen may not know
+       yet how far it went (just back from standby, or the video was still open on it), and its next save took the other
+       screen's place away. The account is asked first, nothing is saved until it answered (25 s at most), and the video
+       goes on where it was stopped last. Start Over stays at the start */
+    function elsewhere(o, woke) {
+        if (!o.resumeKey || o.noResume || o.shuffle || TV.privateSession || !TV.account || !TV.account.fresh || (TV.party && TV.party.active && TV.party.active())) return;
+        var r0 = D.resumeOf(o.resumeKey), s0 = o.ep ? D.resumeOf(o.item.id) : null, at0 = r0 ? r0.at : 0, sat0 = s0 ? s0.at : 0;
+        if (!woke && r0 && (r0.done || r0.pos > D.BEGUN) && !(o.start > 1)) return;
+        var p = TV.account.fresh(woke ? 0 : 120000);
+        if (!p) return;
+        o.asking = Date.now() + 26000;
+        p.then(function () { moved(o, at0, sat0); }, function () { o.asking = 0; });
+    }
+    function moved(o, at0, sat0) {
+        if (vod !== o) return;
+        o.asking = 0;
+        var r = D.resumeOf(o.resumeKey), s = o.ep ? D.resumeOf(o.item.id) : null, n = 0;
+        // finished there, or another episode since: this one goes on, and only counts again after two minutes of it
+        if ((r && r.done && r.at > at0) || (s && s.at > sat0 && s.ep !== o.ep.id)) { o.asking = Date.now() + 120000; return; }
+        if (!r || !(r.at > at0)) return;
+        o.asking = Date.now() + 30000;
+        (function go() {
+            if (vod !== o) return;
+            if (!TV.player.duration()) { if (++n < 50) setTimeout(go, 500); return; }
+            o.asking = 0;
+            if (Math.abs(r.pos - TV.player.position()) < 15) return;
+            TV.log("resume: from " + Math.round(TV.player.position()) + " to " + Math.round(r.pos) + " s, where another screen stopped");
+            TV.player.seekTo(r.pos);
+            TV.toast(T("Continued at {t}, where you stopped on another screen.", { t: TV.duration(Math.round(r.pos)) }));
+            if (vb) drawVod();
+        })();
+    }
+    var awayAt = 0;
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) { awayAt = TV.STILL ? 0 : Date.now(); return; }
+        if (awayAt && Date.now() - awayAt > 30000 && open && mode === "vod" && vod) elsewhere(vod, true);
+        awayAt = 0;
+    });
     /* (2.0) Your Trakt account, when linked (js/trakt.js): what you watch, paused, stopped */
     function trakt(event) {
         if (mode !== "vod" || !vod) return;
@@ -1991,7 +2046,7 @@
     }
     /* Where you are, every 10 s. Finished (past 94 %): marked watched; an episode's series then waits on the next one */
     function save(ended) {
-        if (!vod || vod.noResume) return;
+        if (!vod || vod.noResume || (vod.asking > Date.now() && !ended && !vod.ended)) return;
         var pos = TV.player.position(), dur = TV.player.duration();
         if (!dur || pos < 5) return;
         var done = ended || vod.ended || (D.finished ? D.finished(pos, dur, !vod.ep) : pos > dur * 0.94), base = { item: vod.item.id, ep: vod.ep ? vod.ep.id : null };

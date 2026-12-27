@@ -2000,6 +2000,17 @@
 
     /* ---------- channels: variants of one channel together ---------- */
     var groupCache = {};
+    /* (3.8, #247) All Channels: a playlist often keeps its HD, FHD and 4K channels in categories of their own, and each version
+       stayed a line. Two channels of one name are one when they have the same guide id, or the same country (their categories'
+       code, or their own): "National Geographic" of two countries stays two channels, and so does another playlist's */
+    function twins(a, b) {
+        if (a.src !== b.src) return false;
+        if (a.epg && b.epg && String(a.epg).toLowerCase() === String(b.epg).toLowerCase()) return true;
+        var ta = catOf(a).tag, tb = catOf(b).tag;
+        if (ta && ta === tb) return true;                       // (first: reading 40,000 names again took a TV a second)
+        ta = (a.raw && S.channel(a.raw).tag) || ta; tb = (b.raw && S.channel(b.raw).tag) || tb;
+        return !!ta && ta === tb;
+    }
     function channelsIn(catId) {
         if (catId === "own") return TV.own ? TV.own.channels() : [];         // (Supporter) Your Channels
         if (groupCache[catId]) return groupCache[catId];
@@ -2016,14 +2027,15 @@
             var seen = {};
             out = [];
             src.forEach(function (c) {
-                var g = seen[c.key];
-                if (g && g.cat === c.cat) {
+                var gs = seen[c.key] || (seen[c.key] = []), g = null;
+                for (var i = gs.length - 1; i >= 0 && !g; i--) if (gs[i].cat === c.cat || (catId === "all" && twins(gs[i].self, c))) g = gs[i];
+                if (g) {
                     g.variants = g.variants || [g.self];
                     g.variants.push(c);
                     return;
                 }
                 var e = { id: c.id, self: c, cat: c.cat };
-                seen[c.key] = e;
+                gs.push(e);
                 out.push(e);
             });
             // 4K first only where it plays (TV.canUhd: a Fire TV Stick froze the picture of TF1 4K); else after HD
@@ -2347,6 +2359,18 @@
         TV.save("favs", f);
         delete groupCache.fav;
         fire("favs");
+        return on;
+    }
+    /* (3.8, #247) a line that stands for several versions (channelsIn): your favorite may be one of the others (its HD, kept
+       before the FHD came first): its star shows, and taking it out takes that one */
+    function favKey(ch) {
+        if (!ch) return undefined;
+        if (ch.variants && !isFav(ch.id)) for (var i = 0; i < ch.variants.length; i++) if (isFav(ch.variants[i].id)) return ch.variants[i].id;
+        return ch.id;
+    }
+    function toggleFavOf(ch) {
+        var on = toggleFav(favKey(ch)), n = 0;
+        while (!on && isFav(favKey(ch)) && n++ < 20) toggleFav(favKey(ch));
         return on;
     }
     function uniqueChans(ids) {
@@ -4189,7 +4213,7 @@
         stillComing: function (id) { return !!behind[id]; },
         catalog: function () { return merged; },
         channelsIn: channelsIn, variantsOf: variantsOf, channelsNamed: channelsNamed, channel: channel, streamUrl: streamUrl, liveFormatOf: liveFormatOf, setLiveFormatAuto: setLiveFormatAuto, catOf: catOf, sourceOf: sourceOf,
-        favIds: favIds, isFav: isFav, toggleFav: toggleFav, favChannels: favChannels, moveFav: moveFav, setFavs: setFavs,
+        favIds: favIds, isFav: isFav, toggleFav: toggleFav, favKey: favKey, toggleFavOf: toggleFavOf, favChannels: favChannels, moveFav: moveFav, setFavs: setFavs,
         chanGroups: chanGroups, chanGroupOf: chanGroupOf, addChanGroup: addChanGroup, renameChanGroup: renameChanGroup, deleteChanGroup: deleteChanGroup, toggleChanGroup: toggleChanGroup, moveInChanGroup: moveInChanGroup,
         pushRecent: pushRecent, recentChannels: recentChannels,
         myList: myList, inMyList: inMyList, toggleMyList: toggleMyList, titleRef: titleRef, fromRef: fromRef,

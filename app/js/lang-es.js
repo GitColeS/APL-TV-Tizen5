@@ -3552,6 +3552,7 @@ window.TV_LANG_ES = {
     "A 1930s movie palace: your film on its screen, between velvet curtains.": "Un palacio del cine de los años 30: tu película en su pantalla, entre cortinas de terciopelo.",
     "Space Station": "Estación espacial",
     "3D Themes": "Temas en 3D",
+    "Continued at {t}, where you stopped on another screen.": "Continúa en {t}, donde lo dejaste en otra pantalla.",
     "Free, no ads, made by one person. Supporters pay for its servers and for what comes next.": "Gratis, sin anuncios y hecho por una sola persona. Los Supporters pagan sus servidores y las próximas novedades.",
     "Names on the Videos": "Nombres en los vídeos",
     "The names stay on the videos": "Los nombres se quedan en los vídeos",

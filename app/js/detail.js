@@ -305,8 +305,11 @@
     /* ---------- drawing ---------- */
     // (2.4.7) the icon of the button just used gives a small bounce (css/tv2.css .is-lively)
     function popped() { var ic = inner.querySelector(".detail__btns .btn.is-focused svg"); if (ic) ic.classList.add("is-pop"); }
+    var drawnAt = "";
+    function placeOf() { var r = D.resumeOf(item.id); return r ? [r.at, r.pos, r.ep, r.done].join() : ""; }
     function draw() {
         var it = item, m = withOwn(meta || {}, item);
+        drawnAt = placeOf();
         var keepZone = zone, keepBtn = btnNav ? btnNav.index : 0, keep = {};
         if (epStrip) keep.eps = epStrip.index;
         if (castStrip) keep.cast = castStrip.index;
@@ -1231,6 +1234,8 @@
 
     // your Stremio addons were found to play more titles: the rows under the title are made again
     D.onChange(function (w) { if (w === "virtual" && isOpen && meta) { extraLists = {}; loadExtras(token); } });
+    // (3.8, Reddit) a page left open while the title went on on another screen: Resume kept the place it was drawn with
+    D.onChange(function (w) { if (w === "resume" && isOpen && item && drawnAt !== placeOf()) drawSoon(); });
 
     TV.detail = { open: open, close: close, urlOf: playUrl, isOpen: function () { return isOpen; },
         play: function (it, start, more) { if (it.kind === "movie") { it = D.ownCopy(it); item = it; meta = null; TV.meta.lookup(it).then(function (m) { meta = m; }); play(it, start, more); } else open(it); },

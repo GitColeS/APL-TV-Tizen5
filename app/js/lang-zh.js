@@ -3392,6 +3392,7 @@ window.TV_LANG_ZH = {
     "A 1930s movie palace: your film on its screen, between velvet curtains.": "20 世纪 30 年代的电影宫：你的电影在天鹅绒幕布之间放映。",
     "Space Station": "空间站",
     "3D Themes": "3D 主题",
+    "Continued at {t}, where you stopped on another screen.": "从 {t} 继续播放，即您在另一台屏幕上停下的位置。",
     "Free, no ads, made by one person. Supporters pay for its servers and for what comes next.": "免费、无广告，由一个人开发。支持者承担服务器和后续新功能的费用。",
     "Names on the Videos": "在视频上显示名称",
     "The names stay on the videos": "名称一直显示在视频上",

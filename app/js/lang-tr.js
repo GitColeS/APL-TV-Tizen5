@@ -3404,6 +3404,7 @@ window.TV_LANG_TR = {
     "A 1930s movie palace: your film on its screen, between velvet curtains.": "1930'lardan bir sinema sarayı: filminiz perdede, kadife perdelerin arasında.",
     "Space Station": "Uzay istasyonu",
     "3D Themes": "3B Temalar",
+    "Continued at {t}, where you stopped on another screen.": "{t} konumundan devam ediyor: başka bir ekranda burada kalmıştınız.",
     "Free, no ads, made by one person. Supporters pay for its servers and for what comes next.": "Ücretsiz, reklamsız, tek bir kişinin eseri. Supporter'lar sunucuların ve yeniliklerin masrafını karşılar.",
     "Names on the Videos": "Videoların Üzerinde Adlar",
     "The names stay on the videos": "Adlar videoların üzerinde kalır",

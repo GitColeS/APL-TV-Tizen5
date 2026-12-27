@@ -3395,6 +3395,7 @@ window.TV_LANG_AR = {
     "A 1930s movie palace: your film on its screen, between velvet curtains.": "قصر سينما من ثلاثينيات القرن الماضي: فيلمك على شاشته بين ستائر مخملية.",
     "Space Station": "محطة الفضاء",
     "3D Themes": "سمات ثلاثية الأبعاد",
+    "Continued at {t}, where you stopped on another screen.": "تمت المتابعة من {t}، حيث توقفت على شاشة أخرى.",
     "Free, no ads, made by one person. Supporters pay for its servers and for what comes next.": "مجاني، بلا إعلانات، ومن صنع شخص واحد. الداعمون يدفعون تكاليف الخوادم والميزات القادمة.",
     "Names on the Videos": "الأسماء على الفيديوهات",
     "The names stay on the videos": "تبقى الأسماء على الفيديوهات",

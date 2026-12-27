@@ -48,16 +48,27 @@
            made, and the focus stays on a channel in sight (its preview once the list stops) */
         rowsEl._tscroll = { axis: "y", el: rowsEl,
             get: function () { return scrollY; },
-            max: function () { return Math.max(0, chans.length * ROW_H - VIS + ROW_H * 0.6); },
+            max: function () { return Math.max(0, chans.length * ROW_H - (TV.NATIVE ? gridBody.clientHeight || VIS : VIS) + ROW_H * 0.6); },
             set: function (s) {
                 if (!chans.length) return;
                 s = TV.clamp(s, 0, this.max());
-                var lo = Math.ceil(s / ROW_H), hi = Math.floor((s + VIS - ROW_H * 1.6) / ROW_H);
+                var tall = TV.NATIVE ? gridBody.clientHeight || VIS : VIS;           // (a phone: less of it under a picture)
+                var lo = Math.ceil(s / ROW_H), hi = Math.floor((s + tall - ROW_H * 1.6) / ROW_H);
                 // drawRows makes the rows 4 above to 6 below the focused one: the ones on screen are among them
-                var seeTop = Math.floor(s / ROW_H), seeEnd = Math.ceil((s + VIS) / ROW_H);
+                var seeTop = Math.floor(s / ROW_H), seeEnd = Math.ceil((s + tall) / ROW_H);
                 var r = TV.clamp(row, Math.max(lo, seeEnd - 6), Math.max(Math.max(lo, seeEnd - 6), Math.min(hi, seeTop + 4)));
                 r = TV.clamp(r, 0, chans.length - 1);
                 scrollY = s;
+                // (3.8, #223) a phone: the rows made are the ones in sight and a few around (inSight), not those around the focus:
+                // where more than ten fit, the first channels stayed hidden once the finger came back to the top. Made again
+                // only past them; between, the focus alone moves
+                if (TV.NATIVE) {
+                    r = TV.clamp(row, lo, Math.max(lo, hi)); r = TV.clamp(r, 0, chans.length - 1);
+                    var moved = r !== row; row = r;
+                    if (seeTop < madeFrom || Math.min(chans.length, seeEnd) > madeTo) drawRows(); else if (moved) markFocus();
+                    nowTall();
+                    return;
+                }
                 if (r !== row) { row = r; drawRows(); } else { if (!TV.NATIVE) rowsEl.style.transform = "translateY(" + (-s) + "px)"; nowTall(); }
             },
             maxGlide: ROW_H * 18,                     // a guide row is heavy to make: a glide of 18 channels at most
@@ -132,10 +143,19 @@
 
     // (2.0) from, to: the rows on a glide's way (js/touch.js), made before it starts; else ABOVE to 6 below the focus
     var natBusy = false;                  // (2.1) a phone: the rows drawn again because the finger scrolls them
+    var madeFrom = 0, madeTo = 0;         // the rows made now: from this one to before that one
+    // a phone: the rows in sight, and six more on each side; the focus's own when the list is about to go to it
+    function inSight() {
+        var y = row * ROW_H, h = gridBody.clientHeight || VIS, t = gridBody.scrollTop;
+        if (!natBusy && (y < t || y + ROW_H > t + h)) t = Math.max(0, y - ROW_H);
+        return [Math.floor(t / ROW_H) - 6, Math.ceil((t + h) / ROW_H) + 6];
+    }
     function drawRows(from, to) {
         rowsEl.innerHTML = "";
         cells = {};
+        if (TV.NATIVE && from === undefined) { var see = inSight(); from = see[0]; to = see[1]; }
         var first = Math.max(0, from !== undefined ? from : row - ABOVE), last = Math.min(chans.length, to !== undefined ? to : first + Math.max(11, Math.ceil(VIS / ROW_H) + 6));
+        madeFrom = first; madeTo = last;
         var spacer = el("div"); spacer.style.height = (first * ROW_H) + "px";
         rowsEl.appendChild(spacer);
         var now = Date.now(), names = TV.pref("guideNames");
@@ -170,9 +190,10 @@
         if (TV.NATIVE) {
             // (2.1) a phone: the list as long as its channels, left where the finger put it
             rowsEl.style.height = (chans.length * ROW_H + (TV.barRoom ? TV.barRoom() + 20 : 0)) + "px";
-            if (y < gridBody.scrollTop || y + ROW_H > gridBody.scrollTop + gridBody.clientHeight) { if (from === undefined && !natBusy) gridBody.scrollTop = Math.max(0, y - ROW_H); }
+            if (y < gridBody.scrollTop || y + ROW_H > gridBody.scrollTop + gridBody.clientHeight) { if (!natBusy) gridBody.scrollTop = Math.max(0, y - ROW_H); }
         } else {
-            if (y - scrollY > VIS - ROW_H * 1.6) scrollY = y - VIS + ROW_H * 1.6;
+            // (3.8) stopped on a whole channel: the one cut at the top was not made (ABOVE), an empty band under the hours
+            if (y - scrollY > VIS - ROW_H * 1.6) scrollY = Math.ceil((y - VIS + ROW_H * 1.6) / ROW_H) * ROW_H;
             if (y - scrollY < 0) scrollY = y;
             rowsEl.style.transform = "translateY(" + (-scrollY) + "px)";
         }
@@ -567,14 +588,14 @@
                 if (hc) TV.categoryMenu(hc, function () { load(true); fillCol(); markFocus(); }, (col ? TV.live.pinItem(hc) : []).concat(TV.live.catFavItem(hc)));
                 return;
             }
-            var ch = chans[row], fav = D.isFav(ch.id);
+            var ch = chans[row], fav = D.isFav(D.favKey(ch));
             if (ch.own && TV.own) { TV.own.menu(ch, { after: function () { load(true); markFocus(); }, back: function () { TV.live.play(ch, chans); } }); return; }
             // the programme focused, kept by the provider: its replay first (issue #10)
             var c0 = focusedCell(), p0 = c0 && c0._p, replay = p0 && !p0[4] && !p0[6] && p0[0] <= Date.now() && TV.catchup && TV.catchup.can(ch, p0[0]);
             TV.menu(TV.chTitle(ch), (replay ? [{ label: p0[1] <= Date.now() ? T("Watch the Replay") : T("Start Over"), icon: "restart", run: function () { TV.catchup.play(ch, p0); } }] : []).concat([
                 { label: T("Watch"), icon: "play", run: function () { TV.live.play(ch, chans); } }
             ]).concat(remindItems(ch, p0)).concat(TV.rec ? TV.rec.items(ch, p0 && !p0[4] ? p0 : null) : []).concat([
-                { label: fav ? T("Remove from Favorites") : T("Add to Favorites"), icon: fav ? "starLine" : "star", run: function () { D.toggleFav(ch.id); } }
+                { label: fav ? T("Remove from Favorites") : T("Add to Favorites"), icon: fav ? "starLine" : "star", run: function () { D.toggleFavOf(ch); } }
             ]).concat(TV.multiview.items(ch)).concat([
                 { label: T("TV Guide for This Channel"), icon: "list", run: function () { TV.live.guideMenu(ch); } },
                 { label: T("Change Category"), icon: "list", run: function () { pickCategory(); } },

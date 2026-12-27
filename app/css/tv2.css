@@ -463,10 +463,15 @@ html.is-web.is-desktop .status__fs:hover { background: rgba(255, 255, 255, 0.16)
 /* Stream Info: a small table that stays current */
 .osd__pop.is-info { width: 780px; }
 /* timeshift: how far behind live */
-.osd__ts { display: flex; align-items: center; gap: 16px; margin-top: 14px; font-size: 24px; }
-.osd__ts .bar { flex: 1; }
-.osd__ts .bar i { background: #ff9f0a; }
-.osd__ts b { color: #ff9f0a; font-variant-numeric: tabular-nums; min-width: 110px; text-align: right; }
+.osd__ts { display: flex; align-items: center; gap: 16px; margin-top: 18px; font-size: 24px; }
+.osd__ts .bar { flex: 1; height: 8px; border-radius: 4px; overflow: visible; background: rgba(255,255,255,0.3); }
+.osd__ts .bar i { position: relative; border-radius: 4px; background: #ff9f0a; }
+.osd__ts .bar u { position: absolute; top: -7px; right: -11px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.4); }
+.osd__ts b { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.osd__tsby { color: #ff9f0a; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.osd__tslive { display: flex; direction: ltr; align-items: center; color: rgba(255,255,255,0.62); white-space: nowrap; }
+.osd__tslive::before { content: ""; width: 12px; height: 12px; border-radius: 6px; margin-right: 10px; background: var(--live); }
+.osd__tslive b { margin-left: 8px; }
 .osd__tsicon { display: flex; color: #ff9f0a; }
 .osd__tshint { margin-top: 6px; font-size: 18px; color: rgba(255,255,255,0.55); }
 .pv__btn--text { width: auto; padding: 0 26px 0 20px; gap: 10px; font-size: 22px; font-weight: 600; white-space: nowrap; }

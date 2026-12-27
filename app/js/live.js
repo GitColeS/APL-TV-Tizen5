@@ -342,7 +342,7 @@
     function renderCard(ch) {
         if (!ch) return el("div", "lcard");          // a row asked while the list was changing (a report: live.js:130)
         if (TV.mark) TV.mark("card");
-        var c = el("div", "lcard" + (playing && playing.id === ch.id ? " is-playing" : "") + (D.isFav(ch.id) ? " is-fav" : "")), art = el("div", "lcard__art"), logo = el("div", "lcard__logo" + (String(ch.name).length > 40 ? " is-xlong" : String(ch.name).length > 24 ? " is-long" : ""));
+        var c = el("div", "lcard" + (playing && playing.id === ch.id ? " is-playing" : "") + (D.isFav(D.favKey(ch)) ? " is-fav" : "")), art = el("div", "lcard__art"), logo = el("div", "lcard__logo" + (String(ch.name).length > 40 ? " is-xlong" : String(ch.name).length > 24 ? " is-long" : ""));
         TV.logoBox(logo, ch);
         var pic = el("div", "lcard__pic");
         art.appendChild(pic);
@@ -353,7 +353,7 @@
         var b = el("div", "lcard__bar"); b.innerHTML = "<i style='width:" + Math.round(TV.epg.progress(cur) * 100) + "%'></i>";
         if (!cur) b.style.display = "none";
         art.appendChild(b);
-        if (D.isFav(ch.id)) art.appendChild(el("div", "lcard__fav", TV.icon("star", 22)));
+        if (D.isFav(D.favKey(ch))) art.appendChild(el("div", "lcard__fav", TV.icon("star", 22)));
         c.appendChild(art);
         var words = gridOn ? art : c;                 // (3.6.2) the wall: its words on its picture
         words.appendChild(el("div", "lcard__t", esc(ch.name)));
@@ -446,7 +446,7 @@
         logoFits(logo);
         brand.appendChild(el("span", "badge badge--live", esc(T("LIVE"))));
         if (TV.chNum(ch)) brand.appendChild(el("span", "badge", TV.chNum(ch)));
-        if (D.isFav(ch.id)) brand.appendChild(el("span", "", "<span style='color:#ffd60a;display:flex'>" + TV.icon("star", 28) + "</span>"));
+        if (D.isFav(D.favKey(ch))) brand.appendChild(el("span", "", "<span style='color:#ffd60a;display:flex'>" + TV.icon("star", 28) + "</span>"));
         hero.appendChild(brand);
         hero.appendChild(el("div", "lv__title", esc(cur ? cur[2] : ch.name)));
         if (cur) hero.appendChild(el("div", "lv__meta", "<span>" + TV.hhmm(cur[0]) + " – " + TV.hhmm(cur[1]) + "</span><div class='bar'><i style='width:" + Math.round(TV.epg.progress(cur) * 100) + "%'></i></div><span>" +
@@ -818,10 +818,10 @@
     function channelItems(ch) {
         var at = -1, shown = cards.items || [];
         shown.forEach(function (x, k) { if (x.id === ch.id) at = k; });
-        var fav = D.isFav(ch.id), inFav = cats[catIndex] && cats[catIndex].id === "fav";
+        var fav = D.isFav(D.favKey(ch)), inFav = cats[catIndex] && cats[catIndex].id === "fav";
         var items = [
             { label: fav ? T("Remove from Favorites") : T("Add to Favorites"), icon: fav ? "starLine" : "star", run: function () {
-                var on = D.toggleFav(ch.id);
+                var on = D.toggleFavOf(ch);
                 TV.toast(on ? T("“{name}” added to Favorites", { name: ch.name }) : T("“{name}” removed from Favorites", { name: ch.name }));
                 cats = categories(); buildChips(); paintChips();
                 if (inFav) loadCategory(); else { cards.refresh(); showInfo(cards.current()); }
@@ -1268,7 +1268,8 @@
         return null;
     }
     // p: [start, end, title]; played like a movie (seeking, pause), from its start
-    function playCatchup(ch, p, onClose) {
+    // at: seconds into the program (js/osd.js tsReplay)
+    function playCatchup(ch, p, onClose, at) {
         var url = catchupUrl(ch, p[0], p[1]);
         if (!url) { TV.toast(T("This channel has no replay.")); return; }
         var day = new Date(p[0]).toLocaleDateString(TV.locale, { weekday: "long", day: "numeric", month: "long" });
@@ -1285,7 +1286,7 @@
         // (2.4, #132) the version whose replay plays, when it is another one (a favorite's FHD, its HD keeps the archive)
         var named = ac === ch ? ch.name : ac.name === ch.name && ac.q ? ac.name + " " + ac.q : ac.name;
         var o = { url: url, item: { id: "replay:" + ch.id, name: p[2] || ch.name, kind: "replay" }, title: p[2] || ch.name, sub: named + " · " + day + " · " + TV.hhmm(p[0]),
-                     start: 0, noResume: true, from: p[0], to: p[1], onClose: function () { if (onClose && !o.goesOn) onClose(); }, alts: alts, rounds: 2,
+                     start: at || 0, noResume: true, from: p[0], to: p[1], onClose: function () { if (onClose && !o.goesOn) onClose(); }, alts: alts, rounds: 2,
                      nextWord: T("Next Program"), toLive: !!onClose, findNext: function () { return replayAfter(ch, p); }, onEpisode: function (x) { playCatchup(ch, x, onClose); },
                      onAlt: function (a, e) { TV.log("replay: " + (a.by ? (a.by.raw || a.by.name) + "'s" : a.hls ? "its .m3u8" : a.fmt === "php" ? "/streaming/timeshift.php" : "/timeshift/") + " tried, the address before did not play (" + String(e).slice(0, 80) + ")"); },
                      onAltPlays: function (a) { if (a.fmt && src && src.tsFmt !== (a.fmt === "php" ? "php" : undefined)) { D.updateSource(src.id, { tsFmt: a.fmt === "php" ? "php" : "" }); TV.log("replay: this server's address kept"); } } };
