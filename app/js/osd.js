@@ -244,7 +244,7 @@
         closePop(true);
         root.className = "osd is-on" + (m === "vod" ? " osd--vod" : "");
         // (2.0) a touch screen or a mouse: the movie player answers them itself (below), Live TV through js/touch.js
-        if (TOUCHY && m === "vod") root.setAttribute("data-own-touch", "1"); else root.removeAttribute("data-own-touch");
+        if (TOUCHY && m === "vod") { root.setAttribute("data-own-touch", "1"); [].forEach.call(tc ? tc.querySelectorAll("text") : [], function (t) { t.textContent = skipSec(); }); } else root.removeAttribute("data-own-touch");
         applySubStyle();
         document.body.classList.add("is-fullscreen");
         errBox.classList.remove("is-on");
@@ -323,8 +323,11 @@
     }
     /* A track's line: its language, its own name beside when it says more ("English" + "SDH", "Forced"), its name
        alone when it has no language, "Track 2" only when it has neither */
+    /* (3.5, #152) the sound that describes the picture for blind people: "ads" in Spain, "qad" in Europe, "nar" in the
+       United Kingdom, or its name; "qaa" is the original version */
+    function isDescribed(t) { return /^(ads|qad|nar)$/i.test(String(t.lang || "").trim()) || /audio[ -]?desc|descriptive|described video|autodesc/i.test(String(t.name || "")); }
     function trackLabel(t, i) {
-        var l = langName(t.lang), n = String(t.name || "").trim();
+        var code = String(t.lang || "").trim().toLowerCase(), l = /^(ads|qad|nar)$/.test(code) ? T("Audio Description") : code === "qaa" ? T("Original Version") : langName(t.lang), n = String(t.name || "").trim();
         if (!l) return { label: n || T("Track {n}", { n: i + 1 }), sub: "" };
         var f = function (x) { return TV.smart && TV.smart.fold ? TV.smart.fold(x) : String(x || "").toLowerCase(); };
         var same = !n || f(n) === f(l) || f(n) === f(t.lang) || f(langName(n)) === f(l);
@@ -405,12 +408,15 @@
         var MUTE = TV.mkv && TV.mkv.dtsOk ? /true-?hd|mlp/i : /dts|true-?hd|mlp/i;
         var mute = function (a) { return !!a && !!TV.TIZEN && MUTE.test((a.codec || "") + " " + (a.fcodec || "")); };
         var heardOk = audio.filter(function (a) { return !mute(a); }), pool = heardOk.length ? heardOk : audio;
+        // (3.5, #152) the description for blind people is never chosen by itself while there is another sound
+        var plain = pool.filter(function (a) { return !isDescribed(a); }), lead = plain[0] || audio[0];
+        if (plain.length) pool = plain;
         if (audio.length > 1) {
             var wants = [TV.pref("audioLang"), TV.pref("audioLang2")];
             for (var i = 0; i < wants.length; i++) {
                 var w = wants[i], hit = null;
                 if (!w || w === "none") continue;
-                if (w === "orig") pool.forEach(function (a) { if (!hit && (a === audio[0] || norm(a.lang) === norm(audio[0].lang))) hit = a; });
+                if (w === "orig") pool.forEach(function (a) { if (!hit && (a === lead || norm(a.lang) === norm(lead.lang))) hit = a; });
                 else pool.forEach(function (a) { if (!hit && norm(a.lang) === wantLang(w)) hit = a; });
                 if (hit) { chosenAudio = hit; if (hit.index !== curA) TV.player.selectTrack("AUDIO", hit.index); break; }
             }
@@ -1691,7 +1697,7 @@
     function tsJump(dir, stepMs) {
         if (!tsh || tsh.busy || tsh.hold) return;
         if (tsTarget === null) tsTarget = tsNow();
-        var step = stepMs || (TV.isHeld() ? 30000 : 10000);
+        var step = stepMs || (TV.isHeld() ? 3000 : 1000) * skipSec();
         tsTarget = Math.max(tsh.from || 0, Math.min(Date.now(), tsTarget + dir * step));
         TV.sound.tick(); drawLive(); show(0);
         clearTimeout(tsJumpTimer);
@@ -1751,7 +1757,7 @@
         var label = tsh.busy ? T("Pausing…") : behind < 4000 ? T("Live") : "−" + TV.duration(Math.round(behind / 1000));
         return "<div class='osd__ts" + (tsh.paused ? " is-paused" : "") + "'><span class='osd__tsicon'>" + TV.icon(tsh.paused ? "pause" : "play", 22) + "</span>" +
             "<div class='bar'><i style='width:" + pct.toFixed(1) + "%'></i></div><b>" + esc(label) + "</b></div>" +
-            "<div class='osd__tshint'>" + esc(T("◀ ▶ 10 s  ·  Play/Pause  ·  ▲ Back to Live").split("  ·  ").slice(tsh.hold ? 1 : 0).join("  ·  ")) + "</div>";
+            "<div class='osd__tshint'>" + esc(T("◀ ▶ 10 s  ·  Play/Pause  ·  ▲ Back to Live").replace("10", skipSec()).split("  ·  ").slice(tsh.hold ? 1 : 0).join("  ·  ")) + "</div>";
     }
 
     /* ---------- movies and episodes ---------- */
@@ -2079,7 +2085,10 @@
        The picture keeps playing while you choose. Measured on the M8: pausing first made Samsung's player
        block for 2 to 7 s on each jump and start again from a broken picture (squares); a jump while playing
        takes about 0.1 s and starts clean. */
-    function seek(dir, big) {
+    /* (3.5) how far one press goes: 10 s, or what was chosen (Settings > Playback > Skip Back and Forward); ⏪ ⏩ three
+       times that. sec: this far, whatever was chosen (a swipe) */
+    function skipSec() { var n = +TV.pref("skipSec"); return n >= 5 && n <= 60 ? n : 10; }
+    function seek(dir, big, sec) {
         var dur = TV.player.duration();
         if (!dur || (scrub && scrub.pending)) return;
         if (!scrub) { scrub = { target: TV.player.position(), from: TV.player.position() }; holdFrom = 0; }
@@ -2088,7 +2097,7 @@
             if (!holdFrom) holdFrom = Date.now();
             var held = Date.now() - holdFrom;
             step = held < 1500 ? 5 : held < 4000 ? 15 : held < 7000 ? 40 : 90;
-        } else { holdFrom = 0; step = big ? 30 : 10; }
+        } else { holdFrom = 0; step = sec || (big ? 3 : 1) * skipSec(); }
         scrub.target = TV.clamp(scrub.target + dir * step, 0, Math.max(0, dur - 2));
         TV.sound.tick();
         drawVod(); show(0);
@@ -2532,6 +2541,8 @@
         var m = /^NET (ERR_[A-Z0-9_]+)/.exec(String(e || ""));
         return !m || /UNSAFE_PORT|ERR_FAILED/.test(m[1]) ? "" : /DISCONNECTED|NETWORK_CHANGED/.test(m[1]) ? T("Can't reach the server. Check your internet connection; if it works, the server may be down: try again later.")
              : /CERT/.test(m[1]) ? T("Its security certificate is no longer valid. Try again later, or ask your provider.")
+             // (3.5, #221) something answers there, but not as a secure server: its provider's trouble, or a block's page
+             : /SSL/.test(m[1]) ? T("The secure connection to it fails. Your provider may have a problem, or your internet provider may be blocking it. Try another network, your phone's for example, or ask your provider.")
              : T("An antivirus, a VPN or your internet provider may be blocking it. Try another network, your phone's for example.");
     }
     function error(title, detail, hint) {
@@ -2801,10 +2812,10 @@
         clearTimeout(seekTimer);
         drawVod(); show(0);
     }
-    function ripple(side) {
-        ripN++;
+    function ripple(side, sec) {                             // ripN: the seconds so far
+        ripN += sec || skipSec();
         rip.className = "osd__rip is-on " + (side < 0 ? "is-left" : "is-right");
-        rip.querySelector("b").textContent = (ripN * 10) + " s";
+        rip.querySelector("b").textContent = ripN + " s";
         root.classList.add("is-rippling");                  // the buttons in the middle step aside, as on YouTube
         clearTimeout(ripTimer);
         ripTimer = setTimeout(function () { rip.classList.remove("is-on"); root.classList.remove("is-rippling"); ripN = 0; }, 800);
@@ -2902,8 +2913,8 @@
             if (Math.abs(sx) > 60 && Math.abs(sx) > Math.abs(sy) * 1.2 && p.x > 24 && p.x < wd - 24) {
                 var dir = sx < 0 ? -1 : 1, n = TV.clamp(Math.round(Math.abs(sx) / (wd / 9)), 1, 12);
                 clearTimeout(tapPend);
-                for (var i = 0; i < n; i++) seek(dir);
-                ripN = n - 1; ripple(dir);
+                for (var i = 0; i < n; i++) seek(dir, false, 10);
+                ripN = 0; ripple(dir, n * 10);
                 return;
             }
             if (sy > 160 && sy > Math.abs(sx) * 1.5 && p.y < (global.innerHeight || 1080) * 0.6) finish();

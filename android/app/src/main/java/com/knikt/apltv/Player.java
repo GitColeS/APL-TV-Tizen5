@@ -77,6 +77,7 @@ final class Player {
     }
     private com.knikt.apltv.mp2.Mp2Guard guard;
     private SoundLevel loud;                     // (3.4, #152) how loud the stream's own sound is
+    private TsSounds sounds;                     // (3.5, #152) the sounds of a channel in HLS
     private WebView web;
     private String url = null;
     private boolean prepared = false, wantPlay = false, suspended = false, wasPlaying = false;
@@ -232,10 +233,12 @@ final class Player {
         meter = new DefaultBandwidthMeter.Builder(act).build();
         SyncedRenderers renderers = new SyncedRenderers(act);
         guard = renderers.guard; loud = renderers.loud;
+        sounds = new TsSounds(() -> ui.post(this::readTracks));
+        androidx.media3.datasource.DataSource.Factory data = new androidx.media3.datasource.DefaultDataSource.Factory(act, http);
         exo = new ExoPlayer.Builder(act, renderers.setEnableDecoderFallback(true))
             .setTrackSelector(selector)
             .setBandwidthMeter(meter)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(act, http), ex))     // (2.5) also a file: a download (js/downloads.js)
+            .setMediaSourceFactory(sounds.with(new DefaultMediaSourceFactory(data, ex), data))     // (2.5) also a file: a download (js/downloads.js)
             .setLoadControl(load)
             .build();
         view.setPlayer(exo);
@@ -417,7 +420,7 @@ final class Player {
             // (2.4) this video's start, its frame rate (Match Frame Rate), its 4K refusal and its format rescue
             openAt = android.os.SystemClock.elapsedRealtime(); firstFrameAt = 0; rebuffers = 0; highestOnce = false;
             rescued = false; rescuedAs = ""; uhdSaid = false; rateWanted = true; ptsN = 0;
-            guard.newVideo(); loud.newVideo(); picture.newVideo(); audioTold = "";              // (2.4.2, #152)
+            guard.newVideo(); loud.newVideo(); sounds.newVideo(); picture.newVideo(); audioTold = "";              // (2.4.2, #152)
             ui.removeCallbacks(rateBack);
             DefaultTrackSelector.Parameters.Builder pb = selector.buildUponParameters().setForceHighestSupportedBitrate(false).clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setTunnelingEnabled(tunnel);
             if (noUhd) pb.setMaxVideoSize(1920, 1088).setExceedVideoConstraintsIfNecessary(false);
@@ -893,6 +896,11 @@ final class Player {
         Format playing = exo.getAudioFormat();
         try {
             List<Tracks.Group> groups = exo.getCurrentTracks().getGroups();
+            // (3.5, #152) a channel in HLS: ExoPlayer lists the one sound it was left with, its pieces have these
+            List<TsSounds.Sound> inside = sounds.list();
+            int heard = 0;
+            for (Tracks.Group grp : groups) if (grp.getType() == C.TRACK_TYPE_AUDIO) heard += grp.length;
+            soundsInside = inside.size() > 1 && heard == 1;
             for (int g = 0; g < groups.size(); g++) {
                 Tracks.Group grp = groups.get(g);
                 int type = grp.getType();
@@ -916,6 +924,24 @@ final class Player {
                     q.put("index", video.size()); q.put("w", f.width); q.put("h", f.height); q.put("bitrate", f.bitrate > 0 ? f.bitrate : 0);
                     video.add(new int[]{g, i});
                     vids.put(q);
+                }
+                if (type == C.TRACK_TYPE_AUDIO && soundsInside) {
+                    TsSounds.Sound on = sounds.playing();
+                    for (int i = 0; i < inside.size(); i++) {
+                        TsSounds.Sound x = inside.get(i);
+                        boolean here = on != null && on.pid == x.pid;
+                        JSONObject extra = new JSONObject();
+                        extra.put("language", x.lang);
+                        extra.put("fourCC", here && playing != null ? audioCodec(playing) : x.codec);
+                        extra.put("channels", here && playing != null && playing.channelCount > 0 ? String.valueOf(playing.channelCount) : "");
+                        JSONObject t = new JSONObject();
+                        t.put("index", i); t.put("type", "AUDIO"); t.put("extra_info", extra.toString());
+                        all.put(t);
+                        if (here) cur.put(t);
+                        sum.append(i == 0 ? " (HLS, " + inside.size() + " sounds inside: " : ", ").append(x.lang.isEmpty() ? "?" : x.lang).append(' ').append(shortName(x.codec)).append(here ? " plays" : "");
+                    }
+                    sum.append(')');
+                    continue;
                 }
                 for (int i = 0; i < grp.length; i++) {
                     // A track beyond what the decoder announces (4K HEVC on a small device) can still be the
@@ -960,6 +986,7 @@ final class Player {
         }
     }
     private String lastSummary = "";
+    private boolean soundsInside = false;
     private static String describe(Format f) {
         StringBuilder b = new StringBuilder(shortName(f.sampleMimeType));
         if (f.codecs != null) b.append(" ").append(f.codecs);
@@ -1053,6 +1080,16 @@ final class Player {
     void select(String type, int index) {
         ui.post(() -> {
             if (exo == null) return;
+            if ("AUDIO".equals(type) && soundsInside) {                     // (3.5, #152) another sound of a channel in HLS: from its next pieces
+                if (!sounds.pick(index)) return;
+                MediaItem it = exo.getCurrentMediaItem();
+                if (it == null) return;
+                log("another sound of this HLS stream: it starts again with it");
+                firstFrameAt = 0; openAt = android.os.SystemClock.elapsedRealtime();
+                if (exo.isCurrentMediaItemLive()) exo.setMediaItem(it); else exo.setMediaItem(it, exo.getCurrentPosition());
+                exo.prepare();
+                return;
+            }
             List<int[]> list = "AUDIO".equals(type) ? audio : text;
             if (index < 0 || index >= list.size()) return;
             int[] gi = list.get(index);

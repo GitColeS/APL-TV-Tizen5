@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.4.0";
+    TV.VERSION = "3.5.0";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -658,7 +658,7 @@
             if (TV.simple && TV.simple.on()) { if (TV.simple.request(m, launched)) toLauncher(m.back); return true; }
             if (m.channel) { var ch = D.channel(m.channel); if (ch) { TV.live.play(ch); return true; } }
             // From APL Launcher's Top Shelf: a title's page, or straight back into it
-            var cat = D.catalog(), byId = function (id) { return cat && (cat.movies.byId[id] || cat.series.byId[id]); };
+            var cat = D.catalog(), byId = function (id) { return cat && D.titleById(id); };
             if (m.title && byId(m.title)) { TV.detail.open(byId(m.title)); return true; }
             if (m.resume && byId(m.resume)) {
                 var it = byId(m.resume), r = D.resumeOf(it.id);
@@ -891,7 +891,7 @@
         TV.save("lastWatch", null);                          // asked once
         var cat = D.catalog();
         if (w.kind === "vod") {
-            var it = cat && (cat.movies.byId[w.item] || cat.series.byId[w.item]), r = it && D.resumeOf(w.key);
+            var it = cat && D.titleById(w.item), r = it && D.resumeOf(w.key);       // (3.5) byId is read with get since 2.4.2: never asked again since then
             if (!it || !r || r.done || r.pos < 60) return;
             var label = (it.title || it.name) + (r.epLabel && it.kind !== "movie" ? " · " + r.epLabel : "");     // a movie's label is only its year
             dropIfBusy(TV.alert({ title: T("Pick up where you left off?"), message: label + "\n" + T("Stopped at {t}", { t: TV.runtime(Math.max(1, Math.floor(r.pos / 60))) }) + (r.dur ? " · " + T("{n} min left", { n: Math.max(1, Math.round((r.dur - r.pos) / 60)) }) : ""),

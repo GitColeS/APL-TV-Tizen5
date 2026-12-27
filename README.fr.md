@@ -68,7 +68,7 @@ Ensuite, ajoute ta playlist : sur une TV, APL TV affiche un QR code et tu tapes 
 - **Les soirs de match** : le Mode stade (les alertes de but attendent ton image, les lumières prennent les couleurs de ton équipe), les commentaires de la radio sur l'image, et Couch Cup, une ligue de pronostics entre amis.
 - **Quitte l'app, garde la vidéo** : sur les téléphones et tablettes Android, ta chaîne, ton film ou ton épisode continue dans la petite fenêtre d'Android, avec ses sous-titres.
 - **Plusieurs playlists, plus faciles à distinguer** : le nom de chacune est écrit avant ses catégories dans Direct, Films, Séries et le Guide.
-- **Une meilleure lecture** : la qualité à côté du titre, des images d'aperçu quand tu te déplaces dans un film, un volume pour chaque chaîne, le Mode nuit, l'image plus nette.
+- **Une meilleure lecture** : la qualité à côté du titre, des images d'aperçu quand tu te déplaces dans un film, des sauts de 10 à 30 secondes, un volume pour chaque chaîne, le Mode nuit, l'image plus nette.
 - **Le chinois simplifié** ; **l'arabe**, de droite à gauche partout ; des photos de profil ; des catégories propres à chaque profil ; une soixantaine de services de streaming en plus, trouvés dans tes playlists.
 - **Sur tous les écrans** : les TV, l'iPhone, l'iPad, les téléphones et tablettes Android, Windows (il se met maintenant à jour tout seul), Mac, Linux, le Steam Deck et [APL TV Web](http://web.aplsuite.com), avec un compte APL TV facultatif qui garde tes profils, Reprendre et Ma liste d'un écran à l'autre, chiffrés d'abord sur ton écran.
 
@@ -116,7 +116,7 @@ La même app sur chaque écran : même look, mêmes fonctions, mêmes mises à j
 
 - **Les profils** avec Qui regarde ?, un code pour chacun si tu veux, les **profils enfants** (tous leurs réglages s'ouvrent avec le code d'un adulte, demandé partout ou seulement sur leurs profils), et le profil d'APL Launcher repris au démarrage. Chaque profil peut avoir une photo (un emoji ou une image à toi), sa propre playlist (son abonnement, ses favoris et ses catégories masquées), ses propres catégories et son propre accueil : Gérer les profils › un profil.
 - **Tes favoris à l'abri.** Seules les vraies suppressions passent d'un écran à l'autre, et APL TV garde chaque jour une copie de tes favoris, de leur ordre, des catégories masquées et des groupes : Réglages › Playlists › Restaurer les favoris et les catégories masquées.
-- **Masquer ce que tu ne veux pas voir.** Les catégories pour adultes sont masquées d'office. Masque des thèmes entiers (violence, horreur, gore… 20 en tout), des titres, des chaînes, des pays et des catégories.
+- **Masquer ce que tu ne veux pas voir.** Les catégories pour adultes sont masquées d'office. Masque des thèmes entiers (violence, horreur, gore… 20 en tout), des titres, des chaînes, des pays et des catégories, ou tout d'un coup pour n'afficher que ce que tu regardes.
 - **Les âges conseillés à l'échelle de ton pays** (France -12 / -16, États-Unis PG-13 / R, Allemagne FSK 16…).
 - **Trakt.** Relie ton compte avec un code : ta watchlist et Ma liste ne font plus qu'une, et ce que tu regardes va dans ton historique Trakt. APL TV utilise Trakt mais n'est ni approuvé ni certifié par Trakt.
 - **Regarder ensemble.** Lance une soirée depuis le lecteur : tes amis tapent son code de 6 lettres et regardent le même titre à la même seconde, chacun depuis sa propre playlist. À suivre est la liste de la soirée : chacun ajoute un titre, et il démarre chez tout le monde.

@@ -758,31 +758,62 @@
        Android TV, the old one still in memory (crash reports #119, #123, #114), and the TV closed APL TV. */
     var vodWas = null, vodGen = 0;
     function vodOf(list, many, tidyNames, tidyCats) {
-        var ord = TV.pref("catOrder") || {}, refs = [];
-        var key = [many, tidyNames, tidyCats, JSON.stringify(ord.movies || null), JSON.stringify(ord.series || null)];
+        var refs = [], key = [many, tidyNames, tidyCats];
         list.forEach(function (src) {
             var c = cats[src.id];
             if (!c || src.off) return;
             refs.push(c.movies, c.series);
             key.push(src.id + "|" + src.type + "|" + (many ? src.name : ""));
         });
-        return { key: key.join("\n"), refs: refs };
+        return { key: key.join("\n"), ord: vodOrd(), refs: refs };
     }
+    function vodOrd() { var ord = TV.pref("catOrder") || {}; return JSON.stringify([ord.movies || null, ord.series || null]); }
     function sameVod(a, b) {
-        if (!a || !b || a.key !== b.key || a.refs.length !== b.refs.length) return false;
+        if (!a || !b || a.key !== b.key || a.ord !== b.ord || a.refs.length !== b.refs.length) return false;
         for (var i = 0; i < a.refs.length; i++) if (!a.refs[i] || a.refs[i] !== b.refs[i]) return false;
         return true;
     }
-    /* (2.5.2, report #357) Your changes sent one after the other by Edit on Your Phone: 314,888 channels were made
-       again at each one, 6 seconds every time on a TV with 31 MB free, which closed. On a big list, once they stop coming */
-    var soonT = 0;
-    function rebuildSoon() {
-        clearTimeout(soonT); soonT = 0;
-        if (!merged || merged.live.chans.length < 60000) { rebuild(); return; }
-        soonT = setTimeout(rebuild, 3000);
+    /* A channel's name and logo: the provider's (tidied or not), or yours */
+    function dress(x, tidyNames, myNames, myLogos) {
+        if (x.cname === undefined) x.cname = x.name;               // cname: the clean name, for the guide (never yours)
+        x.name = tidyNames ? x.cname : (x.raw || x.cname);
+        // your name for it (Edit on Your Phone, or its menu): shown everywhere, the provider's kept in orig
+        if (myNames[x.id]) { x.orig = x.name; x.name = myNames[x.id]; } else if (x.orig) delete x.orig;
+        // (Reddit) your logo for it (its menu, Change Logo): the provider's kept in ologo
+        if (myLogos[x.id]) { if (x.ologo === undefined) x.ologo = x.glogo ? "" : x.logo || ""; if (x.glogo) delete x.glogo; x.logo = myLogos[x.id]; }      // (2.5.7: one found in the guides is not the provider's; yours stays when the channel is renamed)
+        else if (x.ologo !== undefined) { x.logo = x.ologo; delete x.ologo; }
+    }
+    // your own order (set on the phone): the categories you placed first, the others after as they were
+    function inOrder(list, o) {
+        if (!o || !o.length) return list;
+        var pos = {};
+        o.forEach(function (key, i) { if (!(key in pos)) pos[key] = i; });
+        return list.map(function (c, i) { var p = pos[catKey(c)]; return [p === undefined ? 1e9 + i : p, i, c]; })
+            .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+    }
+    /* (2.5.2, report #357; 3.5, report #445) Your own changes (Edit on Your Phone, a channel's name or logo): put on the
+       lists as they are. Each one made every list again: 6 seconds on a TV with 31 MB free and 314,888 channels, and on
+       another, with 401,724 and its playlists being read again in the same minute, APL TV closed. The first order sent by
+       the phone made the index of all the movies again too.
+       names: a channel's name or logo; order: the categories' order. Neither: what is hidden */
+    function retouch(names, order) {
+        if (!merged) { rebuild(); return; }
+        if (names) {
+            var tidyNames = TV.pref("tidyNames") !== false, myNames = TV.pref("chanNames") || {}, myLogos = TV.pref("chanLogos") || {};
+            merged.live.chans.forEach(function (x) { dress(x, tidyNames, myNames, myLogos); });
+        }
+        if (order) {
+            var ord = TV.pref("catOrder") || {};
+            ["live", "movies", "series"].forEach(function (k) { merged[k].cats = inOrder(merged[k].cats, ord[k]); });
+            if (vodWas) vodWas.ord = vodOrd();
+        }
+        applyOff();
+        groupCache = {};
+        if (names && TV.epg && TV.epg.namesChanged) TV.epg.namesChanged();
+        fire(names || order ? "catalog" : "hidden");
+        clearTimeout(namesT); namesT = setTimeout(keepAllNames, 8000);
     }
     function rebuild() {
-        clearTimeout(soonT); soonT = 0;
         var list = sources(), many = list.filter(notDebrid).length > 1;           // (My Cloud is one tab of its own: no other name changes for it)
         // Settings > Sort the Categories / Tidy the Names (asked at the first start): off = your playlist as it is
         var tidyNames = TV.pref("tidyNames") !== false, tidyCats = TV.pref("tidyCats") !== false;
@@ -791,6 +822,8 @@
            with every id as a key (each id a text of its own: 58 bytes a title) */
         var m = { live: { cats: [], chans: [], byId: {}, byCat: {} }, movies: keep ? merged.movies : { cats: [], items: [], byId: new TV.titles.IdIndex(), byCat: {} }, series: keep ? merged.series : { cats: [], items: [], byId: new TV.titles.IdIndex(), byCat: {} }, epg: [] };
         var myNames = TV.pref("chanNames") || {}, myLogos = TV.pref("chanLogos") || {};
+        // (3.5, report #445) a big list: the ones from before go first (both at once weigh 50 MB with 400,000 channels)
+        if (merged && merged.live.chans.length > 60000) { merged.live.chans = []; merged.live.byId = {}; merged.live.byCat = {}; keyIdx = chanIdx = null; groupCache = {}; }
         list.forEach(function (src) {
             var c = cats[src.id];
             if (!c || src.off || !forProfile(src)) return;                 // a playlist turned off: its catalog is kept, not shown (#36); (2.4) another profile's
@@ -813,15 +846,7 @@
                 });
                 if (k !== "live") m[k].byId.add(src.id, part);
                 (k === "live" ? part.chans : part.items).forEach(function (x) {
-                    if (k === "live") {
-                        if (x.cname === undefined) x.cname = x.name;               // cname: the clean name, for the guide (never yours)
-                        x.name = tidyNames ? x.cname : (x.raw || x.cname);
-                        // your name for it (Edit on Your Phone, or its menu): shown everywhere, the provider's kept in orig
-                        if (myNames[x.id]) { x.orig = x.name; x.name = myNames[x.id]; } else if (x.orig) delete x.orig;
-                        // (Reddit) your logo for it (its menu, Change Logo): the provider's kept in ologo
-                        if (myLogos[x.id]) { if (x.ologo === undefined) x.ologo = x.glogo ? "" : x.logo || ""; if (x.glogo) delete x.glogo; x.logo = myLogos[x.id]; }      // (2.5.7: one found in the guides is not the provider's; yours stays when the channel is renamed)
-                        else if (x.ologo !== undefined) { x.logo = x.ologo; delete x.ologo; }
-                    }
+                    if (k === "live") dress(x, tidyNames, myNames, myLogos);
                     (k === "live" ? m.live.chans : m[k].items).push(x);
                     if (k === "live") m.live.byId[x.id] = x;
                     (m[k].byCat[x.cat] = m[k].byCat[x.cat] || []).push(x);
@@ -831,16 +856,8 @@
             if (epg) m.epg.push({ src: src.id, url: epg, xtream: src.type === "xtream" });
         });
         if (tidyCats) kinds.forEach(function (k) { m[k].cats = S.sortCategories(m[k].cats); });
-        // your own order (set on the phone): the categories you placed first, the others after as they were
         var ord = TV.pref("catOrder") || {};
-        kinds.forEach(function (k) {
-            var o = ord[k];
-            if (!o || !o.length) return;
-            var pos = {};
-            o.forEach(function (key, i) { if (!(key in pos)) pos[key] = i; });
-            m[k].cats = m[k].cats.map(function (c, i) { var p = pos[catKey(c)]; return [p === undefined ? 1e9 + i : p, i, c]; })
-                .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
-        });
+        kinds.forEach(function (k) { m[k].cats = inOrder(m[k].cats, ord[k]); });
         merged = m;
         vodWas = vod;
         applyOff();
@@ -1886,6 +1903,9 @@
             /* Any TV: never while a video plays, even after 20 minutes (the crash reports: Samsung TVs closed APL TV
                with a refresh started on top of a movie or a channel, on accounts of every size) */
             if (TV.player && TV.player.current && TV.player.current()) { setTimeout(check, 5000); return; }
+            /* (3.5, report #445) nor while your phone edits the lists: the remote does not move then, and the refresh started
+               right in the middle of it, 45 s after Edit on Your Phone was opened */
+            if (TV.phoneEdits && TV.phoneEdits()) { setTimeout(check, 5000); return; }
             if (still || Date.now() - since > 20 * 60000) { TV.log("catalog refresh: starting (" + Math.round((Date.now() - bootAt) / 1000) + " s after start)"); fn(); }
             else setTimeout(check, 5000);
         })();
@@ -2563,11 +2583,16 @@
         TV.setPref("hiddenCats", copy);
         offChanged();
     }
-    function setGroupOff(g, on) {
-        var groups = (TV.pref("hiddenGroups") || []).filter(function (x) { return x !== g; }), one = TV.pref("hiddenCats") || {}, copy = {}, k;
-        if (on) groups.push(g);
+    function setGroupOff(g, on) { setGroupsOff(offGroups().filter(function (x) { return x.id === g; }), on, [g]); }
+    /* (3.5) every country and category at once: hidden, then only what you want shown again. What was chosen before is
+       kept aside first (Settings > Restore Favorites and Hidden Categories) */
+    function setAllOff(on) { if (TV.safety) TV.safety.keep("hide"); setGroupsOff(offGroups(), on); }
+    function setGroupsOff(list, on, ids) {
+        ids = ids || list.map(function (x) { return x.id; });
+        var groups = (TV.pref("hiddenGroups") || []).filter(function (x) { return ids.indexOf(x) < 0; }), one = TV.pref("hiddenCats") || {}, copy = {}, k;
+        if (on) groups = groups.concat(ids);
         var mine = {};
-        offGroups().forEach(function (x) { if (x.id === g) x.cats.forEach(function (c) { mine[catKey(c)] = 1; }); });
+        list.forEach(function (x) { x.cats.forEach(function (c) { mine[catKey(c)] = 1; }); });
         for (k in one) if (!mine[k]) copy[k] = one[k];          // the whole country now: its own exceptions go
         TV.setPref("hiddenGroups", groups);
         TV.setPref("hiddenCats", copy);
@@ -2624,6 +2649,7 @@
     function applyPhoneEdit(d) {
         if (TV.safety) TV.safety.keep("phone");          // (2.4) what it was, kept first (Settings > Restore Favorites and Hidden Categories)
         if (!d || typeof d !== "object") return false;
+        var was = [JSON.stringify(TV.pref("chanNames") || {}), JSON.stringify(TV.pref("catOrder") || {})];
         var kinds = d.kinds || {}, one = TV.pref("hiddenCats") || {}, copy = {}, k, groups = TV.pref("hiddenGroups") || [], byKey = {};
         for (k in one) copy[k] = one[k];
         if (merged) ["live", "movies", "series"].forEach(function (x) { merged[x].cats.forEach(function (c) { byKey[catKey(c)] = c; }); });
@@ -2663,7 +2689,7 @@
             Object.keys(want).forEach(function (id) { var c = channel(id); kept[id] = { t: c ? c.name + (c.q ? " " + c.q : "") : id, at: Date.now(), ids: [id] }; });
             TV.save("hiddenChans", kept); chanIdsMemo = null;
         }
-        rebuildSoon();
+        retouch(JSON.stringify(TV.pref("chanNames") || {}) !== was[0], JSON.stringify(TV.pref("catOrder") || {}) !== was[1]);
         return true;
     }
     /* (2.4, mail of 17/12) The phone's order holds only the categories the TV had loaded when the phone opened (a playlist
@@ -2693,7 +2719,7 @@
         Object.keys(names).forEach(function (k) { copy[k] = names[k]; });
         [].concat(ids).forEach(function (id) { copy[id] = name; });
         TV.setPref("chanNames", cleanNames(copy));
-        rebuild();
+        retouch(true);
     }
     /* (Reddit) Your channel logos: an id to an image's address (http or https), 2,000 at most; none gives the provider's back */
     function cleanLogos(o) {
@@ -2709,7 +2735,7 @@
         Object.keys(logos).forEach(function (k) { copy[k] = logos[k]; });
         [].concat(ids).forEach(function (id) { if (url) copy[id] = url; else delete copy[id]; });
         TV.setPref("chanLogos", cleanLogos(copy));
-        rebuild();
+        retouch(true);
     }
     /* A provider category whose name carries a hidden theme ("FR| LGBT", "Horreur"): everything in it is hidden */
     var catThemeCache = {};
@@ -4112,7 +4138,7 @@
         versionInfo: versionInfo, newestFitting: newestFitting, rankVersions: rankVersions, versionWorked: versionWorked,      // (2.4, #143)
         forgetGenre: function (kind, gid) { delete genreLists[kind + ":" + gid]; delete genreLoading[kind + ":" + gid]; },
         BEGUN: BEGUN, finishedSeries: finishedSeries, comeBack: comeBack, seasonAt: seasonAt, watchedTitles: watchedTitles,
-        isHidden: isHidden, words: wordsOn, setWords: setWords, wordCount: wordCount, setHidden: setHidden, kidsPick: kidsPick, setKidsPick: setKidsPick, kidsChosen: kidsChosen, preferVersion: preferVersion, setCatOff: setCatOff, setGroupOff: setGroupOff, groupLabel: groupLabel, editData: editData, renameChannel: renameChannel, setChannelLogo: setChannelLogo, applyPhoneEdit: applyPhoneEdit, offGroups: offGroups, offCats: offCats, hiddenList: hiddenList, unhide: unhide, isChanHidden: isChanHidden, setChanHidden: setChanHidden, hiddenChanList: hiddenChanList, unhideChan: unhideChan, versionKey: versionKey,
+        isHidden: isHidden, words: wordsOn, setWords: setWords, wordCount: wordCount, setHidden: setHidden, kidsPick: kidsPick, setKidsPick: setKidsPick, kidsChosen: kidsChosen, preferVersion: preferVersion, setCatOff: setCatOff, setGroupOff: setGroupOff, setAllOff: setAllOff, groupLabel: groupLabel, editData: editData, renameChannel: renameChannel, setChannelLogo: setChannelLogo, applyPhoneEdit: applyPhoneEdit, offGroups: offGroups, offCats: offCats, hiddenList: hiddenList, unhide: unhide, isChanHidden: isChanHidden, setChanHidden: setChanHidden, hiddenChanList: hiddenChanList, unhideChan: unhideChan, versionKey: versionKey,
         buildThemes: buildThemes, checkTheme: checkTheme, themesOn: themesOn, catNameHidden: catNameHidden,
         searchMore: searchMore, cappedOf: cappedOf,           // (2.4.2) a playlist bigger than this device holds
         itemsIn: itemsIn, versionsOf: versionsOf, ownCopy: ownCopy, reRank: function () { groupCache = {}; fire("hidden"); }, vodUrl: vodUrl, vodInfo: vodInfo, seriesInfo: seriesInfo, search: search,

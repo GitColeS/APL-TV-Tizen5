@@ -98,7 +98,7 @@
         var tst = taste();
         var cat = D.catalog(), l = TV.likes.all();
         if (!cat) return Promise.resolve([]);
-        function itemOf(id) { return cat.movies.byId[id] || cat.series.byId[id]; }
+        function itemOf(id) { return D.titleById(id); }
         var seeds = [], pos = 0, neg = 0, mine = {};
         Object.keys(l).sort(function (a, b) { return l[b].at - l[a].at; }).forEach(function (id) {
             var it = itemOf(id), v = l[id].v;
@@ -1167,7 +1167,7 @@
         var bw = becauseRow("watched", lastSeen);
         if (bw) addRow(T("Because You Watched {title}", { title: bw.title }), bw.items, "poster", { rid: "because" });
         // (2.0) the title you liked last (a title's page, Rate), when it is not the one you watched last
-        var lid = TV.likes.last(), cat = D.catalog(), liked = lid && cat && (cat.movies.byId[lid] || cat.series.byId[lid]);
+        var lid = TV.likes.last(), cat = D.catalog(), liked = lid && cat && D.titleById(lid);
         var bl = liked && liked !== lastSeen ? becauseRow("liked", liked) : null;
         if (bl) addRow(T("Because You Liked {title}", { title: bl.title }), bl.items, "poster", { rid: "liked" });
         var pk = picksRow();

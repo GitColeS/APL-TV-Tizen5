@@ -68,7 +68,7 @@ Then add your playlist: on a TV, APL TV shows a QR code and you type your link o
 - **For match days**: Stadium Mode (goal alerts that wait for your picture, lights in your team's colors), the radio's commentary over the picture, and Couch Cup, a predictions league between friends.
 - **Leave the app, keep the video**: on Android phones and tablets, your channel, movie or episode goes on in Android's small window, with its subtitles.
 - **Several playlists, easier to tell apart**: each one's name comes before its categories in Live TV, Movies, Series and the Guide.
-- **Better playback**: quality marks beside the title, preview pictures when you move in a movie, a volume for each channel, Night Mode, Sharper Picture.
+- **Better playback**: quality marks beside the title, preview pictures when you move in a movie, skips of 10 to 30 seconds, a volume for each channel, Night Mode, Sharper Picture.
 - **Simplified Chinese**; **Arabic**, from right to left everywhere; profile pictures; categories of its own for each profile; about 60 more streaming services found in your playlists.
 - **On every screen**: TVs, iPhone, iPad, Android phones and tablets, Windows (it now updates itself), Mac, Linux, the Steam Deck and [APL TV Web](http://web.aplsuite.com), with an optional APL TV account that keeps your profiles, Continue Watching and My List in step, encrypted on your screen first.
 
@@ -116,7 +116,7 @@ The same app on every screen: same look, same features, same updates.
 
 - **Profiles** with Who's Watching, a code for each one if you want, **kids profiles** (all their settings open with a grown-up's code, asked everywhere or on their profiles only), and APL Launcher's profile picked up at the start. Each profile can have a picture (an emoji or a photo), its own playlist (its own subscription, favorites and hidden categories), its own categories and its own Home: Manage Profiles › a profile.
 - **Your favorites kept safe.** Only real deletions travel between screens, and APL TV keeps a copy of your favorites, their order, hidden categories and groups each day: Settings › Playlists › Restore Favorites and Hidden Categories.
-- **Hide what you don't want to see.** Adult categories are hidden by default. Hide whole themes (violence, horror, gore… 20 of them), single titles, channels, countries and categories.
+- **Hide what you don't want to see.** Adult categories are hidden by default. Hide whole themes (violence, horror, gore… 20 of them), single titles, channels, countries and categories, or everything at once to show only what you watch.
 - **Age ratings in your country's own scale** (France -12 / -16, United States PG-13 / R, Germany FSK 16…).
 - **Trakt.** Link your account with a code: your watchlist and My List become one list, and what you watch goes to your Trakt history. APL TV uses Trakt but is not endorsed or certified by Trakt.
 - **Watch Together.** Start a party from the player: friends type its 6-letter code and watch the same title at the same second, each from their own playlist. Watch Next is the list of the evening: anyone adds a title, and it starts for everybody.

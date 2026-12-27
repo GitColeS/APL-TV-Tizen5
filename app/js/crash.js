@@ -208,6 +208,7 @@
         var out = [], k, name = "";
         for (k in TV.KEY) if (TV.KEY[k] === p.key) name = k;
         if (p.key) out.push("last key " + (name || p.key) + " " + span(p.idle) + " before");
+        if (p.paused) out.push("the video paused");              // (3.4.1) js/core.js paused()
         if (p.back) out.push("back on screen " + span(p.at - p.back) + " before");
         var day = (TV.load("stops", null) || []).filter(function (t) { return Date.now() - t < 86400000 && t !== p.at; });
         day.push(p.at);

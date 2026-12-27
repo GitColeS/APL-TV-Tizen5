@@ -550,7 +550,7 @@
     TV.fullKey = sk;
     TV.forget = function (fullKey) { delete memo[fullKey]; if (/^prefs(@|$)/.test(fullKey)) prefsReload(); };
 
-    var DEFAULTS = { whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
+    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
                      audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, leavePip: true, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
                      phoneRemote: true };                           // (2.3) js/remote.js: a phone of the account can control this screen
     /* a store's package: the services' logos are for those who ask for them (Settings > Streaming Services). Shown first to someone
@@ -1203,6 +1203,9 @@
             // (2.2.1) a stream given up (its tries all failed) plays nothing: it made a TV gone to standby a "crash" (#177)
             try { var c = TV.player && TV.player.current && TV.player.current(); return c && !c.failed ? (c.opts && c.opts.live ? "live" : "video") : ""; } catch (e) { return ""; }
         }
+        /* (3.4.1) the film or the episode paused: someone who pauses, then turns the TV off, looked like a stop of APL TV
+           (crash reports #441 and #444, the same Samsung, both a few seconds after OK) */
+        function paused() { try { return playing() === "video" && TV.player.state() === "PAUSED"; } catch (e) { return false; } }
         /* (2.1.2) the memory left, for a report from a Samsung or an LG (they said "Memory ?": a TV that closed after hours
            of channels could not be told from one out of memory): the TV's free memory, and the page's own */
         function memNow() {
@@ -1212,7 +1215,7 @@
             return out.join(", ");
         }
         // (2.5) the app around the page (its .wgt, .ipk or .apk): another one at the next start = it was updated in between
-        var shell = "";
+        var shell = "", wasPaused = false;
         try { shell = String(global.TV_UPDATE && global.TV_UPDATE.installed || "") + (TV.ANDROID && global.APLAndroid.version ? " " + global.APLAndroid.version() : ""); } catch (e) {}
         function save(then) {
             changed = false; savedAt = Date.now();
@@ -1225,7 +1228,7 @@
                 var idle = Date.now() - Math.max(TV.keyAt || 0, started), saver = !!(TV.saver && TV.saver.isShown && TV.saver.isShown());
                 o = { v: 1, started: started, at: Date.now(), shown: !TV.pageHidden() && !away, end: end, version: TV.VERSION || "",
                     idle: idle, saver: saver, away: away, mem: TV.ANDROID ? "" : memNow(), shell: shell, key: TV.keyCode || 0, back: backAt, n: TV.logTotal || 0, yt: ytOn,
-                    screen: TV.shell && TV.shell.current ? String(TV.shell.current() || "") : "", playing: playing(), lines: logs.slice(-150) };
+                    screen: TV.shell && TV.shell.current ? String(TV.shell.current() || "") : "", playing: playing(), paused: (wasPaused = paused()), lines: logs.slice(-150) };
                 global.localStorage.setItem(KEY, JSON.stringify(o));
             } catch (e) {}
             if (o) { o.lines = o.lines.slice(-40); keep(o, typeof then === "function" ? then : null); }
@@ -1233,7 +1236,7 @@
         }
         /* (2.2.1) and once a minute even with nothing new (a film writes nothing for 2 hours): "at" is then when it
            stopped, and "idle" how long the remote had slept, for the next start to tell a TV's standby from a stop */
-        setInterval(function () { if (changed || Date.now() - savedAt > 60000) save(); }, 5000);
+        setInterval(function () { if (changed || Date.now() - savedAt > 60000 || paused() !== wasPaused) save(); }, 5000);
         // (2.4) the storage full: your things before these lines (written again at the next save, shorter)
         TV.onFull(function () {
             var v = null;

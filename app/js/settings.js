@@ -309,6 +309,8 @@
         if (!TV.PHONE) rows.push(toggleRow(T("Back Keeps Playing"), "backToCorner", T("Back in the player keeps the movie or channel playing in a corner while you browse. Stop closes it. Off: Back stops it, as before.")));
         // (3.4, #224) Android's own small window, on a phone or a tablet (js/osd.js sysPip, Pip.java)
         if (TV.osd.sysCan()) rows.push(toggleRow(T("Picture in Picture"), "leavePip", T("When you leave APL TV during a video, it keeps playing in a small window over your other apps.")));
+        // (3.5) js/osd.js skipSec
+        rows.push(choiceRow(T("Skip Back and Forward"), "skipSec", [10, 15, 20, 30].map(function (n) { return [n, T("{n} seconds", { n: n })]; }), T("How far one press or a double tap goes in a movie, an episode or live TV you paused. Hold the arrow to go faster.")));
         // (2.5.5, #190) js/osd.js tickStay
         rows.push(choiceRow(T("Clock Over the Video"), "videoClock", [["", T("Off")], ["left", T("Top Left")], ["right", T("Top Right")]],
             T("A small dim clock that stays in a corner while a video plays full screen. It moves by a few pixels, so it never marks the screen.")));
@@ -1716,14 +1718,28 @@
                 run: function () { push(groupPage(g.id)); } };
         });
         if (!rows.length) rows.push({ label: T("No playlist yet"), desc: T("Add one in Settings.") });
+        else {
+            // (3.5) a playlist of a hundred countries: all of it hidden, then the few you watch shown again
+            var gs = D.offGroups(), off = gs.reduce(function (n, g) { return n + g.off; }, 0), total = gs.reduce(function (n, g) { return n + g.cats.length; }, 0), top = [];
+            if (off < total) top.push(allRow(true));
+            if (off) top.push(allRow(false));
+            rows = top.concat([{ section: "" }], rows);
+        }
         return { title: T("Countries and Categories"), icon: "eyeOff", desc: T("What you hide here disappears from Live TV, the guide, Movies, Series, Home and search. Your favorite channels stay."), rows: rows, rebuild: countriesPage };
+    }
+    function allRow(on) {
+        var name = on ? T("Hide Everything") : T("Show Everything");
+        return { label: name, action: true, desc: on ? T("Every category disappears. Then open a country and show only what you want.") : T("Every country and category comes back."), run: function () {
+            TV.alert({ title: name, message: on ? T("Every category disappears. Then open a country and show only what you want.") : T("Every country and category comes back. What you hid one by one is forgotten."),
+                buttons: [{ label: T("Cancel") }, { label: on ? T("Hide") : T("Show"), run: function () { D.setAllOff(on); replaceTop(countriesPage()); } }] });
+        } };
     }
     function groupPage(id) {
         var g = D.offGroups().filter(function (x) { return x.id === id; })[0];
         if (!g) return countriesPage();
         var whole = (TV.pref("hiddenGroups") || []).indexOf(id) >= 0, rows = [], last = "";
         var KIND = { live: T("Live TV"), movie: T("Movies"), series: T("Series") };
-        if (id) rows.push({ label: whole ? T("Show Everything from {name}", { name: g.name }) : T("Hide Everything from {name}", { name: g.name }), action: true,
+        rows.push({ label: whole ? T("Show Everything from {name}", { name: g.name }) : T("Hide Everything from {name}", { name: g.name }), action: true,
             desc: whole ? T("All its categories come back.") : T("All its categories disappear, and the ones it adds later too."),
             run: function () {
                 D.setGroupOff(id, !whole);
@@ -2155,7 +2171,7 @@
         if (editSess) editSess.state = null;          // the code screen is gone: in the background now
     }
     function editRun(s, state, take) {
-        editSess = { token: s.token, key: s.key, state: state || null, take: take || null };
+        editSess = { token: s.token, key: s.key, state: state || null, take: take || null, at: Date.now() };
         if (!take) TV.save("editSession", { token: s.token, key: s.key, at: Date.now() });
         if (!editTimer) editTimer = setInterval(editTick, 1500);
     }
@@ -2192,6 +2208,12 @@
     }
     // its code on screen now (a page left without a word: not)
     function shownNow(s) { return !!(s && s.state && document.body.contains(s.state)); }
+    /* (3.5) The phone is at it: its code on screen (30 minutes at most without a change), or a change less than 3 minutes
+       ago. The playlists are not read again meanwhile (js/data.js whenQuiet) */
+    TV.phoneEdits = function () {
+        var s = editSess, last = s ? Math.max(s.at, editApplied) : 0;
+        return !!s && !s.take && Date.now() - last < (shownNow(s) ? 30 : 3) * 60000;
+    };
     // APL TV started again while the phone was at it: its changes still come (the helper still has the code)
     setTimeout(function () {
         var was = TV.load("editSession", null);
