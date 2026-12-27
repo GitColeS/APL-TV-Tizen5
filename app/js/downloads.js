@@ -12,6 +12,9 @@
      subtitles downloaded beside the file (js/media.js textSubs, the subtitle menu of js/osd.js), next episode when it is here too.
      Without a network at the start, the page of Downloads opens first (js/app.js). What was watched offline is told to the
      server when the network is back (js/media.js report and played, with the place and, for Jellyfin, the day).
+   - (3.8.1, #223) Where: the app's own folder, or one the person chooses (Android: the phone, a microSD card, a USB drive; a
+     computer: any disk), where each video has its own name for a file manager and any other player. An iPhone shows them in its
+     Files app. The poster and the subtitles stay in the app's folder.
    - Not on TVs and not in a browser: js/downloads.js is in tools/make-build.py PHONE_ONLY, so a Samsung or LG package and
      their updates do not hold it.
    ============================================================ */
@@ -26,6 +29,7 @@
 
     /* ---------- the native side: the same calls everywhere ---------- */
     var A = global.APLAndroid, DK = global.APLDesktop, N = null;
+    var picking = null;                     // Android's own window is open: its answer comes by js/android.js
     function ok(v) { return Promise.resolve(v); }
     function js(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
     // what the bridge answers: a string at once (Android), or a promise of it (iPhone and iPad: WKWebView's calls answer later)
@@ -39,7 +43,11 @@
         list: function () { return pj(A.dlList(), []); },
         space: function () { return pj(A.dlSpace(), {}); },
         net: function () { return Promise.resolve(A.dlNet()).then(String); },
-        mobile: function (on) { A.dlMobile(!!on); return ok(); }
+        mobile: function (on) { A.dlMobile(!!on); return ok(); },
+        place: typeof A.dlPlace === "function" ? function () { return pj(A.dlPlace(), null); } : null,
+        pick: function () { return new Promise(function (done) { if (picking) picking(null); picking = function (r) { picking = null; done(r); }; A.dlPick(); }); },
+        inside: function () { return pj(A.dlInside(), null); },
+        forget: function (id) { A.dlForget(id); return ok(); }
     };
     else if (TV.DESKTOP && DK && DK.dl) N = {
         start: function (o) { return DK.dl.start(o); },
@@ -50,7 +58,11 @@
         list: function () { return DK.dl.list(); },
         space: function () { return DK.dl.space(); },
         net: function () { return ok(global.navigator.onLine === false ? "none" : "wifi"); },
-        mobile: function () { return ok(); }
+        mobile: function () { return ok(); },
+        place: DK.dl.place ? function () { return DK.dl.place(); } : null,
+        pick: function () { return DK.dl.pick(); },
+        inside: function () { return DK.dl.inside(); },
+        forget: function (id) { return DK.dl.forget(id); }
     };
 
     /* a TV or a browser never offers it; a phone, a tablet and a computer do, when their native side is there */
@@ -161,6 +173,9 @@
             : code === "forbidden" ? T("Your server does not let you download.")
             : code === "size" ? T("The file did not come whole. Press Resume to try again.")
             : code === "wifi" ? T("Waiting for Wi-Fi.")
+            : code === "away" ? T("The folder of the downloads is not there: plug in its card or its drive, or choose another folder.")
+            : code === "lost" ? T("This file is no longer in the folder.")
+            : code === "big" ? T("This card or this drive takes no file over 4 GB. Choose another folder, then press Resume.")
             : code === "net" ? T("The server stopped answering. Press Resume when it is back: it goes on where it stopped.")
             : T("The download stopped. Press Resume to try again.");
     }
@@ -193,6 +208,15 @@
         if (!src) return Promise.reject(new Error("no source"));
         if (p && p.kind === "plex") return ok();
         return X.jfRelogin(src);
+    }
+
+    /* the name of the file in a folder the person chose: "Big Buck Bunny (2008)", "Sherlock Holmes S01E04 The Case…" (the native side
+       takes out what a disk refuses) */
+    function fileName(rec) {
+        var e = rec.epSnap, s = rec.snap || {}, t = String((e && (s.title || s.name)) || rec.title || "").trim();
+        function two(n) { return (n < 10 ? "0" : "") + n; }
+        if (e) return t + " S" + two(+e.season || 0) + "E" + two(+e.episode || 0) + (e.title && !/^(?:episode|épisode)?\s*\d+$/i.test(e.title) && e.title !== t ? " " + e.title : "");
+        return t + (rec.year ? " (" + rec.year + ")" : "");
     }
 
     /* ---------- before a download: a network, room, the mobile data question ---------- */
@@ -249,7 +273,7 @@
                     if (rec.poster) extras.push({ name: "poster.jpg", url: rec.poster });
                     subs.forEach(function (s, i) { if (s.url) { var nm = subName(s, i); extras.push({ name: nm, url: s.url }); rec.subs.push({ file: nm, lang: s.lang || "", name: s.name || "" }); } });
                     return freshUrl(rec).then(function (url) {
-                        return N.start({ id: rec.id, url: url, ext: rec.ext, size: rec.size, extras: extras, mobile: TV.load(MOBILE, "ask") === "yes" });
+                        return N.start({ id: rec.id, name: fileName(rec), url: url, ext: rec.ext, size: rec.size, extras: extras, mobile: TV.load(MOBILE, "ask") === "yes" });
                     });
                 }).then(function (r) {
                     if (String(r) !== "ok") throw new Error("native: " + r);
@@ -257,9 +281,10 @@
                     save(); refreshUi();
                     if (!quiet) TV.toast(T("Downloading: {title}", { title: rec.title }), true);
                     return true;
-                }, function (e) {
+                }).then(null, function (e) {                   // (3.8.1) the native side's own "no" too: it left a download that never moved
                     TV.log("downloads: " + (e && e.message));
                     recs = recs.filter(function (x) { return x !== rec; }); save();
+                    if (e && e.message === "native: away") { TV.toast(errText("away"), true); return false; }
                     TV.toast(T("The download could not start. Is your server on?"), true);
                     return false;
                 });
@@ -288,6 +313,9 @@
         var rec = byId(ev.id), l = live[ev.id] = live[ev.id] || {}, was = l.state;
         ["state", "got", "total", "err", "video", "poster", "dir"].forEach(function (k) { if (ev[k] !== undefined) l[k] = ev[k]; });
         if (!rec) { if (ev.state === "done" || ev.state === "paused" || ev.state === "error") N.remove(ev.id); return; }
+        // the folder chosen, looked at again: its card is back, or taken out, or the file was moved
+        if (ev.state === "done" && (was === "done" || rec.err === "lost")) { rec.done = true; rec.err = ""; save(); refreshUi(); return; }
+        if (ev.state === "error" && ev.err === "lost") { rec.err = "lost"; rec.done = false; save(); refreshUi(); return; }
         if (ev.state === "done" && !rec.done) { rec.done = true; rec.size = l.total || rec.size; rec.err = ""; save(); TV.toast(T("Downloaded: {title}", { title: rec.title }), true); refreshUi(); flushSoon(); return; }
         if (ev.state === "error") {
             rec.err = ev.err || "other";
@@ -544,14 +572,16 @@
         var run = g.recs.filter(function (r) { var s = st(r); return s === "downloading" || s === "queued"; })[0];
         return { done: done, n: n, bad: bad, run: run, size: g.recs.reduce(function (a, r) { return a + (r.size || (live[r.id] || {}).total || 0); }, 0) };
     }
+    // its folder's card or drive is not there: it plays from the server meanwhile
+    function away(r) { return st(r) === "done" && (live[r.id] || {}).err === "away"; }
     function subOf(g) {
         var s = gstate(g);
         if (g.kind === "movie") {
             var r = g.recs[0], ss = st(r);
-            return ss === "done" ? fmt(r.size) : ss === "error" ? T("Download stopped") : ss === "paused" ? T("Paused") + " · " + pct(r) + "%" : ss === "queued" ? T("Waiting") + "…" : pct(r) + "%";
+            return ss === "done" ? (away(r) ? T("Not connected") : fmt(r.size)) : ss === "error" ? (r.err === "lost" ? T("No longer there") : T("Download stopped")) : ss === "paused" ? T("Paused") + " · " + pct(r) + "%" : ss === "queued" ? T("Waiting") + "…" : pct(r) + "%";
         }
         var base = s.n === 1 ? T("1 episode") : T("{n} episodes", { n: s.n });
-        return s.done === s.n ? base + " · " + fmt(s.size) : s.run ? base + " · " + pct(s.run) + "%" : s.bad ? base + " · " + T("Download stopped") : base;
+        return s.done === s.n ? base + " · " + (g.recs.some(away) ? T("Not connected") : fmt(s.size)) : s.run ? base + " · " + pct(s.run) + "%" : s.bad ? base + " · " + T("Download stopped") : base;
     }
     function makeCard(g) {
         var c = el("div", "card card--poster dlc"), art = el("div", "card__art"), s = gstate(g);
@@ -582,9 +612,23 @@
         root.appendChild(headEl); root.appendChild(chipsEl); root.appendChild(emptyEl); root.appendChild(gridClip);
         grid = new TV.Grid({ clip: gridClip, cols: 7, cw: 256, ch: 444, viewH: 760, make: makeCard, onFocus: function () {} });
     }
+    /* where the next downloads go (the native side keeps it) */
+    var place = null;
+    function readPlace() { return N.place ? N.place().then(function (p) { place = p && typeof p === "object" && p.name !== undefined ? p : null; }, function () {}) : ok(); }
+    function choosePlace() {
+        function told(p) {
+            if (!p) return;
+            if (p.error) { TV.toast(p.error === "write" ? T("APL TV can't write in this folder. Choose another one.") : T("This folder could not be opened."), true); return; }
+            place = p; draw(true);
+        }
+        TV.menu(T("Folder of the Next Downloads"), [
+            { label: T("In APL TV"), sub: T("Removed with the app"), icon: "download", check: !(place && place.name), run: function () { N.inside().then(told, function () {}); } },
+            { label: T("Choose a Folder…"), sub: (place && place.name) || (TV.DESKTOP ? "" : T("This device, a memory card or a USB drive")), icon: "folder", check: !!(place && place.name), run: function () { N.pick().then(told, function () {}); } }]);
+    }
     function chipsNow() {
         var list = [], watched = recs.filter(function (r) { return r.done && watchedRec(r); }).length;
         if (watched) list.push({ label: T("Remove What I Watched") + " (" + watched + ")", icon: "eyeCheck", run: removeWatched });
+        if (place) list.push({ label: T("Folder") + " · " + (place.name || T("In APL TV")), icon: "folder", run: choosePlace });
         if (TV.PHONE || TV.IOS) {
             var m = TV.load(MOBILE, "ask");
             list.push({ label: m === "yes" ? T("Mobile Data: Allowed") : T("Wi-Fi Only"), icon: m === "yes" ? "wifi" : "wifiOff", run: function () { var v = TV.load(MOBILE, "ask") === "yes" ? "no" : "yes"; TV.save(MOBILE, v); N.mobile(v === "yes"); draw(true); } });
@@ -632,6 +676,11 @@
         TV.pushNav(screen);
         draw(false);
         readNet().then(function () { flush(); });
+        readPlace().then(function () { if (isOpen) draw(true); });
+        // a card put back since, a file moved in its folder: asked again
+        if (N.place) N.list().then(function (l) {
+            (l || []).forEach(function (n) { var x = live[n.id]; if (x && byId(n.id) && (x.err !== (n.err || "") || x.video !== (n.video || ""))) onNative(n); });
+        }, function () {});
     }
     function close() {
         if (!isOpen) return;
@@ -709,7 +758,7 @@
     function homeItems() { return groupsNow().filter(function (g) { return g.recs.some(function (r) { return st(r) === "done"; }); }).slice(0, 30); }
     function shown() { return can() && doneList().length > 0; }
     function row() {
-        return { label: T("Downloads"), acc: "chevron", icon: "download", desc: T("Movies and episodes of your Jellyfin, Emby or Plex server kept on this device, to watch without a network."), run: function () { open(); } };
+        return { label: T("Downloads"), acc: "chevron", icon: "download", desc: T("Movies and episodes of your Jellyfin, Emby or Plex server kept on this device, to watch without a network.") + (A && A.dlFiles ? " " + T("The iPhone's Files app shows them too, in the APL TV folder.") : ""), run: function () { open(); } };
     }
     /* js/app.js, before the playlists load: no network and something downloaded: this page first, not an error */
     function atStart() {
@@ -729,7 +778,7 @@
                 seen[n.id] = 1;
                 var rec = byId(n.id);
                 live[n.id] = { state: n.state, got: n.got || 0, total: n.total || 0, err: n.err || "", video: n.video || "", poster: n.poster || "", dir: n.dir || "" };
-                if (!rec) { N.remove(n.id); delete live[n.id]; return; }
+                if (!rec) { (n.out ? N.forget : N.remove)(n.id); delete live[n.id]; return; }          // (out: in the person's own folder, theirs to keep)
                 if (n.state === "done") { rec.done = true; rec.size = n.total || rec.size; } else rec.done = false;
             });
             // a record the files of which are gone (the app's data cleared, a storage removed): forgotten
@@ -753,7 +802,7 @@
         if (TV.turned) TV.turned(function () { if (isOpen && root) draw(false); });
     }
 
-    TV.downloads = { can: can, init: init, onNative: onNative, offerMovie: offerMovie, offerSeason: offerSeason, epItems: epItems, epMark: epMark, local: local, localSubs: localSubs, subItems: subItems,
+    TV.downloads = { can: can, init: init, onNative: onNative, placed: function (r) { if (picking) picking(r); }, fileName: fileName, offerMovie: offerMovie, offerSeason: offerSeason, epItems: epItems, epMark: epMark, local: local, localSubs: localSubs, subItems: subItems,
                      open: open, close: close, isOpen: function () { return isOpen; }, shown: shown, row: row, atStart: atStart, homeItems: homeItems, card: makeCard, activate: activate, offline: function () { return !online(); },
                      flush: flush, recs: function () { return recs.slice(); }, live: function () { return live; }, pendingTold: function () { return pending; }, start: start, preflight: preflight,
                      removeKey: function (k) { var r = byKey(k); if (r) remove(r); return !!r; } };

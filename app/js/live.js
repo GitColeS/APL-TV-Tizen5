@@ -19,8 +19,10 @@
     // (iPhone 08/12) upright, the channel at the very top, under the status bar (the tabs went to the bottom)
     /* (iPhone 08/12) the phone layout: upright, the channel across the top under the status bar; sideways (TV.WIDE), at the
        left, 56 % of the room between the island and the home bar's side (css/tv2.css --lvw) */
-    function rectNow() {
-        if (!TV.PORTRAIT) return FULL;
+    /* (3.8.1) in Arabic the page is mirrored, the picture is not: turned here, or it played under the list */
+    function rectNow() { var r = placeNow(); return TV.RTL && r !== FULL ? [(TV.PORTRAIT ? TV.PW : 1920) - r[0] - r[2], r[1], r[2], r[3]] : r; }
+    function placeNow() {
+        if (!TV.PORTRAIT) return listOn && stage ? [stage.offsetLeft, stage.offsetTop, stage.offsetWidth, stage.offsetHeight] : FULL;
         // (2.1) under the page's top (Channels | Guide | Sports and your picture: js/app.js paintHead)
         var top = TV.safe.top + (TV.headRoom ? TV.headRoom() : 0);
         if (TV.WIDE) {
@@ -105,9 +107,17 @@
         grid.refresh = function () { grid.inner.innerHTML = ""; grid.cards = {}; grid.marked = -1; grid.draw(); };
     }
     function gridRows() { return Math.max(1, Math.round(grid.viewH / grid.ch)); }
+    /* (3.8.1, #223) The channels one under the other on a TV, a computer or a tablet held sideways: Settings > Playback >
+       Channels in Live TV > List. Each on its line, its name whole on two when it is long, what is on and since when; at their
+       right the picture of the one you are on, its program and what comes next (css/tv2.css .has-list) */
+    var listOn = false;
+    // the channel plays in a box of the page, not behind it
+    function boxed() { return TV.PORTRAIT || listOn; }
     // the wall or the row, and the size of its cards (css/tv2.css .is-grid); true: not as before, the channels are put in it again
     function layGrid() {
         var on = gridWanted(), was = gridOn, w, h, top, rows;
+        listOn = TV.pref("liveLook") === "list" && !TV.PORTRAIT;
+        root.classList.toggle("has-list", listOn);
         if (on && !grid) makeGrid();
         gridOn = on;
         root.classList.toggle("has-grid", on);
@@ -148,10 +158,10 @@
        them (css/tv2.css .is-portrait .lcard), the remote's Up and Down moving in them; sideways, the row of cards */
     function shapeCards() {
         if (gridOn) return false;
-        var tall = TV.PORTRAIT, h = cardsBox.clientHeight;
-        var step = tall ? 128 : 336, view = tall ? Math.max(256, (h || 700) - 20) : col ? 1384 : 1728;
+        var tall = boxed(), h = cardsBox.clientHeight;
+        var step = listOn ? 94 : tall ? 128 : 336, view = listOn ? Math.max(376, h || 840) : tall ? Math.max(256, (h || 700) - 20) : col ? 1384 : 1728;
         if (cards.vert === tall && cards.step === step && cards.viewW === view) return false;
-        cards.vert = tall; cards.step = step; cards.viewW = view;
+        cards.vert = tall; cards.step = step; cards.viewW = view; cards.lead = listOn ? 3 : 1;
         cardsBox.classList.toggle("is-down", tall);
         return true;
     }
@@ -333,7 +343,7 @@
 
     // the channels whose programs are asked: those near the one you are on, or a whole screen of the wall
     function around(i) {
-        if (!gridOn) return cards.items.slice(Math.max(0, i - 3), i + 8);
+        if (!gridOn) return cards.items.slice(Math.max(0, i - 3), i + (listOn ? 12 : 8));
         var a = Math.max(0, Math.floor(grid.scroll / grid.ch) * grid.cols);
         return grid.items.slice(a, a + grid.cols * (gridRows() + 1));
     }
@@ -357,7 +367,8 @@
         c.appendChild(art);
         var words = gridOn ? art : c;                 // (3.6.2) the wall: its words on its picture
         words.appendChild(el("div", "lcard__t", esc(ch.name)));
-        var p = el("div", "lcard__p", cur ? esc(cur[2]) : "&nbsp;");
+        function said(x) { return x ? (listOn ? "<b>" + TV.hhmm(x[0]) + "</b>&nbsp; " : "") + esc(x[2]) : "&nbsp;"; }
+        var p = el("div", "lcard__p", said(cur));
         words.appendChild(p);
         // (22/12) a phone's list: the number and the quality at the end of the line, never over its small logo (css .is-down)
         c.appendChild(el("div", "lcard__side", (ch.q && ch.q !== "SD" ? "<b>" + esc(ch.q) + "</b>" : "") + (TV.chNum(ch) ? "<span>" + esc(TV.chNum(ch)) + "</span>" : "")));
@@ -367,7 +378,7 @@
         // New guide data or a minute later: only the programme line and its bar change, the card stays
         c._update = function () {
             var n2 = TV.epg.now(ch), cur2 = n2 && n2.cur, t = cur2 ? cur2[2] : "";
-            if (t !== c._pt) { c._pt = t; p.innerHTML = t ? esc(t) : "&nbsp;"; }
+            if (t !== c._pt) { c._pt = t; p.innerHTML = said(cur2); }
             b.style.display = cur2 ? "" : "none";
             c.classList.toggle("has-prog", !!cur2);
             if (cur2) b.firstChild.style.width = Math.round(TV.epg.progress(cur2) * 100) + "%";
@@ -428,18 +439,18 @@
     function showInfo(ch) {
         if (TV.mark) TV.mark("info");
         var on = ch && TV.epg.now(ch);
-        back.show(ch, !gridOn && on && on.cur);
+        back.show(ch, !gridOn && !listOn && on && on.cur);
         if (!ch) { hero.innerHTML = ""; nextBox.innerHTML = ""; return; }
         var n = TV.epg.now(ch), cur = n && n.cur, now = Date.now();
         var logo = el("div", "lv__logo");
         TV.logoBox(logo, ch);
         hero.innerHTML = "";
-        if (stage && TV.PORTRAIT) {
+        if (stage && boxed()) {
             stage.innerHTML = "";
             var big = el("div", "lv__stagelogo");
             TV.logoBox(big, ch);
             stage.appendChild(big);
-            stage.appendChild(el("div", "lv__stageplay", TV.icon("play", 44)));
+            if (!listOn || TV.TOUCH) stage.appendChild(el("div", "lv__stageplay", TV.icon("play", 44)));
         }
         var brand = el("div", "lv__brand");
         brand.appendChild(logo);
@@ -526,21 +537,24 @@
         return best;
     }
     // (2.1) a channel started again (its backup, MPEG-TS for HLS): at the size its picture has now, not the one it began with
-    function rectAgain(rect) { return TV.osd && TV.osd.isOpen() ? FULL : visible && TV.PORTRAIT && !(TV.multiview && TV.multiview.isOpen()) ? rectNow() : rect; }
+    function rectAgain(rect) { return TV.osd && TV.osd.isOpen() ? FULL : visible && boxed() && !(TV.multiview && TV.multiview.isOpen()) ? rectNow() : rect; }
     function takeOver(ch, rect, more) {
         var next = backupOf(ch);
         if (!next) return false;
         var s = next.src !== ch.src && D.sources().filter(function (x) { return x.id === next.src; })[0];
         TV.log("channel " + ch.name + " cut out: " + next.name + " " + (next.q || "") + " from " + (s ? s.name : "the same playlist") + " takes over");
-        TV.toast(s ? T("{name} cut out: the same channel from {source} takes over", { name: ch.name, source: s.name }) : T("{name} cut out: another copy of it takes over", { name: ch.name }), true);
+        // (3.8.1) said once its picture is there: it was said for a copy that did not play either, then for the next one
+        var first = more.first || ch.name, tell = s ? T("{name} cut out: the same channel from {source} takes over", { name: first, source: s.name }) : T("{name} cut out: another copy of it takes over", { name: first });
         // (a tick later: the player that failed has finished telling it before the next one starts)
         // (2.1) at the size the picture has now: full screen since (a phone's copy came back in the small picture of the page)
         setTimeout(function () {
             if (playing !== ch) return;
-            playChannel(next, rectAgain(rect), null, { onError: more.onError, onTime: more.onTime, backup: true });
+            playChannel(next, rectAgain(rect), null, { onError: more.onError, onTime: more.ts ? more.onTime0 : more.onTime, backup: true, waited: true, first: first, tell: tell });
         }, 0);
         return true;
     }
+    // (3.8.1) this channel's copy to wait for: another of the same playlist, whose provider still counts the channel just left
+    function wait4(ch) { var n = TV.player.stillCounted() && backupOf(ch); return !!n && n.src === ch.src; }
     var quiet = null;
     function playChannel(ch, rect, url, more) {
         if (!built) build();
@@ -561,7 +575,21 @@
         // (Supporter) Your Channels: what is on now, opened at its minute (js/ownchannels.js); it asks again with more.own set
         if (ch.own && TV.own && !more.own) { TV.own.begin(ch, rect || FULL, function (r) { if (playing !== ch) return; more.own = r; playChannel(ch, rect, r.url, more); }, function () { wait.classList.add("is-hidden"); }); return; }
         var own = more.own || null;
-        var addr = String(url || D.streamUrl(ch)), seen = false, srvTried = more.srvTried || {};
+        var addr = String(url || D.streamUrl(ch)), seen = false, srvTried = more.srvTried || {}, asked = false, waited = !!more.waited;
+        /* (3.8.1) It doesn't start: is it the account? Its end is said at once, with its date, and nothing else is tried: every
+           copy of the channel was, one after the other, "another copy takes over" each time, on an account that had ended */
+        function askAccount() {
+            if (asked || own || !D.accountEnded) return;
+            asked = true;
+            D.accountEnded(ch).then(function (no) {
+                if (!no || playing !== ch || (seen && TV.player.state() === "PLAYING" && !TV.player.isBuffering())) return;
+                if (more.onError && more.onError("HTTP 401") === true) return;
+                TV.player.stop();
+                playing = null; markPlaying();
+                wait.classList.add("is-hidden");
+                if (TV.osd.playing()) TV.osd.error(no, "", T("Ask your provider about it.")); else TV.toast(no + " " + T("Ask your provider about it."), true);
+            });
+        }
         /* (2.1.3) a playlist with backup servers: the same channel from the next one, before another copy of it */
         function fromBackup() {
             var again = playing === ch && D.urlAgain && D.urlAgain(ch, addr, srvTried);
@@ -569,7 +597,7 @@
             TV.toast(T("{name}: its server doesn't answer, a backup server is tried", { name: (D.sourceOf(ch) || {}).name || ch.name }), true);
             setTimeout(function () {
                 if (playing !== ch) return;
-                playChannel(ch, rectAgain(rect), again, { onError: more.onError, onTime: more.onTime, backup: true, srv: true, srvTried: srvTried });
+                playChannel(ch, rectAgain(rect), again, { onError: more.onError, onTime: more.ts ? more.onTime0 : more.onTime, backup: true, waited: waited, srv: true, srvTried: srvTried, first: more.first, tell: more.tell });
             }, 0);
             return true;
         }
@@ -584,7 +612,7 @@
                 if (playing !== ch || seen) return;
                 TV.log("channel " + ch.name + ": HLS failed, MPEG-TS tried");
                 var back = false;
-                playChannel(ch, rectAgain(rect), addr.replace(/\.m3u8(\?|$)/i, ".ts$1"), { onError: more.onError, backup: true, ts: true, onTime: function (ms) {
+                playChannel(ch, rectAgain(rect), addr.replace(/\.m3u8(\?|$)/i, ".ts$1"), { onError: more.onError, backup: true, ts: true, waited: waited, onTime0: more.onTime, first: more.first, tell: more.tell, onTime: function (ms) {
                     if (!back && D.liveFormatOf(src).f === "m3u8") { D.setLiveFormatAuto(src, "ts"); TV.toast(T("HLS does not play with this provider: back to MPEG-TS"), true); }
                     back = true;
                     if (more.onTime) more.onTime(ms);
@@ -597,16 +625,20 @@
         // (2.4, #139) Samsung: the cushion this channel needs, and what tells it comes unevenly (timeshift's copy aside)
         var even = TV.TIZEN && (!url || more.ts || more.srv);
         TV.player.play(addr, playOpts = { shapeKey: "live:" + ch.id,
-            live: !own, src: ch.src, start: own ? own.start : 0, rect: rect || FULL, uhd: ch.q === "4K",
+            live: !own, one: +((D.sourceOf(ch) || {}).account || {}).max === 1, waited: waited, src: ch.src, start: own ? own.start : 0, rect: rect || FULL,
+            // (3.8.1, report 471) going back in a channel known to be 4K, whatever its name: in 4K mode at once (each press opened the picture twice)
+            uhd: ch.q === "4K" || !!url && !own && TV.player.known4k(D.streamUrl(ch)),
             onEnded: own ? function () { TV.own.ended(ch, own); } : null,
             buf: even ? LIVE_BUF[bufLevel(ch)] : null,
             onHiccup: even ? function (why) { hiccup(ch, why, rect); } : null,
             onBuffering: function (b) { if (TV.osd.playing()) TV.osd.buffering(b); else wait.classList.toggle("is-hidden", !b); },
             onPlaying: function () { wait.classList.add("is-hidden"); if (TV.osd.playing()) TV.osd.buffering(false); if (own && !own.said) { own.said = 1; TV.own.started(ch, own); } },
             // the picture moves: no spinner left, in Live TV or full screen
-            onTime: function (ms) { if (own) TV.own.time(ch, own); seen = true; if (!wait.classList.contains("is-hidden")) wait.classList.add("is-hidden"); if (TV.osd.playing()) TV.osd.buffering(false); if (even) hiccupFree(ch); if (more.onTime) more.onTime(ms); },
+            onTime: function (ms) { if (own) TV.own.time(ch, own); if (!seen && more.tell) TV.toast(more.tell, true); seen = true; if (!wait.classList.contains("is-hidden")) wait.classList.add("is-hidden"); if (TV.osd.playing()) TV.osd.buffering(false); if (even) hiccupFree(ch); if (more.onTime) more.onTime(ms); },
             onReconnect: function (n) {
                 if (even && seen && hiccup(ch, "reconnect", rect)) return;
+                askAccount();
+                if (n >= 2 && n < 4 && !more.waited && wait4(ch)) { waited = true; if (TV.osd.playing()) TV.osd.buffering(true); else wait.classList.remove("is-hidden"); return; }          // (3.8.1)
                 if (n >= 2 && tryTs(true)) return;
                 if (n >= 2 && fromBackup()) return;
                 if (n >= 2 && (!url || more.ts || more.srv) && playing === ch && takeOver(ch, rect, more)) return;           // (2.0) n°144
@@ -614,6 +646,7 @@
             },
             onError: function (e) {
                 TV.log("channel " + ch.name + " failed: " + e);
+                askAccount();
                 if (own && TV.own.failed(ch, own, e)) return;
                 if (more.onError && more.onError(e) === true) return;
                 if (tryTs()) return;
@@ -686,7 +719,7 @@
             if (toGuide) { TV.player.setRect(FULL); if (TV.views.guide && TV.views.guide.playing) TV.views.guide.playing(last.id); }
             // (2.4.9, #177) or the channel stops with the player, picture and sound, if you asked so (Keep Playing in the Channel List)
             else if (!visible || TV.pref("liveKeep") === false) { TV.player.stop(); playing = null; markPlaying(); }
-            else if (TV.PORTRAIT) TV.player.setRect(rectNow());
+            else if (boxed()) TV.player.setRect(rectNow());
         }, function onZap(c) { playing = c; });
         if (kept && !TV.osd.tsAuto(ch)) playChannel(ch, FULL);
     }
@@ -1086,6 +1119,8 @@
             }
             if (cards.vert && (code === K.UP || code === K.DOWN || code === K.LEFT || code === K.RIGHT)) {     // the channels one under the other
                 if (code === K.DOWN) { if (!cards.move(1)) TV.sound.edge(); return true; }
+                if (code === K.LEFT && col) { toCol(); return true; }
+                if (code === K.UP && !cards.index && listOn && col) return false;          // to the tabs, as from the row
                 if (code === K.UP) { if (!cards.move(-1)) { zone = "chips"; cards.setActive(false); paintChips(); TV.sound.tick(); } return true; }
                 TV.sound.edge(); return true;
             }
@@ -1105,7 +1140,7 @@
             if (zone === "chips") { clearTimeout(chipTimer); loadCategory(); if (cards.items.length) { zone = "cards"; cards.setActive(true); paintChips(); } return; }
             var ch = cards.current();
             // (iPhone 08/12) upright: a channel plays first in the picture at the top, as phone apps do; the same one again: full screen
-            if (ch && TV.PORTRAIT && !(playing && playing.id === ch.id && TV.player.state() !== "NONE")) { clearTimeout(previewTimer); playChannel(ch, rectNow()); return; }
+            if (ch && (TV.PORTRAIT || (listOn && TV.TOUCH)) && !(playing && playing.id === ch.id && TV.player.state() !== "NONE")) { clearTimeout(previewTimer); playChannel(ch, rectNow()); return; }
             if (ch) fullScreen(ch);
         },
         canHold: function () { if (zone === "chips" && col) { var x = col.item(); return !!x && !x.act; } return zone === "cards" ? !!cards.current() : zone === "chips" && !lens && !!(cats[catIndex] && cats[catIndex].id !== "pick"); },          // (#206) Favorites, Recent and All Channels too: OK held on them opened nothing
@@ -1159,6 +1194,10 @@
     TV.epg.onUpdate(function () { view.refresh(); });
     setInterval(function () { view.refresh(); }, 60000);
     TV.views = TV.views || {};
+    /* (3.8.1) the picture under the page's top. After full screen on a phone the top came back once the picture was placed: it
+       stayed 112 too high, under the switch (js/app.js headMoved calls this) */
+    function place() { if (visible && playing && !TV.osd.isOpen() && !(TV.multiview && TV.multiview.isOpen())) TV.player.setRect(rectNow()); }
+    view.relayout = place;
     TV.views.live = view;
     /* ---------- the provider's replay (catch-up): a past programme played from the provider's archive ----------
        Only for the channels the provider marks (Xtream's tv_archive, an M3U's catchup-days or catchup), within their
@@ -1267,9 +1306,18 @@
         }
         return null;
     }
+    /* (3.8.1, #244, asked by Upper2810) The program before p, when it can be watched too, or null */
+    function replayBefore(ch, p) {
+        var l = TV.epg.range(ch, p[0] - 1800000, p[0]), i, x;
+        for (i = l.length - 1; i >= 0; i--) {
+            x = l[i];
+            if (!x[4] && x[0] < p[0] && x[1] >= p[0] - 300000) return !x[6] && canCatchup(ch, x[0]) ? x : null;
+        }
+        return null;
+    }
     // p: [start, end, title]; played like a movie (seeking, pause), from its start
-    // at: seconds into the program (js/osd.js tsReplay)
-    function playCatchup(ch, p, onClose, at) {
+    // at: seconds into the program; flow: reached by going back in the channel, the programs follow each other (js/osd.js tsReplay)
+    function playCatchup(ch, p, onClose, at, flow) {
         var url = catchupUrl(ch, p[0], p[1]);
         if (!url) { TV.toast(T("This channel has no replay.")); return; }
         var day = new Date(p[0]).toLocaleDateString(TV.locale, { weekday: "long", day: "numeric", month: "long" });
@@ -1287,7 +1335,8 @@
         var named = ac === ch ? ch.name : ac.name === ch.name && ac.q ? ac.name + " " + ac.q : ac.name;
         var o = { url: url, item: { id: "replay:" + ch.id, name: p[2] || ch.name, kind: "replay" }, title: p[2] || ch.name, sub: named + " · " + day + " · " + TV.hhmm(p[0]),
                      start: at || 0, noResume: true, from: p[0], to: p[1], onClose: function () { if (onClose && !o.goesOn) onClose(); }, alts: alts, rounds: 2,
-                     nextWord: T("Next Program"), toLive: !!onClose, findNext: function () { return replayAfter(ch, p); }, onEpisode: function (x) { playCatchup(ch, x, onClose); },
+                     nextWord: T("Next Program"), toLive: !!onClose, findNext: function () { return replayAfter(ch, p); }, onEpisode: function (x) { playCatchup(ch, x, onClose, 0, flow); }, flow: !!flow,
+                     findPrev: function () { return replayBefore(ch, p); }, onPrev: function (x, sec) { playCatchup(ch, x, onClose, Math.max(0, Math.round((Math.min(x[1], p[0]) - x[0]) / 1000) - sec), true); },
                      onAlt: function (a, e) { TV.log("replay: " + (a.by ? (a.by.raw || a.by.name) + "'s" : a.hls ? "its .m3u8" : a.fmt === "php" ? "/streaming/timeshift.php" : "/timeshift/") + " tried, the address before did not play (" + String(e).slice(0, 80) + ")"); },
                      onAltPlays: function (a) { if (a.fmt && src && src.tsFmt !== (a.fmt === "php" ? "php" : undefined)) { D.updateSource(src.id, { tsFmt: a.fmt === "php" ? "php" : "" }); TV.log("replay: this server's address kept"); } } };
         o.next = o.findNext();
@@ -1396,7 +1445,7 @@
     /* (2.1) a phone: a tap on the channel's picture at the top of the page plays it full screen, as YouTube's (it did
        nothing: only OK on its line did) */
     function stageTap(x, y) {
-        if (!visible || !TV.PORTRAIT) return false;
+        if (!visible || !boxed()) return false;
         var r = rectNow();
         if (x < r[0] || x > r[0] + r[2] || y < r[1] || y > r[1] + r[3]) return false;
         var ch = playing || (cards && cards.current());
@@ -1415,10 +1464,23 @@
         regroup: function (changed) { if (!built || !visible || !changed()) return; var c = cats[catIndex], x = cards.current(); afterGroups(); if (c && c.own) loadCategory(x && x.id); },
         recall: recall, categories: function () { if (!built || !visible) return false; if (col && zone !== "chips") toCol(); else chooseCategory(); return true; }, catFavItem: catFavItem, pinItem: pinItem, isPinned: isPinned, catList: categories };          // (2.4) the Guide's category held: all its channels in Favorites
     // a phone turned while Live TV shows: the picture at the top (upright) or behind everything (sideways)
+    /* (3.8.1) a phone turned sideways while a channel plays at the top of the page: full screen, as YouTube's (it stayed small
+       beside the list, under the tabs); turned upright again, the list is back under it. Back while it is held sideways gives
+       the list sideways. Not a tablet nor a foldable open: sideways is how their list is read */
+    function upright() { return TV.PORTRAIT && !TV.WIDE && !TV.ROOMY; }
+    var up = upright();
     if (TV.turned) TV.turned(function () {
+        var was = up;
+        up = upright();
+        if (was && !up && !TV.ROOMY && built && visible && playing && TV.PHONE && TV.turnsFree && TV.turnsFree() && !TV.osd.playing() && TV.player.state() !== "NONE" &&
+            !(TV.multiview && TV.multiview.isOpen()) && TV.shell.focusOn() === "view" && TV.topNav() === TV.shell.screen) {
+            TV.osd.byTurn(true);
+            fullScreen(playing);
+            TV.osd.byTurn(false);
+        } else if (!was && up && TV.osd.byTurn()) TV.osd.leave();
         if (built && visible && !!col !== TV.catCol.on()) { layCol(); buildChips(); paintChips(); } else if (col && visible) col.fit();
         if (built && visible) { var at = cards.current(); if (layGrid()) { shapeCards(); loadCategory(at && at.id); } }
-        if (visible && playing && !TV.osd.isOpen() && !(TV.multiview && TV.multiview.isOpen())) TV.player.setRect(rectNow());
+        place();
         if (built && shapeCards()) cards.refresh();
     });
 })(window);

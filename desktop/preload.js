@@ -39,8 +39,12 @@ contextBridge.exposeInMainWorld("APLDesktop", {
         resume: (id, url) => ipcRenderer.invoke("apl:dl-resume", String(id), String(url || "")),
         cancel: (id) => ipcRenderer.invoke("apl:dl-cancel", String(id)),
         remove: (id) => ipcRenderer.invoke("apl:dl-remove", String(id)),
+        forget: (id) => ipcRenderer.invoke("apl:dl-forget", String(id)),
         list: () => ipcRenderer.invoke("apl:dl-list"),
         space: () => ipcRenderer.invoke("apl:dl-space"),
+        place: () => ipcRenderer.invoke("apl:dl-place"),                  // (3.8.1, #223) the folder chosen
+        pick: () => ipcRenderer.invoke("apl:dl-pick"),
+        inside: () => ipcRenderer.invoke("apl:dl-inside"),
         on: (fn) => { ipcRenderer.removeAllListeners("apl:dl"); ipcRenderer.on("apl:dl", (e, ev) => fn(ev)); }
     },
     // (3.0, #96, #122) the Dolby sound of movies (js/sound.desktop.js, desktop/sound/): a movie through the relay, and what it finds in it

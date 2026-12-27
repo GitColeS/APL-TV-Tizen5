@@ -39,10 +39,18 @@
     /* (3.6.2, asked on Reddit: "3.6 on my Fire TV, no small one on top") the pages are up to date, the app itself not yet: the
        layout is in the list all the same, and says how to install the new app */
     function overOld() { return TV.ANDROID && !TV.IOS && !overOk() && !!(B && typeof B.mvTop !== "function") && !!(TV.updater && TV.updater.newerApp && TV.updater.newerApp()); }
+    /* (3.8.1, #223) 7: two of the same size, one above the other. On a phone, a foldable or a tablet it follows the screen as it is
+       held (the others turn it sideways): upright, each is as wide as the screen */
+    var STACK = 7;
+    function turnPhone() { if (TV.PHONE && TV.videoTurn) TV.videoTurn(layout !== STACK); }
     // the page's size: 1920 x 1080 on a TV, the whole window on a computer of another shape (TV.player.FULL)
     function rects() {
         var F = TV.player.FULL || [0, 0, 1920, 1080], W = F[2], H = F[3], w = Math.round(W / 2), h = Math.round(H / 2);
         if (layout === 2) return [[0, Math.round(H / 4), w, h], [w, Math.round(H / 4), W - w, h]];
+        if (layout === STACK) {
+            var F2 = TV.PORTRAIT ? TV.safe : { top: 0, bottom: 0 }, room = H - F2.top - F2.bottom, sw = Math.min(W, Math.floor(room / 2 * 16 / 9)), sh2 = Math.round(sw * 9 / 16), sx = Math.round((W - sw) / 2), sy = F2.top + Math.round((room - sh2 * 2) / 2);
+            return [[sx, sy, sw, sh2], [sx, sy + sh2, sw, sh2]];
+        }
         // (3.3) one big tile on the left (three quarters), one small one on the right, their lower edges on one line
         if (layout === PAIR) { var pw = Math.round(W * 3 / 4), ph = Math.round(H * 3 / 4), pt = Math.round((H - ph) / 2), qh = Math.round(H / 4); return [[0, pt, pw, ph], [pw, pt + ph - qh, W - pw, qh]]; }
         if (layout === OVER) { var ow = Math.round(W * 0.3), oh = Math.round(ow * 9 / 16), gap = Math.round(W / 48); return [[0, 0, W, H], [W - ow - gap, H - oh - gap, ow, oh]]; }
@@ -314,7 +322,7 @@
     function setLayout() {
         var n = slots.filter(Boolean).length, before = layout;
         if (layout === 3 && !slots[3]) return false;          // (2.3) one big, two small: kept while it holds them
-        if (layout === PAIR && pairFits()) return false;
+        if ((layout === PAIR || layout === STACK) && pairFits()) return false;
         if (layout === OVER && overFits()) {                  // its small one alone: the whole screen for it
             if (!slots[0] && slots[1]) { slots[0] = slots[1]; slots[1] = null; slots[0].on = false; audio = main = 0; return true; }
             return false;
@@ -329,7 +337,6 @@
         o = o || {};
         if (!root) root = TV.$("mvui");
         TV.osd.close();
-        if (TV.PHONE && TV.videoTurn) TV.videoTurn(true);    // (2.0) sideways on a phone (js/core.js)
         slots = [null, null, null, null];
         (chans || []).slice(0, 4).forEach(function (c, i) { slots[i] = slotOf(c); });
         saved = o.saved >= 0 ? o.saved : -1;
@@ -337,8 +344,9 @@
         main = audio;
         // one channel: the empty tile beside it, to add another
         focus = firstFull(audio) >= 0 ? audio : audio === 0 ? 1 : 0;
-        layout = o.layout === 4 || (o.layout === 3 && !slots[3]) || (o.layout === PAIR && pairFits()) || (o.layout === OVER && overFits()) ? o.layout : 2;
+        layout = o.layout === 4 || (o.layout === 3 && !slots[3]) || ((o.layout === PAIR || o.layout === STACK) && pairFits()) || (o.layout === OVER && overFits()) ? o.layout : 2;
         if (layout === 2) setLayout();
+        turnPhone();                                         // (2.0) sideways on a phone (js/core.js)
         open = true;
         hintUntil = Date.now() + 6000;
         clearTimeout(hintTimer);
@@ -599,6 +607,10 @@
                 focus = to; TV.sound.tick(); draw(); followSoon(); return;
             }
             if (layout === PAIR && (code === K.UP || code === K.DOWN)) { TV.sound.edge(); return; }
+            if (layout === STACK && (code === K.UP || code === K.DOWN || code === K.LEFT || code === K.RIGHT)) {
+                if (code === K.LEFT || code === K.RIGHT || (focus === 1) === (code === K.DOWN)) { TV.sound.edge(); return; }
+                focus = 1 - focus; TV.sound.tick(); draw(); followSoon(); return;
+            }
             // (3.6) the small one is below and on the right of the big one's middle
             if (layout === OVER && (code === K.UP || code === K.DOWN || code === K.LEFT || code === K.RIGHT)) {
                 var small = code === K.DOWN || code === K.RIGHT;
@@ -664,6 +676,7 @@
         slots = [null, null, null, null];
         order.forEach(function (x, j) { slots[j] = x; });
         layout = n;
+        turnPhone();
         audio = Math.max(0, slots.indexOf(heard)); main = n === OVER ? 0 : audio;
         focus = Math.min(first >= 0 ? 0 : focus, rects().length - 1);
         draw(); restartAll();
@@ -671,7 +684,7 @@
     }
     function layoutMenu() {
         var full = slots.filter(Boolean).length;
-        TV.menu(T("Layout"), [[2, T("Two Side by Side")], [PAIR, T("One Big, One Small")], [OVER, T("A Small One on Top")], [3, T("One Big, Two Small")], [4, T("Four Squares")]].filter(function (l) { return l[0] === OVER ? full <= 2 && (overOk() || overOld()) : full <= (l[0] === PAIR ? 2 : l[0]); }).map(function (l) {
+        TV.menu(T("Layout"), [[2, T("Two Side by Side")], [STACK, T("One Above the Other")], [PAIR, T("One Big, One Small")], [OVER, T("A Small One on Top")], [3, T("One Big, Two Small")], [4, T("Four Squares")]].filter(function (l) { return l[0] === OVER ? full <= 2 && (overOk() || overOld()) : full <= (l[0] === PAIR || l[0] === STACK ? 2 : l[0]); }).map(function (l) {
             return { label: l[1], icon: "grid", check: layout === l[0], focus: layout === l[0], run: function () { if (l[0] === OVER && !overOk()) TV.updater.tellApp(true); else if (layout !== l[0]) arrange(l[0], l[0] === 3 || l[0] === PAIR || l[0] === OVER ? audio : -1); } };
         }));
     }

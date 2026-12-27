@@ -4,6 +4,9 @@
    - Where: <Videos>/APL TV Downloads (the person's own videos folder), or the app's data folder when there is none (an
      APL_DOWNLOADS_DIR environment variable puts it elsewhere: the tests). One folder per download, named by its id:
        <id>/video.<ext>, poster.jpg, s0.eng.srt ... and meta.json
+   - (3.8.1, #223) The person can choose another folder in the system's own window (a disk, a USB drive): the video of the next
+     downloads goes right there under its own name ("Big Buck Bunny (2008).mkv"), for any other player; the poster, the subtitles
+     and meta.json stay in the folder above. A drive that is not plugged in keeps its downloads in the list.
    - Nothing a page gives is trusted: the id is checked (letters and digits), the extension and the names of the small files are
      checked, the address must be http or https. No path ever comes from the page; each is made here.
    - The original file, Range to go on where a cut stopped it, its size checked at the end; one file at a time.
@@ -14,7 +17,13 @@ const fs = require("fs"), path = require("path"), http = require("http"), https 
 const ID = /^[a-z0-9]{4,40}$/, NAME = /^[a-z0-9][a-z0-9._-]{0,40}$/;
 const EXT = ["mkv", "mp4", "m4v", "avi", "mov", "ts", "webm", "wmv", "mpg", "mpeg", "flv", "ogv", "3gp"];
 
-module.exports = function (app, ipcMain, getWin) {
+// a title as the name of a file, on every disk (Windows and USB drives refuse these signs, and a name that ends with a dot)
+function fileName(s) {
+    s = String(s || "").normalize("NFC").replace(/[\u0000-\u001f\u007f<>:"\/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110).replace(/^\.+|[. ]+$/g, "");
+    return /^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(s) ? s + "_" : s;
+}
+
+module.exports = function (app, ipcMain, getWin, dialog) {
     let root = null;
     const items = new Map();           // id -> { id, url, ext, size, got, total, state, err, extras, dir, req, stop }
     let busy = false, allowMobile = false;
@@ -29,6 +38,36 @@ module.exports = function (app, ipcMain, getWin) {
         return root;
     }
     function dirOf(id) { return path.join(base(), id); }
+    // the folder chosen, or "" (kept in the app's own folder)
+    let chosen = null;
+    const placeFile = () => path.join(app.getPath("userData"), "downloads-folder.json");
+    function place() {
+        if (chosen === null) { try { chosen = String(JSON.parse(fs.readFileSync(placeFile(), "utf8")).dir || ""); } catch (e) { chosen = ""; } }
+        return chosen;
+    }
+    function setPlace(dir) { chosen = dir; try { fs.writeFileSync(placeFile(), JSON.stringify({ dir })); } catch (e) { /* until the app closes */ } }
+    function isDir(d) { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } }
+    function placeNow() { const d = place(); return { name: d ? path.basename(d) || d : "", path: d, here: !d || isDir(d) }; }
+    // where the video of a download is: in the folder chosen under its own name, or beside the poster
+    function videoOf(it) { return it.file || path.join(it.dir, "video." + it.ext); }
+    function freeName(dir, name, ext) {
+        const used = new Set(Array.from(items.values()).map((x) => String(x.file || "").toLowerCase()));
+        for (let n = 1; n < 1000; n++) {
+            const f = path.join(dir, name + (n > 1 ? " (" + n + ")" : "") + "." + ext);
+            if (!fs.existsSync(f) && !fs.existsSync(f + ".part") && !used.has(f.toLowerCase())) return f;
+        }
+        return "";
+    }
+    /* a video of the folder chosen, looked for again: "away" (its drive is not plugged in: it stays in the list and plays from the
+       server), "lost" (moved or deleted there) */
+    function look(it) {
+        if (!it.file || (it.state !== "done" && it.err !== "lost")) return;
+        const was = it.state + it.err;
+        if (fs.existsSync(it.file)) { it.state = "done"; it.err = ""; }
+        else if (!isDir(path.dirname(it.file))) { it.state = "done"; it.err = "away"; }
+        else { it.state = "error"; it.err = "lost"; }
+        if (it.state + it.err !== was) meta(it);
+    }
     function send(it) {
         const w = getWin(); if (!w || w.isDestroyed()) return;
         try { w.webContents.send("apl:dl", pub(it)); } catch (e) { /* the window is closing */ }
@@ -37,7 +76,8 @@ module.exports = function (app, ipcMain, getWin) {
         const o = { id: it.id, state: it.state, got: it.got, total: it.total, err: it.err };
         if (full || it.state === "done") {
             o.dir = pathToFileURL(it.dir).href + "/";
-            if (it.state === "done") o.video = pathToFileURL(path.join(it.dir, "video." + it.ext)).href;
+            if (it.state === "done") o.video = it.err === "away" ? "" : pathToFileURL(videoOf(it)).href;
+            if (it.file) o.out = true;
             const p = path.join(it.dir, "poster.jpg");
             try { if (fs.statSync(p).size > 0) o.poster = pathToFileURL(p).href; } catch (e) { /* no poster */ }
         }
@@ -45,7 +85,7 @@ module.exports = function (app, ipcMain, getWin) {
     }
     function meta(it) {
         try {
-            const m = { ext: it.ext, size: it.size, got: it.got, total: it.total, state: it.state, err: it.err, extras: it.extras.map((x) => ({ name: x.name, url: "" })) };
+            const m = { ext: it.ext, size: it.size, got: it.got, total: it.total, state: it.state, err: it.err, file: it.file || undefined, name: it.name || undefined, extras: it.extras.map((x) => ({ name: x.name, url: "" })) };
             const tmp = path.join(it.dir, "meta.json.tmp");
             fs.writeFileSync(tmp, JSON.stringify(m));
             fs.renameSync(tmp, path.join(it.dir, "meta.json"));
@@ -61,8 +101,11 @@ module.exports = function (app, ipcMain, getWin) {
                 const m = JSON.parse(fs.readFileSync(path.join(dir, "meta.json"), "utf8"));
                 const it = { id, url: "", ext: EXT.includes(m.ext) ? m.ext : "mkv", size: +m.size || 0, got: +m.got || 0, total: +m.total || 0, state: String(m.state || "paused"), err: String(m.err || ""), extras: Array.isArray(m.extras) ? m.extras.filter((x) => x && NAME.test(String(x.name))) : [], dir, stop: false, req: null };
                 if (!["done", "paused", "error"].includes(it.state)) { it.state = "paused"; it.err = "stopped"; }      // the app was closed while it went on
-                const part = path.join(dir, "video." + it.ext + ".part");
-                if (it.state === "done" && !fs.existsSync(path.join(dir, "video." + it.ext))) { it.state = "error"; it.err = "gone"; }
+                it.name = fileName(m.name) || id;
+                if (typeof m.file === "string" && path.isAbsolute(m.file)) it.file = m.file;
+                const part = videoOf(it) + ".part";
+                if (it.file) look(it);
+                else if (it.state === "done" && !fs.existsSync(videoOf(it))) { it.state = "error"; it.err = "gone"; }
                 if (it.state !== "done") { try { it.got = fs.statSync(part).size; } catch (e) { it.got = 0; } }
                 items.set(id, it);
             } catch (e) { /* not ours: left alone */ }
@@ -105,15 +148,23 @@ module.exports = function (app, ipcMain, getWin) {
         })), Promise.resolve());
     }
 
+    /* why it could not be written. A USB drive in FAT32 takes files up to 4 GB: Windows says "no room" for it, with plenty left */
+    function wrote(it, e) {
+        const c = e && e.code, big = it.got >= 4294967295 - 1048576 && it.total > 4294967295;
+        if (it.file && !isDir(path.dirname(it.file))) return "away";
+        return c === "EFBIG" || (big && (c === "ENOSPC" || c === "EINVAL")) ? "big" : c === "ENOSPC" ? "space" : "other";
+    }
+
     /* turn: the number of this start. A pause, a resume or a new start changes it, and what an older one still had to do (a try
        again planned in a few seconds, an answer on its way) is dropped: two never write in the same file */
     function transfer(it, attempt, turn, hops) {
         const old = () => it.stop || it.turn !== turn;
         hops = hops || 0;
         if (old()) return;
-        const part = path.join(it.dir, "video." + it.ext + ".part"), fin = path.join(it.dir, "video." + it.ext);
+        const fin = videoOf(it), part = fin + ".part";
+        if (it.file && !isDir(path.dirname(fin))) return fail(it, "away");
         let have = 0; try { have = fs.statSync(part).size; } catch (e) { have = 0; }
-        if (it.size > 0 && it.size - have > 0 && freeBytes(it.dir) < it.size - have + 20 * 1048576) return fail(it, "space");
+        if (it.size > 0 && it.size - have > 0 && freeBytes(path.dirname(fin)) < it.size - have + 20 * 1048576) return fail(it, "space");
         let finished = false;
         const retry = () => {
             if (finished || old()) return; finished = true;
@@ -160,7 +211,7 @@ module.exports = function (app, ipcMain, getWin) {
             });
             res.pipe(out);
             res.on("error", () => { out.destroy(); retry(); });
-            out.on("error", (e) => { if (finished || old()) return; finished = true; res.destroy(); fail(it, e && e.code === "ENOSPC" ? "space" : "other"); });
+            out.on("error", (e) => { if (finished || old()) return; finished = true; res.destroy(); fail(it, wrote(it, e)); });
             res.on("aborted", () => { out.destroy(); retry(); });
             out.on("finish", () => {
                 if (finished || old()) return;
@@ -192,6 +243,11 @@ module.exports = function (app, ipcMain, getWin) {
         if (!ID.test(id) || !okUrl(url)) return "bad";
         if (items.has(id)) return "ok";
         const it = { id, url, ext, size: Math.max(0, +o.size || 0), got: 0, total: Math.max(0, +o.size || 0), state: "queued", err: "", extras: [], dir: dirOf(id), stop: false, req: null };
+        it.name = fileName(o.name) || id;
+        if (place()) {
+            if (!placeNow().here) return "away";
+            it.file = freeName(place(), it.name, ext);
+        }
         try { fs.mkdirSync(it.dir, { recursive: true }); } catch (e2) { return "disk"; }
         (Array.isArray(o.extras) ? o.extras : []).slice(0, 12).forEach((x) => {
             if (x && NAME.test(String(x.name)) && !/\.\./.test(x.name) && !/^(meta|video)/.test(x.name) && okUrl(String(x.url))) it.extras.push({ name: String(x.name), _url: String(x.url) });
@@ -208,20 +264,44 @@ module.exports = function (app, ipcMain, getWin) {
         const it = items.get(String(id)); if (!it || it.state === "done") return;
         if (typeof url === "string" && okUrl(url)) it.url = url;
         if (it.state === "downloading" || it.state === "queued") return;
+        if (it.err === "lost") it.got = 0;                                  // deleted there: from the start again
+        // no room, a drive out, one that takes no large file: another folder was chosen since, it goes there
+        if (["away", "big", "space", "lost"].includes(it.err) && (it.file ? path.dirname(it.file) : "") !== place() && placeNow().here) {
+            try { fs.unlinkSync(videoOf(it) + ".part"); } catch (e2) { /* none */ }
+            it.file = place() ? freeName(place(), it.name || it.id, it.ext) : ""; it.got = 0;
+        }
         it.stop = false; it.state = "queued"; it.err = ""; meta(it); send(it); pump();
     });
-    const drop = (id) => {
+    // keep: out of the list, and a finished video of the person's own folder stays where it is
+    const drop = (id, keep) => {
         const it = items.get(String(id)); if (!it) return;
         it.turn = (it.turn || 0) + 1; it.stop = true; if (it.req) it.req.destroy(); items.delete(it.id);
         try { fs.rmSync(it.dir, { recursive: true, force: true }); } catch (e) { /* in use: removed at the next start */ }
+        if (it.file) [keep && it.state === "done" ? "" : it.file, it.file + ".part"].filter(Boolean).forEach((f) => { try { fs.unlinkSync(f); } catch (e) { /* none, or its drive is not there */ } });
         if (it.state === "downloading") { busy = false; pump(); }
     };
     ipcMain.handle("apl:dl-cancel", (e, id) => drop(id));
     ipcMain.handle("apl:dl-remove", (e, id) => drop(id));
-    ipcMain.handle("apl:dl-list", () => Array.from(items.values()).map((it) => pub(it, true)));
+    ipcMain.handle("apl:dl-forget", (e, id) => drop(id, true));
+    ipcMain.handle("apl:dl-list", () => Array.from(items.values()).map((it) => { look(it); return pub(it, true); }));
+    ipcMain.handle("apl:dl-place", () => placeNow());
+    ipcMain.handle("apl:dl-pick", async () => {
+        if (!dialog) return null;
+        const w = getWin(), opts = { properties: ["openDirectory", "createDirectory", "dontAddToRecent"] };
+        if (place() && placeNow().here) opts.defaultPath = place();
+        const r = await (w ? dialog.showOpenDialog(w, opts) : dialog.showOpenDialog(opts)), dir = r && !r.canceled && r.filePaths && r.filePaths[0];
+        if (!dir) return null;
+        // written in it at once: a disk that only reads (a DVD, a locked card) is said now, not in the middle of a film
+        const t = path.join(dir, ".apl-tv-" + process.pid + ".tmp");
+        try { fs.writeFileSync(t, "x"); fs.unlinkSync(t); } catch (e) { return { error: "write" }; }
+        setPlace(dir);
+        return placeNow();
+    });
+    ipcMain.handle("apl:dl-inside", () => { setPlace(""); return placeNow(); });
     ipcMain.handle("apl:dl-space", () => {
-        try { const s = fs.statfsSync(base()); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return {}; }
+        try { const s = fs.statfsSync(place() && placeNow().here ? place() : base()); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return {}; }
     });
     load();
-    return { root: base };                 // (3.0) desktop/sound/relay.js reads its videos
+    // (3.0) desktop/sound/relay.js reads its videos; (3.8.1) and the ones of a folder chosen: only a file that is in this list
+    return { root: base, has: (p) => Array.from(items.values()).some((it) => { try { return !!it.file && it.state === "done" && fs.realpathSync(it.file) === p; } catch (e) { return false; } }) };
 };

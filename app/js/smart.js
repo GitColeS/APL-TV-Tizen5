@@ -28,7 +28,12 @@
     // "##### FRANCE #####", "✦●✦| GENERAL FHD |✦●✦", "UK| ✦●✦ KIDS ✦●✦": a title between rows of signs, not a channel
     var SEPARATOR = /^[\s#=*\-_~•●◆★☆▶►|.✦✧✪✶❖◇◈♦■□▪━═─]{3,}.*[#=*\-_~•●◆★☆◀◄|.✦✧✪✶❖◇◈♦■□▪━═─]{3,}\s*$|^[#=*\-_~]{4,}/;
     var DECOR = /[★☆●◆■□▶►◀◄♦♥♠♣✪✦✧⭐🔥⚽🎬📺🎥🇫🇷]|[☀-➿]|[\ud83c-\ud83e][\udc00-\udfff]/g;
-    var QUALITY = /\b(UHD|4K|2160P?|FHD|1080P?|HD|720P?|SD|576P?|480P?|HEVC|H\.?265|H\.?264|HDR|50FPS|60FPS|LOW|HQ|RAW|BACKUP)\b/gi;
+    var QUALITY = /\b(UHD|4K|2160P?|FHD|1080P?|HD|720P?|SD|576P?|480P?|HEVC|H\.?265|H\.?264|HDR|50FPS|60FPS|LOW|HQ|RAW|BACKUP)\b(?:\+(?!\w))?/gi;              // (3.8.1) "FHD+" whole; "HD+1" keeps its +1, the channel an hour later
+    /* (3.8.1, Knikt/APL-TV#247, thanks yoannbertheau89100-lgtm) What else a provider adds to a version of a channel: "CANAL+
+       SPORT HD BKP", "FHD+ (Resolution Exclusive)", "BOX OFFICE DOLBY FHD". One channel with the others (its key); its name
+       keeps the words, for who shows every version */
+    var SPARE = /\b(?:BKP|BCKP|BKUP|BACK-?UP)\b/i;
+    var VERSION = /\b(?:BKP|BCKP|BKUP|BACK-?UP|LQ|DOLBY(?: (?:AUDIO|VISION|ATMOS|DIGITAL))?(?: PLUS)?)\b\+?|[\[(] ?(?:(?:RESOLUTION|EXCLUSIVE|EXCLUSIF|QUALITY|BITRATE|HIGH|LOW|MAX) ?)+[\])]/gi;
 
     var PRIMARY = { fr: ["FR", "FRA", "FRANCE"], it: ["IT", "ITA", "ITALIA", "ITALY"], pt: TV.langKey === "pt-pt" ? ["PT", "POR", "PORTUGAL"] : ["BR", "BRA", "BRASIL", "BRAZIL"], de: ["DE", "GER", "DEU", "DEUTSCHLAND", "GERMANY"], tr: ["TR", "TUR", "TURKIYE", "TURKEY"], en: ["UK", "GB", "US", "USA", "EN", "ENG"] };
     /* "SOUTH AFRICA" -> "South Africa"; short words (TV, HD, TNT, C+) stay as they are */
@@ -203,10 +208,25 @@
                 q = /UHD|4K|2160/.test(v) ? "4K" : /FHD|1080/.test(v) ? "FHD" : /HD|720/.test(v) ? "HD" : "SD";
             }
             var base = cleanSpaces(s.replace(QUALITY, " ").replace(/[\[\(]\s*[\]\)]/g, " "));
-            var key = base.toLowerCase().replace(/[^a-z0-9À-ɏ+]+/g, "").replace(/\+/g, "plus");
+            function flat(x) { return x.toLowerCase().replace(/[^a-z0-9À-ɏ+]+/g, "").replace(/\+/g, "plus"); }
+            var key = flat(base.replace(VERSION, " ")) || flat(base) || flat(s);          // (a channel called "HD+" or "4K": its whole name)
             return { name: base || s || name, quality: q, key: (t.lang || "") + ":" + key, tag: t.tag, lang: t.lang };
         },
         qualityRank: function (q) { return { "4K": 4, FHD: 3, HD: 2, SD: 1 }[q] || 0; },
+        /* (3.8.1, #247) To sort the versions of a channel: the best quality this screen plays first; of one quality, the plain
+           one, then "FHD+ (Exclusive)" or "DOLBY FHD", then the spare copy ("FHD BKP"). The names are read for two of one quality only */
+        versionOrder: function (uhd) {
+            var S = this;
+            function rank(c) { var n = S.qualityRank(c.q); return n === 4 && !uhd ? 1.5 : n; }      // 4K first only where it plays
+            function extra(c) { var s = plain(c.raw || c.cname || c.name); VERSION.lastIndex = 0; return SPARE.test(s) ? 2 : VERSION.test(s) ? 1 : 0; }
+            return function (a, b) { return rank(b) - rank(a) || extra(a) - extra(b); };
+        },
+        // a list saved by an APL TV from before 3.8.1: this channel's key made again, when its name has one of these words
+        rekey: function (c) {
+            var s = c.raw || c.name || "";
+            VERSION.lastIndex = 0;
+            if (/D\+/i.test(s) || /K\+/i.test(s) || VERSION.test(s)) { var i = this.channel(s); c.key = i.key; if (c.raw) c.name = i.name; }
+        },
 
         /* "FR - Avatar (2009) [MULTI] 4K" -> { title: "Avatar", year: 2009 } */
         title: function (name) {

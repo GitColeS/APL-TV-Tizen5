@@ -19,7 +19,10 @@
     var SF = { home: "house.fill", live: "play.tv.fill", guide: "calendar", sports: "sportscourt.fill", movies: "film.fill", series: "play.square.stack.fill", podcasts: "antenna.radiowaves.left.and.right", search: "magnifyingglass", settings: "gearshape.fill" };
     var last = "", queued = false, drawn = false, covered = false;
 
-    function wanted() { var g = TV.pref("glass"); return TV.PORTRAIT && g !== "solid" && g !== "frosted"; }
+    /* (3.8.1) four tabs beside Search, what iOS's bar has room for on a phone held upright: with more of them (a media server's),
+       its bubble lay over the next tab's name. The page's own bar then, which shares its room between any number */
+    function tabsIn(cap) { return Array.prototype.filter.call(cap ? cap.querySelectorAll(".tab") : [], function (e) { return !e.classList.contains("tab--off"); }); }
+    function wanted() { var g = TV.pref("glass"); return TV.PORTRAIT && g !== "solid" && g !== "frosted" && tabsIn(document.querySelector("#tabs .tabs__glass")).length < 5; }
     function box(e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(function (v) { return Math.round(v * 10) / 10; }); }
     // there, and nothing of the page over it (a menu, a dialog, a title's page, the player)
     function seen(e) {
@@ -39,7 +42,9 @@
         if (!wanted()) return o;
         nav = TV.$("tabs"); cap = nav && nav.querySelector(".tabs__glass"); se = nav && nav.querySelector(".tab--search");
         if (cap && nav.classList.contains("is-split") && seen(cap)) {
-            tabs = Array.prototype.filter.call(cap.querySelectorAll(".tab"), function (e) { return !e.classList.contains("tab--off"); });
+            tabs = tabsIn(cap);
+            // (3.8.1) sideways: the middle of the bar and Search, where the page has put its own (css/tv2.css .is-wide #tabs)
+            if (TV.WIDE) { b = nav.getBoundingClientRect(); o.mid = Math.round(b.left + b.width / 2); }
             o.items = tabs.map(function (e) { var id = e.getAttribute("data-id") || ""; return { id: id, t: (e.querySelector(".tab__name") || {}).textContent || "", sf: SF[id] || "server.rack" }; });
             o.on = true; o.mini = false; o.sel = TV.shell.barSel();
             if (se && se.offsetWidth) { o.search = box(se); o.items.push({ id: "search", t: (se.querySelector(".tab__name") || {}).textContent || "", sf: SF.search }); }

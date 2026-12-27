@@ -343,6 +343,9 @@ html.has-tx .has-grid .lcard__p { font-size: calc(23px * var(--tx, 1)); }
 html.has-tx .has-grid .lcard:not(.has-prog) .lcard__t { font-size: calc(22px * var(--tx, 1)); }
 html.has-tx .catcol__t { font-size: calc(23px * var(--tx, 1)); }
 html.has-tx .catcol .is-long .catcol__t { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .has-list .lv__cards.is-down .lcard__t { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx .has-list .lv__cards.is-down .lcard__p { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .has-list .lv__desc { font-size: calc(21px * var(--tx, 1)); }
 html.has-tx .pv__sub { font-size: calc(24px * var(--tx, 1)); }
 html.has-tx .pz__plot { font-size: calc(25px * var(--tx, 1)); }
 html.has-tx .srow.is-long .srow__label { font-size: calc(23px * var(--tx, 1)); }
@@ -376,4 +379,5 @@ html.has-tx.is-portrait .osd:not(.osd--vod) .osd__next { font-size: calc(20px * 
 html.has-tx .give__m { font-size: calc(28px * var(--tx, 1)); }
 html.has-tx.is-portrait .give__m { font-size: calc(30px * var(--tx, 1)); }
 html.has-tx.is-wide .give__m { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .view--guide.is-gxl.is-compact.is-compact .grow__name { font-size: calc(22px * var(--tx, 1)); }
 /* ---- end of the generated spacing ---- */

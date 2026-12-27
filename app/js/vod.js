@@ -162,8 +162,17 @@
     /* (3.1, #198) The ratings of a list sorted by IMDb that are not known yet, asked in the background; draw() each time some
        came, once the remote is still (alive(): that list is still the one shown) */
     function rateSoon(key, list, id, alive, draw) {
-        var how = sortOf(key), job = null;
-        if ((how !== "imdb" && how !== "imdblow") || id === "top" || id === "trend" || !TV.meta.imdbFill) return;
+        var how = sortOf(key), job = null, all;
+        if (!TV.meta.imdbFill) return;
+        // (3.8.1) the Top 100, in IMDb's order whatever the sort (js/data.js byRating): in one go, once every rating is there
+        if (id === "top") {
+            all = TV.data.topAll(key);
+            TV.meta.imdbFill(all, alive, function () {
+                TV.uncalm(job); job = TV.calm(function () { if (alive()) draw(); }, all.every(TV.meta.imdbKnown) ? 600 : 4000);          // (one may never come: no network)
+            });
+            return;
+        }
+        if ((how !== "imdb" && how !== "imdblow") || id === "trend") return;
         function here() { var h = sortOf(key); return (h === "imdb" || h === "imdblow") && alive(); }
         var n = TV.meta.imdbFill(list, here, function () { TV.uncalm(job); job = TV.calm(function () { if (here()) draw(); }, 1200); });
         if (n > 20) TV.toast(T("Finding the IMDb ratings: the order completes itself in a moment."));
@@ -226,6 +235,13 @@
         TV.detail.open(pool[Math.floor(Math.random() * pool.length)]);
     }
 
+    // Top 100: the rank on the cover, the first of its marks (3.8.1: it lay over 4K and the language)
+    function ranked(card, n) {
+        var no = el("b", "card__no" + (n < 4 ? " is-p" + n : ""), String(n)), tags = card.querySelector(".card__tags");
+        if (!tags) { card.querySelector(".card__art").appendChild(no); return; }
+        tags.classList.remove("has-new");                          // (the IMDb mark has its corner back: "New Episode" is under the rank)
+        tags.insertBefore(no, tags.firstChild);
+    }
     function make(kind, viewId) {
         var root, chipsEl, chipStrip, gridClip, countEl, infoEl, grid, chips = [], chipEls = [], chipIndex = 0, chipScroll = 0, zone = "grid", visible = false, catId = null, loadTimer = null, dirty = true, lens = false, lensEl = null;
         var genreList = null, coverStale = false, showInfo = null;
@@ -263,7 +279,7 @@
                         if (s) { s.textContent = said; s.className += " is-cal" + (f.isNew ? " is-new" : ""); }
                         return p;
                     }
-                    var c = TV.card.title(it); if (catId === "top") c.querySelector(".card__art").appendChild(el("b", "card__no" + (i < 3 ? " is-p" + (i + 1) : ""), String(i + 1))); return c; } });
+                    var c = TV.card.title(it); if (catId === "top") ranked(c, i + 1); return c; } });
         }
         var bgFor = TV.debounce(function (it) {
             return;                                     // fixed backdrop in the grid: smoother on the screen

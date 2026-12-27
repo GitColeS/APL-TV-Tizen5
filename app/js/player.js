@@ -538,6 +538,9 @@
        start right after another one said "your provider still counts the video you just left" and tried for five
        minutes, when another channel played at once (an iPhone: its every network error looks like a refusal) */
     var LEFT_DELAYS = [3000, 7000, 15000, 25000, 30000, 40000];
+    /* (3.8.1) A channel that doesn't start right after another one of the same server, on an account for one screen (opts.one,
+       js/live.js) or refused outright: the provider still counts the one just left, for some seconds */
+    var COUNTED_DELAYS = [2000, 4000, 6000, 10000, 15000];
     var left = null;                                           // { host, at }: the last video that played, when it was closed
     function hostOf(u) { var m = /^https?:\/\/([^\/?#]+)/i.exec(String(u || "")); return m ? m[1].toLowerCase() : ""; }
     function noteLeft() { var lu = cur && (cur.opts && cur.opts._mk ? cur.opts._mk.url : cur.url); if (cur && started && !cur.failed && hostOf(lu)) left = { host: hostOf(lu), at: Date.now(), live: !!(cur.opts && cur.opts.live) }; }
@@ -697,7 +700,9 @@
         // another address is waiting for this video (a replay's other format): given up at once, the other one is tried
         if (c.opts && c.opts.quickFail) { TV.log("not playing (" + why + "): its other address next"); fail(why); return; }
         // (3.1) a file of this device (js/folders.js): no provider counts it, and the device is asked first whether it is still there
-        var own = /^media:[^:]+:fd:/.test(c.opts && c.opts._via || ""), held = !own && refusedConn(why) && !(c.opts && c.opts.live) && justLeft(c.url), list = held ? LEFT_DELAYS : !own && refusedConn(why) ? BUSY_DELAYS : DELAYS;
+        var own = /^media:[^:]+:fd:/.test(c.opts && c.opts._via || ""), held = !own && refusedConn(why) && !(c.opts && c.opts.live) && justLeft(c.url), list;
+        c.counted = !own && !!(c.opts && c.opts.live) && !c.opts.waited && !started && (refusedConn(why) || !!c.opts.one) && !!left && left.host === hostOf(c.url) && Date.now() - left.at < 60000;
+        list = held ? LEFT_DELAYS : c.counted ? COUNTED_DELAYS : !own && refusedConn(why) ? BUSY_DELAYS : DELAYS;
         if (attempts >= list.length) { TV.log("giving up after " + attempts + " reconnections (" + why + ")"); fail(held ? "held " + why : why); return; }
         if (held && !c.heldSaid) {
             c.heldSaid = true;
@@ -792,7 +797,8 @@
     /* Streams found to be 4K once are opened in 4K mode next time (a short fingerprint, never the address) */
     function fp(url) { var h = 0, s = String(url); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
     function knownUhd(url) { return !!(TV.load("uhd", {}) || {})[fp(url)]; }
-    function rememberUhd(url) { var m = TV.load("uhd", {}) || {}, k = Object.keys(m); if (k.length > 400) delete m[k[0]]; m[fp(url)] = 1; TV.save("uhd", m); }
+    /* (3.8.1) a kept part of a channel (its time is in the address, new at each press) is not remembered: 400 presses pushed the channels out */
+    function rememberUhd(url) { if (/^http:\/\/127\.0\.0\.1:\d+\/ts\//.test(url)) return; var m = TV.load("uhd", {}) || {}, k = Object.keys(m); if (k.length > 400) delete m[k[0]]; m[fp(url)] = 1; TV.save("uhd", m); }
     /* And the ones Samsung's player refused in 4K mode ("prepare failed InvalidAccessError" five times, #27: M6 and
        France 2, named 4K, on a UA50AU7000) but played without it: opened without it next time */
     function knownNoUhd(url) { return !!(TV.load("noUhd", {}) || {})[fp(url)]; }
@@ -1731,6 +1737,9 @@
     }
 
     /* The video plane under the page: setting the window does not restart the stream */
+    /* (3.8.1) not started, and the provider may still count the channel just left (COUNTED_DELAYS): waited out, this channel
+       is not at fault (js/live.js) */
+    function stillCounted() { return !!(cur && cur.counted); }
     function setRect(r) { if (cur) cur.opts.rect = r; place(r); }
     /* (3.0) js/matchview.js: the picture small beside the match. While it is held there, whatever opens the channel again (a
        zap, a pause, another server) goes to that place too; null: back where the page wants it */
@@ -1819,7 +1828,7 @@
         }
     });
 
-    TV.player = {
+    TV.player = { stillCounted: stillCounted, known4k: knownUhd,
         hop: hop, looksHop: function (u) { return !!AV0 && (TV.TIZEN || TV.ANDROID) && looksHop(u); },          // (3.0) js/instant.js
         play: play, stop: stop, state: state, pause: pause, resume: resume, toggle: toggle, position: position, duration: duration, seekTo: seekTo,
         // (2.5) js/phonesubs.js: the picture's time (ms) asked now, not the last one the player told

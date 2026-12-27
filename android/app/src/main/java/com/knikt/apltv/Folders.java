@@ -204,7 +204,8 @@ final class Folders {
         synchronized (this) { all().remove(f); save(); }
         synchronized (books) { books.remove(id); }
         bookFile(id).delete();
-        try { cr.releasePersistableUriPermission(f.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { }
+        // (3.8.1) the same folder may be the one of the downloads: Android keeps lending it then
+        if (!Downloads.get(ctx).uses(f.uri)) try { cr.releasePersistableUriPermission(f.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { }
         return true;
     }
 

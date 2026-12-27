@@ -592,6 +592,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String dlList() { return Downloads.get(MainActivity.this).list(); }
         @JavascriptInterface public String dlSpace() { return Downloads.get(MainActivity.this).space(); }
         @JavascriptInterface public String dlNet() { return Downloads.get(MainActivity.this).net(); }
+        /* (3.8.1, #223) the folder they go to: the app's own, or one chosen in Android's window (the phone, a microSD card, a USB drive) */
+        @JavascriptInterface public String dlPlace() { return folderWindow() == null ? "" : Downloads.get(MainActivity.this).place(); }
+        @JavascriptInterface public void dlForget(String id) { Downloads.get(MainActivity.this).forget(id); }
+        @JavascriptInterface public String dlInside() { return Downloads.get(MainActivity.this).inside(); }
+        @JavascriptInterface public void dlPick() {
+            Intent i = folderWindow();
+            if (i == null) { pageEvent("dlplace", "{\"error\":\"none\"}"); return; }
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            runOnUiThread(() -> { try { startActivityForResult(i, REQ_DOWNLOADS); } catch (Exception e) { pageEvent("dlplace", "{\"error\":\"none\"}"); } });
+        }
         @JavascriptInterface public void dlMobile(boolean on) { Downloads.get(MainActivity.this).mobile(on); }
         /* (2.0) a phone or a tablet: a touch screen and not a TV (js/touch.js) */
         @JavascriptInterface public boolean touchScreen() { return isTouchDevice(); }
@@ -880,6 +890,16 @@ public class MainActivity extends Activity {
                 immersive();
             });
         }
+        /* (3.8.1) A video sideways because the phone was turned (js/live.js): the same page, and the phone free to turn
+           upright again, which closes it */
+        @JavascriptInterface public void landscapeFree(boolean on) {
+            if (!touch) return;
+            videoLand = on;
+            runOnUiThread(() -> {
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+                immersive();
+            });
+        }
         /* (2.0, 08/12) A phone held sideways gets the phone's own layout, as an iPhone does (js/core.js fitPhone): the
            page asks whether a video has the screen (it is laid out for the TV's 1920 then), and the screen's density, to
            know the screen's size in dp (a phone's short side is under 600 dp, a tablet's is not). Before, sideways was
@@ -951,7 +971,7 @@ public class MainActivity extends Activity {
     }
     /* (2.4, #96) back from another player (Bridge.openExternal): where it stopped, in ms. MX Player and Just Player say
        "position" and "end_by", VLC "extra_position" and "extra_duration" */
-    static final int REQ_EXTERNAL = 4096, REQ_VOICE = 4097, REQ_FOLDER = 4098;
+    static final int REQ_EXTERNAL = 4096, REQ_VOICE = 4097, REQ_FOLDER = 4098, REQ_DOWNLOADS = 4099;
     // (2.4.2, #150) what Search's microphone asks Android: free speech, in the app's language, one answer
     Intent voiceIntent(String lang, String prompt) {
         Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -981,6 +1001,12 @@ public class MainActivity extends Activity {
             final android.net.Uri u = res == RESULT_OK && data != null ? data.getData() : null;
             if (u == null) { pageEvent("folder", "null"); return; }
             new Thread(() -> { String j; try { j = helper.folders().add(u); } catch (Exception e) { j = "{\"error\":\"open\"}"; } pageEvent("folder", j); }, "apl-folder").start();
+            return;
+        }
+        if (req == REQ_DOWNLOADS) {
+            final android.net.Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+            if (u == null) { pageEvent("dlplace", "null"); return; }
+            new Thread(() -> pageEvent("dlplace", Downloads.get(this).choose(u)), "apl-dl-folder").start();
             return;
         }
         if (req == REQ_VOICE) {

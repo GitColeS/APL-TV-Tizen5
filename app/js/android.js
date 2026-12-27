@@ -66,6 +66,7 @@
             case "voice": if (global.TV && TV.mic) TV.mic.fromAndroid(a); break;       // (2.4.2, #150) MainActivity.voiceSearch's words
             case "dl": if (global.TV && TV.downloads) TV.downloads.onNative(a); break;                 // (2.5) Downloads.java: a download's state and progress
             case "folder": if (global.TV && TV.folders) TV.folders.onNative(a); break;                 // (3.1) Folders.java: the folder chosen
+            case "dlplace": if (global.TV && TV.downloads) TV.downloads.placed(a); break;              // (3.8.1) the downloads' folder chosen
             case "seeked": var cb = seekCbs[a]; delete seekCbs[a]; if (cb) { clearTimeout(cb.t); if (cb.ok) cb.ok(); } break;
         }
     };

@@ -5,10 +5,11 @@ const relay = require("./relay.js");
 
 module.exports = function (app, ipcMain, getWin, folder, getter) {
     let R = null;
-    // a downloaded video, and nothing else of the disk: a file right in a folder of the Downloads folder
+    // a downloaded video, and nothing else of the disk: a file right in a folder of the Downloads folder, or one of its list elsewhere
     function local(url) {
         try {
-            const p = fs.realpathSync(fileURLToPath(url)), root = fs.realpathSync(folder());
+            const p = fs.realpathSync(fileURLToPath(url)), root = fs.realpathSync(folder().root());
+            if (folder().has(p)) return p;                                     // (3.8.1) a download in the folder the person chose
             return path.dirname(path.dirname(p)) === root && /^video\.[a-z0-9]{2,4}$/.test(path.basename(p)) ? p : "";
         } catch (e) { return ""; }
     }

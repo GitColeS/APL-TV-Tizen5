@@ -138,9 +138,9 @@ function createWindow() {
 
 // (2.5) Downloads (js/downloads.js): the files of the person's own media server kept on this computer (desktop/downloads.js)
 let downloads = null;
-try { downloads = require("./downloads.js")(app, ipcMain, () => win); } catch (e) { console.error("downloads: " + (e && e.stack || e)); }
+try { downloads = require("./downloads.js")(app, ipcMain, () => win, dialog); } catch (e) { console.error("downloads: " + (e && e.stack || e)); }
 // (3.0, #96, #122) Dolby Digital in movies, which Chromium can't decode (desktop/sound/)
-try { require("./sound/main.js")(app, ipcMain, () => win, () => downloads.root(), () => certs && certs.get); } catch (e) {
+try { require("./sound/main.js")(app, ipcMain, () => win, () => downloads, () => certs && certs.get); } catch (e) {
     console.error("sound: " + (e && e.stack || e));
     ipcMain.on("apl:sound-open", (x) => { x.returnValue = null; });      // (the page waits for this answer: no, then the film's own way)
 }

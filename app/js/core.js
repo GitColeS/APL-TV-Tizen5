@@ -235,7 +235,10 @@
         fitPhone();
         /* (Android 08/12) a video sideways (js/osd.js, multiview, a match's video): the app turns the screen and says so
            (videoStage); a phone already sideways does not turn, so the page is laid out again at once */
-        TV.videoTurn = function (on) {
+        /* (3.8.1) free: sideways because the phone was turned: turned upright again, the page follows (js/live.js), so the
+           screen is not held sideways (landscapeFree: an app from 3.8.1) */
+        TV.turnsFree = function () { var A = global.APLAndroid; return !TV.WEB && !!A && typeof A.landscapeFree === "function"; };
+        TV.videoTurn = function (on, free) {
             var A = global.APLAndroid;
             /* (2.3) a browser: the whole screen and sideways where the browser lets a page ask (Android's Chrome); on an
                iPhone, Safari keeps its bars and the phone is turned by hand. Held sideways, the video has the TV's layout */
@@ -249,7 +252,7 @@
                 fitPhone();
                 return;
             }
-            try { if (A && A.landscape) A.landscape(on); } catch (e) {}
+            try { if (free && TV.turnsFree()) A.landscapeFree(on); else if (A && A.landscape) A.landscape(on); } catch (e) {}
             if (!TV.IOS) fitPhone();
         };
         global.addEventListener("resize", fitPhone);
@@ -565,7 +568,7 @@
     TV.fullKey = sk;
     TV.forget = function (fullKey) { delete memo[fullKey]; if (/^prefs(@|$)/.test(fullKey)) prefsReload(); };
 
-    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideBack: 0, guideAhead: 0, guideKeep: false, guideNames: true, guideCol: "normal", tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", backdropQuality: "standard", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
+    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideBack: 0, guideAhead: 0, guideKeep: false, guideNames: true, guideCol: "normal", guideText: "auto", liveTabs: "both", tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", backdropQuality: "standard", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
                      audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, leavePip: true, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
                      phoneRemote: true };                           // (2.3) js/remote.js: a phone of the account can control this screen
     /* a store's package: the services' logos are for those who ask for them (Settings > Streaming Services). Shown first to someone

@@ -872,6 +872,7 @@
         else tap(K.BACK);
         setTimeout(tbCheck, 150);
     }
+    if (TV.turned) TV.turned(function () { tbCheck(); });        // (3.8.1) turned without a tap: the upright page's arrow stayed over the player's own
     function tbWake(ms) {
         tbUntil = Math.max(tbUntil, Date.now() + ms);
         tbCheck();

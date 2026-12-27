@@ -535,7 +535,7 @@
     }
 
     function fan() { return !!(TV.supporter && TV.supporter()); }
-    TV.osd.addButton({ id: "findline", icon: function () { return fan() ? "findline" : "lock"; }, inMenu: function () { return !fan(); }, label: function () { return T("Find the Scene"); },
+    TV.osd.addButton({ id: "findline", modes: ["vod"], icon: function () { return fan() ? "findline" : "lock"; }, inMenu: function () { return !fan(); }, label: function () { return T("Find the Scene"); },
         show: function (m) { var v = m === "vod" && film().now(); return !!v && !!v.item && !/^(rec|replay):/.test(String(v.item.id)) && v.item.kind !== "trailer"; }, run: open });
 
     TV.findLine = { open: open, close: close, isOpen: function () { return !!root; }, heard: heard, ask: ask,

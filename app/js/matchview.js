@@ -803,7 +803,7 @@
     global.addEventListener("resize", function () { if (v) setTimeout(laid, 90); });
 
     /* ---------- its button in the player's bar and menu ---------- */
-    if (TV.osd && TV.osd.addButton) TV.osd.addButton({ id: "matchview", icon: function () { return fan() ? "matchview" : "lock"; }, label: function () { return T("Match View"); }, show: function (m) { return m === "live" && offered(); }, run: ask });
+    if (TV.osd && TV.osd.addButton) TV.osd.addButton({ id: "matchview", modes: ["live"], icon: function () { return fan() ? "matchview" : "lock"; }, label: function () { return T("Match View"); }, show: function (m) { return m === "live" && offered(); }, run: ask });
     /* Sports not opened since APL TV started: no match is known yet. A channel that looks like sport asks for the boards of
        what you follow (js/sports.js pulse: nothing without favorites, one kind of board each time, and none read twice in
        45 s), four times in a row on a new channel, then once a minute until its match is found, then every five: it ends one day. */

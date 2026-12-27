@@ -101,9 +101,14 @@ def main():
         sys.exit("the message has a long dash or a co-author line")
 
     # (3.4) js/updater.js offers the app itself to who has one older than APP_LAST: a version that does not exist would be offered for ever
-    last = re.search(r'APP_LAST = "([^"]+)"', git("show", "HEAD:app/js/updater.js")).group(1)
-    if tuple(map(int, last.split("."))) > tuple(map(int, o.version.split("."))):
-        sys.exit("js/updater.js says APP_LAST = %s, above %s: write %s there first" % (last, o.version, o.version))
+    # (3.8.1: it may be one version for phones and another for TVs)
+    line = re.search(r'APP_LAST = ([^;]+);', git("show", "HEAD:app/js/updater.js")).group(1)
+    lasts = re.findall(r'"(\d+\.\d+\.\d+)"', line)
+    if not lasts:
+        sys.exit("js/updater.js: APP_LAST not read (%s)" % line)
+    for last in lasts:
+        if tuple(map(int, last.split("."))) > tuple(map(int, o.version.split("."))):
+            sys.exit("js/updater.js says APP_LAST = %s, above %s: write %s there first" % (last, o.version, o.version))
 
     if not o.no_fetch:
         git("fetch", "--quiet", REMOTE, "main")

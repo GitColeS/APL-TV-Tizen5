@@ -13,6 +13,12 @@
     var PX_MIN = 10, ROW_H = 92,          // (3.6, #223) 64 with Compact Rows (css .guide is-compact)
         ABOVE = 4, CH_W = 300, GRID_W = 1520, SPAN_MIN = Math.floor(GRID_W / PX_MIN), VIS = 580;
     /* (2.0) A phone held upright (TV.PORTRAIT): a narrower grid with a bit more time in it, as tall as the page */
+    // (3.8.1, #223) Settings > TV Guide > Text Size in the Guide (css .has-gx, --gx)
+    function sizeText() {
+        var k = { s: 0.84, m: 1, l: 1.15, xl: 1.3 }[TV.pref("guideText")];
+        root.classList.toggle("has-gx", !!k); root.classList.toggle("is-gxs", k < 1); root.classList.toggle("is-gxl", k > 1);
+        if (k) root.style.setProperty("--gx", String(k)); else root.style.removeProperty("--gx");
+    }
     function sizeGrid() {
         PX_MIN = TV.PORTRAIT ? 6 : 10;
         // (08/12) the page's 760 less its margins and the channels' column (css/tv2.css .is-portrait .grow__progs)
@@ -22,7 +28,7 @@
         SPAN_MIN = Math.floor(GRID_W / PX_MIN);
         ROW_H = TV.pref("guideRows") === "compact" ? 64 : 92;
         ABOVE = ROW_H === 64 ? Math.max(4, Math.floor(580 / ROW_H - 1.6)) : 4;
-        if (root) { root.classList.toggle("is-compact", ROW_H === 64); root.classList.toggle("is-widech", wide); }
+        if (root) { root.classList.toggle("is-compact", ROW_H === 64); root.classList.toggle("is-widech", wide); sizeText(); }
         // (iPhone 08/12) down to the tabs at the bottom, from under the status bar (css/tv2.css .is-portrait .guide__grid)
         VIS = TV.PORTRAIT ? Math.max(260, (global.innerHeight || 1080) - (TV.WIDE ? 222 : 336) - TV.safe.top - TV.barRoom() - (TV.headRoom ? TV.headRoom() : 0)) : 580;
     }

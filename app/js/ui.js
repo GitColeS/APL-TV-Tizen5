@@ -228,6 +228,7 @@
         this.items = []; this.index = 0; this.scroll = 0; this.active = false; this.cards = {}; this.marked = -1; this.spare = null;
         this.onWindow = opts.onWindow || null;
         this.vert = !!opts.vert;          // (2.0, iPhone) down instead of across (Live TV on a phone held upright): step and viewW are heights
+        this.lead = 1;                    // the cards kept before the one you are on
         var self = this;
         this.nat = !!TV.NATIVE;
         if (this.nat) {
@@ -260,7 +261,7 @@
         // The focused card stays second from the left once the row has moved, as in the Apple TV app (a phone: where
         // the finger left it)
         if (!this.nat) {
-            this.scroll = Math.max(0, Math.min((this.index - 1) * step, n * step - this.viewW + step * 0.4));
+            this.scroll = Math.max(0, Math.min((this.index - this.lead) * step, n * step - this.viewW + step * 0.4));
             if (this.scroll < 0 || n * step <= this.viewW) this.scroll = 0;
         }
         // The cards on screen now; spare cards on each side a moment later, once the move is drawn
@@ -341,7 +342,7 @@
             settle: function () {
                 var n = self.items.length;
                 if (!n) return;
-                var i = self.scroll <= 0 ? 0 : TV.clamp(Math.round(self.scroll / self.step) + 1, 0, n - 1);
+                var i = self.scroll <= 0 ? 0 : TV.clamp(Math.round(self.scroll / self.step) + self.lead, 0, n - 1);
                 if (i !== self.index) self.focus(i); else self.draw();
             } };
     };

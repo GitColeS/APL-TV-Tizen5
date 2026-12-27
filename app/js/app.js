@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.8.0";
+    TV.VERSION = "3.8.1";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -32,8 +32,14 @@
        tabs side by side were too small for a finger, and their names cut. */
     var BAR = { home: 1, live: 1, movies: 1, series: 1, podcasts: 1, search: 1 }, LIVE_GROUP = { live: 1, guide: 1, sports: 1 }, BASE_IDS = {};
     BASE.forEach(function (t) { BASE_IDS[t.id] = 1; });
-    function inBar(t) { return !TV.PORTRAIT || !!BAR[t.id] || !BASE_IDS[t.id]; }
-    function barTab(id) { return TV.PORTRAIT && LIVE_GROUP[id] ? "live" : id; }
+    /* (3.8.1) an iPhone: four places and Search, what iOS's bar has room for (its bubble is 72 points wide: with a fifth tab
+       it lay over its neighbour's name). Podcasts are one more choice of Live TV's switch there */
+    function inGroup(id) { return !!LIVE_GROUP[id] || (id === "podcasts" && !!TV.IOS && TV.PORTRAIT && !TV.ROOMY); }
+    // (3.8.1, #223) the switch's place in the bar: Live TV's, or the TV Guide's when its tab is the only one (Settings)
+    function groupTab() { return hasTab("live") ? "live" : "guide"; }
+    function hasTab(id) { return TABS.some(function (t) { return t.id === id; }); }
+    function inBar(t) { return !TV.PORTRAIT || (inGroup(t.id) ? t.id === groupTab() : !!BAR[t.id]) || !BASE_IDS[t.id]; }
+    function barTab(id) { return TV.PORTRAIT && inGroup(id) ? groupTab() : id; }
     var tabEls = [], tabIndex = 0, focusOn = "tabs", current = null, prevTab = null;
 
     /* The tabs, with one per media server (Plex, Jellyfin, Emby: js/library.js) after Series */
@@ -46,6 +52,9 @@
         if (TV.SMALL && TV.pref("tvGuide") === false) base = base.filter(function (t) { return t.id !== "guide"; });
         // Settings > Display > Guide Tab off (#48)
         if (TV.pref("guideTab") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        // (3.8.1, #223) Settings > Display > Live TV and TV Guide: the TV Guide alone, by its whole name
+        else if (TV.pref("liveTabs") === "guide" && base.some(function (t) { return t.id === "guide"; })) base = base.filter(function (t) { return t.id !== "live"; }).map(function (t) {
+            return t.id === "guide" ? { id: "guide", sym: t.sym, label: T("TV Guide"), short: t.label } : t; });
         // (3.0) Settings > Display > Podcasts Tab off
         if (TV.pref("podcastsTab") === false) base = base.filter(function (t) { return t.id !== "podcasts"; });
         var after = base.map(function (t) { return t.id; }).indexOf("series") + 1;
@@ -248,13 +257,13 @@
         document.documentElement.classList.toggle("has-phead", on);
         if (!on) { if (head) head.classList.remove("is-on"); if (was) headMoved(); return; }
         if (!head) { head = el("div", "phead"); head.id = "phead"; document.body.appendChild(head); }
-        var group = LIVE_GROUP[current] ? TABS.filter(function (t) { return LIVE_GROUP[t.id]; }) : null;
+        var group = inGroup(current) ? TABS.filter(function (t) { return inGroup(t.id); }) : null;
         var key = current + "|" + (group ? group.map(function (t) { return t.id; }).join(",") : "") + "|" + TV.langKey;
         if (head._key !== key) {
             head._key = key;
             var t = TABS.filter(function (x) { return x.id === current; })[0];
             head.innerHTML = (group && group.length > 1
-                ? "<div class='seg'>" + group.map(function (g) {
+                ? "<div class='seg" + (group.length > 3 ? " seg--4" : "") + "'>" + group.map(function (g) {
                       return "<span class='seg__i" + (g.id === current ? " is-on" : "") + "' data-tab='" + g.id + "'>" + esc(g.id === "live" ? T("Channels") : g.label) + "</span>"; }).join("") + "</div>"
                 : "<span class='phead__title'>" + esc(t ? t.label : "") + "</span>") +
                 "<span class='phead__me' id='headMe'></span>";
@@ -269,6 +278,7 @@
 
     var searchFrom = null;          // the tab the quick search was opened from (the magnifier, the remote's key): Back goes there
     function go(id, enter) {
+        if (id === "live" && !hasTab("live")) id = "guide";          // (3.8.1, #223) its tab put away
         var i = TABS.map(function (t) { return t.id; }).indexOf(id);
         if (i < 0) return;
         if (id !== "search") searchFrom = null;
@@ -287,7 +297,7 @@
             viewOf(id).show();
             if (TV.motion) TV.motion.page(TV.$("v-" + id), side < 0 ? 0 : i > side ? 1 : -1, old);          // (2.6) from the side of its tab
             if (TV.DEV) requestAnimationFrame(function () { requestAnimationFrame(function () { TV.log("page " + id + " shown in " + (Date.now() - t0) + " ms"); }); });
-            if (id !== "live" && id !== "guide") TV.setPref("startTab", id === "settings" || id === "search" ? "home" : id);
+            if ((id !== "live" && id !== "guide") || TV.pref("startPlay") === "resume") TV.setPref("startTab", id === "settings" || id === "search" ? "home" : id);
         }
         // (2.0) Settings shut (a kids profile, or locked by a code): its page is not drawn behind the tab either
         // (resting on the tab showed a kid the account's e-mail and the playlists)
@@ -352,7 +362,7 @@
                 if (code === K.DOWN) { clearTimeout(switchTimer); if (current !== TABS[tabIndex].id) go(TABS[tabIndex].id); TV.sound.tick(); toView(); return; }
                 // (2.1) a video in the corner: Back from the tabs, on any page, brings it back full screen
                 if (TV.isBack(code)) { if (pipOn()) TV.osd.pip.full(); else if (current !== "home") go("home"); else askQuit(); return; }
-                if (TV.digit(code) >= 0 || code === K.CH_UP || code === K.CH_DOWN) { go("live", true); viewOf("live").key(code); return; }
+                if (TV.digit(code) >= 0 || code === K.CH_UP || code === K.CH_DOWN) { go("live", true); viewOf(groupTab()).key(code); return; }
                 return;
             }
             var v = viewOf(current);
@@ -473,6 +483,7 @@
         "categories": function () {
             if (current === "guide" && TV.views.guide && TV.views.guide.categories) return TV.views.guide.categories();
             if (current !== "live") go("live", true);
+            if (current === "guide") return !!(TV.views.guide.categories && TV.views.guide.categories());
             return !!(TV.live && TV.live.categories && TV.live.categories());
         }
     };
@@ -886,7 +897,7 @@
             var label = (it.title || it.name) + (r.epLabel && it.kind !== "movie" ? " · " + r.epLabel : "");     // a movie's label is only its year
             dropIfBusy(TV.alert({ title: T("Pick up where you left off?"), message: label + "\n" + T("Stopped at {t}", { t: TV.runtime(Math.max(1, Math.floor(r.pos / 60))) }) + (r.dur ? " · " + T("{n} min left", { n: Math.max(1, Math.round((r.dur - r.pos) / 60)) }) : ""),
                 buttons: [
-                    { label: T("Resume"), run: function () { if (it.kind === "movie") TV.detail.play(it, r.pos); else TV.detail.open(it, { resume: true }); } },
+                    { label: T("Resume"), run: function () { goOn(it, w, r.pos); } },
                     { label: T("Not Now") }
                 ] }));
         } else if (w.kind === "live") {
@@ -895,6 +906,27 @@
             dropIfBusy(TV.alert({ title: T("Back to {name}?", { name: c.name }), message: T("The channel you were watching."),
                 buttons: [{ label: T("Watch"), run: function () { TV.live.play(c); } }, { label: T("Not Now") }] }));
         }
+    }
+
+    // (3.8.1) an episode too starts at once (Resume opened the series' page, and Resume had to be pressed again there)
+    function goOn(it, w, pos) {
+        if (it.kind === "movie") TV.detail.play(it, pos);
+        else if (w.s !== undefined) TV.detail.playVersion(it, { season: w.s, episode: w.e }, pos);
+        else TV.detail.open(it, { resume: true });
+    }
+    /* (3.8.1, #223) Settings > Playback > When APL TV Opens: what was playing goes on by itself (a movie or an episode at its
+       minute, a channel, a YouTube video), or the page of a movie or a series you chose. false: neither, the page you left */
+    function takeUp(sp) {
+        var id = /^title:(.+)$/.exec(sp || ""), it = id && D.titleById(id[1]), w, r;
+        if (it) { TV.log("start on the page of " + (it.title || it.name)); TV.detail.open(it); return true; }
+        if (sp !== "resume" || !(w = TV.load("lastWatch", null))) return false;
+        TV.log("start where it was left: " + w.kind);
+        if (w.kind === "live") { it = D.channel(w.id); if (it) TV.live.play(it); return !!it; }
+        if (w.kind === "video") { if (!w.v || !TV.video) return false; TV.video.play(w.v); return true; }
+        it = D.titleById(w.item); r = it && D.resumeOf(w.key);
+        if (!it || (r && r.done)) return false;
+        goOn(it, w, r ? r.pos : 0);
+        return true;
     }
 
     /* ---------- (2.0) profiles ---------- */
@@ -1009,6 +1041,7 @@
             var hasData = D.sources().length && D.catalog() && (D.catalog().live.chans.length || D.catalog().movies.items.length);
             var tab = TV.pref("startTab") || "home", always = /^tab:(.+)$/.exec(TV.pref("startPlay") || "");
             if (always) tab = always[1];                  // (3.6.2, #223) Settings > Playback > When APL TV Opens: always this page
+            else if ((tab === "live" || tab === "guide") && TV.pref("startPlay") !== "resume") tab = "home";          // (3.8.1) kept for Where You Left Off only
             if (tab === "settings" || tab === "search" || !TV.views[tab] || !TABS.some(function (t) { return t.id === tab; })) tab = "home";
             go(hasData ? tab : "home", true);
             // (2.3) Simple TV: its channels full screen, nothing else offered (js/simpletv.js)
@@ -1039,6 +1072,7 @@
             // (2.0) a channel when APL TV opens (Settings > Playback): the last one or one you chose
             var sp = TV.pref("startPlay"), startCh = !asked && hasData && sp ? D.channel(sp === "last" ? TV.pref("lastChannel") : sp) : null;
             if (startCh) { TV.startedOnChannel = true; setTimeout(function () { TV.log("start on " + startCh.name); TV.live.play(startCh); }, 300); }
+            else if (!asked && hasData && /^(resume$|title:)/.test(sp || "")) { TV.startedOnChannel = true; setTimeout(function () { if (!takeUp(sp)) { TV.startedOnChannel = false; } }, 300); }
             if (TV.voice && !simple) TV.voice.start();
             TV.heap("catalog loaded");
             setTimeout(function () { TV.epg.loadAll(); }, 1500);

@@ -241,7 +241,8 @@
             if (!ui || String(ui.auth) !== "1") { no = new Error(T("The server refused this username or password.")); no.account = true; throw no; }
             if (ui.status && !/^active$/i.test(ui.status)) {
                 var exp = ui.exp_date ? new Date(ui.exp_date * 1000).toLocaleDateString(TV.locale) : "";
-                no = new Error(exp ? T("This subscription is {status} (end: {date}).", { status: ui.status, date: exp }) : T("This subscription is {status}.", { status: ui.status }));
+                // (3.8.1) ended: in the page's own words, not the server's "Expired"
+                no = new Error(exp && ui.exp_date * 1000 < Date.now() ? T("Subscription ended {d}", { d: exp }) + "." : exp ? T("This subscription is {status} (end: {date}).", { status: ui.status, date: exp }) : T("This subscription is {status}.", { status: ui.status }));
                 no.account = true; throw no;
             }
             return j;
@@ -258,6 +259,16 @@
             return max && on >= max ? T("Too many screens are using this account right now. Close it on another screen, wait a minute, then try again.")
                 : T("Your subscription is active and no other screen uses it, but your provider's movie server refuses APL TV. Ask your provider, and try without a VPN if you use one.");
         }, function (e) { TV.log("the account now: " + (e && e.message)); return e && e.account ? e.message + " " + T("Ask your provider about it.") : ""; });
+    }
+    /* (3.8.1) A channel that doesn't start: the account itself has ended, or was stopped? Asked at its first failure and kept two
+       minutes. The sentence to show, or "" (it is fine, it didn't answer, not an Xtream account) */
+    var endedAt = {};
+    function accountEnded(item) {
+        var src = sourceOf(item), k = src && src.id, was = endedAt[k];
+        if (!src || src.type !== "xtream") return Promise.resolve("");
+        if (was && Date.now() - was.at < 120000) return was.p;
+        endedAt[k] = { at: Date.now(), p: xAuth1(src).then(function () { return ""; }, function (e) { if (!(e && e.account)) return ""; TV.log("the account now: " + e.message); return e.message; }) };
+        return endedAt[k].p;
     }
     function xUrl(src, kind, id, ext) {
         var p = baseOf(src) + "/" + kind + "/" + encodeURIComponent(src.user) + "/" + encodeURIComponent(src.pass) + "/" + id;
@@ -1069,6 +1080,7 @@
     var PICS = { logo: 1, poster: 1, backdrop: 1 };
     // (2.3) an M3U's tvg-shift ("+1", "-2", "1.5"): the hours its guide is off, -12 to +12; nothing when 0
     function shiftHours(v) { var h = parseFloat(v); return h && h >= -12 && h <= 12 ? h : undefined; }
+    var KEYS = 2;               // (3.8.1, #247) how the channels' keys are made (js/smart.js): saved with another number, they are made again
     function pack(part, kind, srcId) {
         var list = kind === "live" ? part.chans : part.items, idx = {}, F = FIELDS[kind], cut = srcId.length + 1, dirs = [], dirIdx = {};
         part.cats.forEach(function (c, i) { idx[c.id] = i; });
@@ -1087,7 +1099,7 @@
             while (r.length && r[r.length - 1] === null) r.pop();
             return r;
         });
-        return { packed: 2, cats: part.cats, dirs: dirs, rows: rows };
+        return { packed: 2, k: KEYS, cats: part.cats, dirs: dirs, rows: rows };
     }
     /* (2.4.2) The movies or series packed a slice at a time (rows of version 3): a picture is two values there, its
        folder's place in dirs and its file, read back as they are (a small title keeps them so, js/titles.js) */
@@ -1162,6 +1174,7 @@
     function unpack(p, kind, srcId) {
         if (!p || !p.packed) return p;
         var list = p.rows.map(unrow(p, kind, srcId));
+        if (kind === "live" && p.k !== KEYS) list.forEach(function (c) { S.rekey(c); });
         return kind === "live" ? { cats: p.cats, chans: list } : { cats: p.cats, items: list };
     }
     // rows read into list in slices of about 15 ms, each row let go once read
@@ -2039,14 +2052,16 @@
                 out.push(e);
             });
             // 4K first only where it plays (TV.canUhd: a Fire TV Stick froze the picture of TF1 4K); else after HD
-            var uhd = !TV.canUhd || TV.canUhd(), rank = function (q) { var n = S.qualityRank(q); return n === 4 && !uhd ? 1.5 : n; };
+            var order = S.versionOrder(!TV.canUhd || TV.canUhd()), clean = TV.pref("tidyNames") !== false;
             out = out.map(function (e) {
                 if (!e.variants) return e.self;
-                var v = e.variants.slice().sort(function (a, b) { return rank(b.q) - rank(a.q); });
+                var v = e.variants.slice().sort(order);
                 var best = v[0], copy = {};
                 Object.keys(best).forEach(function (k) { copy[k] = best[k]; });
                 copy.variants = v; copy.num = Math.min.apply(null, v.map(function (x) { return x.num; }));
                 if (!copy.logo) for (var i = 0; i < v.length; i++) if (v[i].logo) { copy.logo = v[i].logo; break; }
+                // (3.8.1, #247) the line says "CANAL+ SPORT" even when its best version is "CANAL+ SPORT DOLBY"
+                if (clean && !best.orig) { var sh = v.reduce(function (a, b) { return (b.cname || b.name).length < (a.cname || a.name).length ? b : a; }); if ((sh.cname || sh.name).length < (best.cname || best.name).length) copy.name = sh.name; }
                 return copy;
             });
         }
@@ -2080,8 +2095,7 @@
         });
         if (!own.length && !other.length) return [];
         // 4K first only where it plays, as in a category's row (channelsIn)
-        var uhd = !TV.canUhd || TV.canUhd(), rank = function (x) { var n = S.qualityRank(x.q); return n === 4 && !uhd ? 1.5 : n; };
-        return [c].concat(own, other).sort(function (a, b) { return rank(b) - rank(a); });
+        return [c].concat(own, other).sort(S.versionOrder(!TV.canUhd || TV.canUhd()));
     }
     function byName(list) {
         return list.map(function (c) { return { c: c, k: S.fold(c.name || "").replace(/\d+/g, function (n) { return ("0000000000" + n).slice(-10); }) }; })
@@ -2240,6 +2254,7 @@
             }
         } catch (e) {}
         add(chans, TV.pref("lastChannel")); add(chans, TV.pref("startPlay"));
+        add(ids, (/^title:(.+)$/.exec(TV.pref("startPlay") || "") || [])[1]);
         var m = nameMap();
         Object.keys(chans).forEach(function (id) { var c = merged.live.byId[id]; if (c && !m[id]) keepChan(c); });
         Object.keys(ids).forEach(function (id) { var x = merged.movies.byId.get(id) || merged.series.byId.get(id); if (x && !m[id]) keepTitle(x); });
@@ -3797,6 +3812,23 @@
     }
     if (TV.stremio && TV.stremio.onHas) TV.stremio.onHas(remakeLists);
 
+    /* (3.8.1) The Top 100 in the order of the rating its covers show, IMDb's: they came in TMDB's order, and a series rated
+       9.0 stood before one rated 9.3. The titles are still the ones TMDB's voters rate best (byVotes above: a title with a
+       few votes is never in it); one whose IMDb rating isn't known goes by TMDB's. Made again only when a rating came */
+    var ratedMemo = {};
+    function shownRating(x) {
+        if (x.rating > 0 && ownInfo(x)) return x.rating;                 // (Playlist Information First: the playlist's own mark)
+        return TV.meta.imdbOf(x) || (x._ref && x._ref.v) || 0;
+    }
+    function byRating(list, ok) {
+        var m = ratedMemo[list.length && list[0].kind], tick = TV.meta.imdbTick();
+        if (!m || m.list !== list || m.tick !== tick) {
+            m = { list: list, tick: tick, out: list.map(function (x, i) { return { x: x, v: shownRating(x), i: i }; })
+                .sort(function (a, b) { return b.v - a.v || a.i - b.i; }).map(function (r) { return r.x; }) };
+            if (list.length) ratedMemo[list[0].kind] = m;
+        }
+        return m.out.filter(ok);
+    }
     /* "Top Rated": weighted by the number of votes (meta.js), found in your catalog */
     var topLists = {}, topLoading = {};
     function topRatedItems(kind) {
@@ -3873,7 +3905,7 @@
         }
         if (catId === "top") {
             var top = topRatedItems(kind);
-            if (top) return top.filter(ok).slice(0, 100);
+            if (top) return byRating(top, ok).slice(0, 100);
             return [];                       // a second, while the list is being found
         }
         // (2.3) a title kept with another playlist: the one of that name here (once)
@@ -4206,7 +4238,7 @@
             }
             return "";
         },
-        sources: sources, ownInfo: ownInfo, foreign: foreign, addSource: addSource, changeFile: changeFile, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
+        accountEnded: accountEnded, sources: sources, ownInfo: ownInfo, foreign: foreign, addSource: addSource, changeFile: changeFile, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
         servers: servers, serverInUse: baseOf, useServer: useServer, urlAgain: urlAgain,
         forProfile: forProfile, profileSrcs: profileSrcsHere, setProfileSrcs: setProfileSrcs,          // (2.4, #119)
         setSkip: setSkip, loadSource: loadSource, busy: function () { return busyN > 0; }, onBusy: function (fn) { busyFns.push(fn); }, finished: finished, start: start, refresh: refresh, prefold: prefold, nextChars: nextChars, perfFlush: perfFlush, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, readSaved: readSaved, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
@@ -4230,6 +4262,6 @@
         nextPage: nextPage,                                   // (3.6, #226) an addon's catalog, page after page
         itemsIn: itemsIn, versionsOf: versionsOf, ownCopy: ownCopy, reRank: function () { groupCache = {}; fire("hidden"); }, vodUrl: vodUrl, vodInfo: vodInfo, seriesInfo: seriesInfo, search: search,
         xApi: xApi, parseM3U: parseM3U, pack: pack, unpack: unpack, findTitles: findTitles, titleIndex: titleIndex, genreItems: genreItems, listLate: function (kind, gid) { return !!late["genre|" + kind + ":" + gid]; }, addVirtual: addVirtual, keepVirtual: keepVirtual,
-        genreReady: function (kind, gid) { return !!genreLists[kind + ":" + gid]; }, topReady: function (kind) { return !!topLists[kind]; }
+        genreReady: function (kind, gid) { return !!genreLists[kind + ":" + gid]; }, topReady: function (kind) { return !!topLists[kind]; }, topAll: function (kind) { return topLists[kind] || []; }
     };
 })(window);

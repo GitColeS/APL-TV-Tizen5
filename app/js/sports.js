@@ -3122,6 +3122,7 @@
     function openVideo(v) {
         if (TV.osd && TV.osd.pip.on()) TV.osd.pip.end();  // the corner player's box would otherwise stay over this video
         if (!(TV.ytPage() && ytHere() && !ytFailed[v.id] && !embedRefused(v))) { openVideoApp(v); return; }
+        if (!v.noRefuse && TV.lastSeen) TV.lastSeen({ kind: "video", v: { id: v.id, title: v.title || "", channel: v.channel || "", hint: v.hint || "" } });          // (3.8.1; not a trailer)
         if ((yt.pre && yt.pre.id === v.id) || !TV.helper.ready) { ytPlay(v); return; }
         /* The helper's page must answer first (#64: a TV where the helper never starts showed the browser's
            "connection refused" page in the frame until the 9 s timer gave up): the YouTube app straight away otherwise */
