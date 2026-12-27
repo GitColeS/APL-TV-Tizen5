@@ -30,8 +30,8 @@
             return TV.meta.lookup(it).then(function (m) { return m && m.tmdbId ? TV.meta.airing(m.tmdbId) : null; }).then(function (a) {
                 if (!a) return;
                 var now = Date.now(), lt = a.last && a.last.date ? Date.parse(a.last.date + "T12:00:00") : 0, nt = a.next && a.next.date ? Date.parse(a.next.date + "T12:00:00") : 0;
-                if (nt && nt >= now - day && nt - now <= 60 * day) found.push({ it: it, when: nt, ep: a.next, isNew: false });
-                else if (lt && now - lt <= 7 * day) found.push({ it: it, when: lt, ep: a.last, isNew: true });
+                if (nt && nt >= now - day && nt - now <= 60 * day) found.push({ it: it, when: nt, ep: a.next, isNew: false, cc: a.cc });
+                else if (lt && now - lt <= 7 * day) found.push({ it: it, when: lt, ep: a.last, isNew: true, cc: a.cc });
             }, function () {}).then(next);
         }
         Promise.all(tmdb ? [next(), next(), next()] : []).then(function () {
@@ -57,12 +57,13 @@
         return true;
     }
     // "Tomorrow · S2 E5", "Friday · S1 E8", "12 Dec · S3 E1"
+    // (3.6, #209) TMDB has one day per episode, the one of the series' own country: said when it isn't yours, "12 Dec (US) · S3 E1"
     function calLabel(f) {
         var ep = T("S{s} E{e}", { s: f.ep.s, e: f.ep.e }), d = new Date(f.when), now = new Date();
         var days = Math.floor((f.when - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
         var when = days === 0 ? T("Today") : days === 1 ? T("Tomorrow") : days === -1 ? T("Yesterday") : days > 1 && days < 7 ? d.toLocaleDateString(TV.locale, { weekday: "long" })
                  : d.toLocaleDateString(TV.locale, { day: "numeric", month: "short" });
-        return when.charAt(0).toUpperCase() + when.slice(1) + " · " + ep;
+        return when.charAt(0).toUpperCase() + when.slice(1) + (f.cc && f.cc !== TV.meta.watchRegion() ? " (" + f.cc + ")" : "") + " · " + ep;
     }
 
     /* (2.1, asked on Reddit) The plot of the poster you are on, at the top, as Netflix and tvOS show it: once you

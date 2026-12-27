@@ -251,6 +251,12 @@
             desc: TV.WEBOS ? T("What the color keys of your remote do: a tab, Search, the previous channel, the categories.") : T("What the color keys and the other free keys of your remote do: a tab, Search, the previous channel, the categories."),
             run: function () { push(TV.remoteKeys.page(redraw)); } });
         rows.push(toggleRow(T("Keep the Channel in the Guide"), "guideKeep", T("In the TV Guide, the channel you were watching keeps playing behind it while you look at the others. OK changes the channel.")));
+        // (3.6, #222 #223) js/catcol.js; a phone has no room for the column
+        if (!TV.PORTRAIT) rows.push(choiceRow(T("Categories in Live TV"), "catsPlace", [["top", T("Row at the Top")], ["left", T("Column on the Left")]],
+            T("In Live TV and the TV Guide. Column on the left: every category in sight beside the channels; Left or Back goes to it.")));
+        // (3.6, #223)
+        rows.push({ label: T("Channel Numbers"), value: TV.pref("chanNums") === false ? T("Off") : T("On"), desc: T("Off: a channel's logo and name only. The digits of your remote still go to it."),
+            run: function () { TV.setPref("chanNums", TV.pref("chanNums") === false); redraw(); } });
         rows.push(toggleRow(T("Sort the Categories"), "tidyCats", T("Your screen's language first, adult ones last. Off: the order of your playlist."), function () { D.rebuild(); }));
         rows.push(toggleRow(T("Tidy the Names"), "tidyNames", T("Country and quality tags (FR|, FHD, 4K…) taken out of the names. Off: the names of your playlist."), function () { D.rebuild(); }));
         rows.push(toggleRow(T("Group HD, FHD and 4K"), "mergeQuality", T("One line per channel, the best quality first. Hold OK on it to choose another."), function () { D.rebuild(); }));
@@ -510,8 +516,8 @@
                 }));
             } });
         // A list rather than OK going round the languages: each change restarts APL TV
-        var LANGUAGES = [["auto", T("Automatic")], ["en", "English"], ["fr", "Français"], ["es", "Español"], ["it", "Italiano"], ["pl", "Polski"], ["pt-pt", "Português (Portugal)"], ["pt", "Português (Brasil)"], ["de", "Deutsch"], ["tr", "Türkçe"], ["ar", "العربية"], ["zh", "简体中文"], ["zh-hant", "繁體中文"]];
-        rows.push({ label: T("Language"), acc: "chevron", value: { auto: T("Automatic"), en: "English", fr: "Français", es: "Español", it: "Italiano", pl: "Polski", "pt-pt": "Português (Portugal)", pt: "Português (Brasil)", de: "Deutsch", tr: "Türkçe", ar: "العربية", zh: "简体中文", "zh-hant": "繁體中文" }[TV.pref("language")] || T("Automatic"), desc: ownDesc(T("APL TV restarts in the new language.")),
+        var LANGUAGES = [["auto", T("Automatic")], ["en", "English"], ["fr", "Français"], ["es", "Español"], ["ca", "Català"], ["it", "Italiano"], ["pl", "Polski"], ["pt-pt", "Português (Portugal)"], ["pt", "Português (Brasil)"], ["de", "Deutsch"], ["tr", "Türkçe"], ["ar", "العربية"], ["zh", "简体中文"], ["zh-hant", "繁體中文"]];
+        rows.push({ label: T("Language"), acc: "chevron", value: { auto: T("Automatic"), en: "English", fr: "Français", es: "Español", ca: "Català", it: "Italiano", pl: "Polski", "pt-pt": "Português (Portugal)", pt: "Português (Brasil)", de: "Deutsch", tr: "Türkçe", ar: "العربية", zh: "简体中文", "zh-hant": "繁體中文" }[TV.pref("language")] || T("Automatic"), desc: ownDesc(T("APL TV restarts in the new language.")),
             run: function () {
                 var was = TV.pref("language");
                 choose(T("Language"), "language", LANGUAGES, function () {
@@ -526,6 +532,8 @@
         rows.push(toggleRow(T("TV Guide"), "tvGuide", T("Off: no programs are downloaded or shown. Lighter on a slow TV, where a large guide keeps the processor busy for minutes."),
             // (3.0, #159) turned on: its tab too, whatever hid it before
             function () { if (TV.pref("tvGuide")) { TV.setPref("guideTab", true); TV.epg.loadAll(true); } else TV.epg.clear(); if (TV.shell && TV.shell.retab) TV.shell.retab(); }));
+        // (3.6, #223)
+        if (TV.pref("tvGuide")) rows.push(choiceRow(T("Row Height in the Guide"), "guideRows", [["normal", T("Normal")], ["compact", T("Compact")]], T("Compact: smaller rows, more channels at once.")));
         // (2.4, #84) a channel without a logo of its own: one of the public lists' (js/epg.js guideLogo), by its name
         rows.push({ label: T("Logos for Channels Without One"), value: TV.pref("logoLibrary") === false ? T("Off") : T("On"),
             desc: T("A channel your provider gives no logo gets the one of the public TV guides or of iptv-org's list of channels, found by its name and its country. Off: its name is shown instead."),

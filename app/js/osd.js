@@ -97,7 +97,7 @@
     function renderRow(c) {
         var r = el("div", "crow"), n = TV.epg.now(c), cur = n && n.cur, logo = el("div", "crow__logo");
         TV.logoBox(logo, c);
-        r.appendChild(el("div", "crow__num", String(c.num)));
+        if (TV.chNum(c)) r.appendChild(el("div", "crow__num", TV.chNum(c)));
         r.appendChild(logo);
         var txt = el("div", "crow__txt");
         txt.innerHTML = "<div class='crow__name'>" + esc(c.name) + "</div><div class='crow__prog'>" + (cur ? esc(cur[2]) : "&nbsp;") + "</div>" +
@@ -1233,7 +1233,7 @@
         bar.innerHTML = "";
         bar.appendChild(logo);
         var txt = el("div", "osd__txt");
-        txt.innerHTML = "<div class='osd__ch'><span class='badge'>" + ch.num + "</span><b>" + esc(ch.name) + "</b>" + (ch.q ? "<span class='badge'>" + esc(ch.q) + "</span>" : "") +
+        txt.innerHTML = "<div class='osd__ch'>" + (TV.chNum(ch) ? "<span class='badge'>" + esc(TV.chNum(ch)) + "</span>" : "") + "<b>" + esc(ch.name) + "</b>" + (ch.q ? "<span class='badge'>" + esc(ch.q) + "</span>" : "") +
             (D.isFav(ch.id) ? "<span style='color:#ffd60a;display:flex'>" + TV.icon("star", 24) + "</span>" : "") + "</div>" +
             "<div class='osd__title'>" + esc(cur ? cur[2] : T("No program information")) + "</div>" + (TV.quality.on() ? "<div class='q-row'></div>" : "") +
             (cur ? "<div class='osd__time'><span>" + TV.hhmm(cur[0]) + "</span><div class='bar'><i style='width:" + Math.round(TV.epg.progress(cur) * 100) + "%'></i></div><span>" + TV.hhmm(cur[1]) + "</span><span>" +
@@ -1456,7 +1456,7 @@
         if (tsBehind()) items.unshift({ label: T("Back to Live"), icon: "fwd10", run: function () { tsCatchUp(); } });
         else if (tsOn()) items.unshift({ label: T("Pause Live TV"), icon: "pause", run: function () { tsPause(); } });
         sleepItem(items);
-        TV.menu(ch.num + "  " + ch.name, items);
+        TV.menu(TV.chTitle(ch), items);
     }
 
     /* ---------- timeshift: pause a channel, go back in it ----------

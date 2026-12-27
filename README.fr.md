@@ -48,6 +48,8 @@ Ensuite, ajoute ta playlist : sur une TV, APL TV affiche un QR code et tu tapes 
 ## Nouveautés
 
 - **L'image de ce qui passe** : les cartes de Direct, la page derrière elles et Ce soir montrent l'image du programme lui-même. Le **Guide TV** en dit plus en haut : le logo de la chaîne, le genre, l'âge conseillé, l'épisode, la note et le résumé. Tu choisis combien de jours passés et à venir il garde.
+- **La TV en direct et le guide à ta façon** : les catégories dans une colonne à gauche, plus de chaînes à l'écran avec des lignes compactes, et les numéros de chaîne que tu peux enlever.
+- **Le multi-écran, une petite par-dessus** : une chaîne ou un film en plein écran, et une petite image par-dessus dans le coin (ordinateurs, téléphones, tablettes, Android TV et navigateur).
 - **Ton service debrid en bibliothèque** : connecte Real-Debrid, AllDebrid, Premiumize ou TorBox avec un code, retrouve ce que contient ton compte dans **Mon cloud**, et utilise plusieurs services qui prennent le relais l'un de l'autre.
 - **Cartes qui s'ouvrent** : une affiche où tu restes s'ouvre en grande image, ou en bien plus grand si tu veux, et lance sa bande-annonce. Les films et les séries des portails, des addons et des serveurs démarrent plus vite.
 - **Les podcasts** : des émissions en vidéo et en audio, la recherche, la vitesse et ta place dans chaque épisode, sans aucune playlist.
@@ -70,7 +72,7 @@ Ensuite, ajoute ta playlist : sur une TV, APL TV affiche un QR code et tu tapes 
 - **Quitte l'app, garde la vidéo** : sur les téléphones et tablettes Android, ta chaîne, ton film ou ton épisode continue dans la petite fenêtre d'Android, avec ses sous-titres.
 - **Plusieurs playlists, plus faciles à distinguer** : le nom de chacune est écrit avant ses catégories dans Direct, Films, Séries et le Guide.
 - **Une meilleure lecture** : la qualité à côté du titre, des images d'aperçu quand tu te déplaces dans un film, des sauts de 10 à 30 secondes, un volume pour chaque chaîne, le Mode nuit, l'image plus nette.
-- **Le portugais du Portugal** ; **le chinois simplifié et traditionnel** ; **l'arabe**, de droite à gauche partout ; des photos de profil ; des catégories propres à chaque profil ; une soixantaine de services de streaming en plus, trouvés dans tes playlists.
+- **Le catalan** ; **le portugais du Portugal** ; **le chinois simplifié et traditionnel** ; **l'arabe**, de droite à gauche partout ; des photos de profil ; des catégories propres à chaque profil ; une soixantaine de services de streaming en plus, trouvés dans tes playlists.
 - **Sur tous les écrans** : les TV, l'iPhone, l'iPad, les téléphones et tablettes Android, Windows (il se met maintenant à jour tout seul), Mac, Linux, le Steam Deck et [APL TV Web](http://web.aplsuite.com), avec un compte APL TV facultatif qui garde tes profils, Reprendre et Ma liste d'un écran à l'autre, chiffrés d'abord sur ton écran.
 
 Le détail de chaque nouvelle version est dans les [Releases](../../releases).
@@ -132,7 +134,7 @@ La même app sur chaque écran : même look, mêmes fonctions, mêmes mises à j
 - **La voix avec Alexa.** La petite [skill APL TV](alexa-skill/) amène tes recherches et tes chaînes dans APL TV : « Alexa, demande à APL TV de mettre M6 ».
 - **Les mises à jour automatiques.** Sur les TV et les ordinateurs, APL TV regarde ce dépôt toutes les 6 heures et se met à jour quand rien ne passe ; tes playlists et tes réglages restent. Les versions des stores sont mises à jour par leur store. Réglages › Mises à jour, avec un canal Stable ou Bêta.
 - **Envoyer un rapport et les rapports de plantage**, jamais sans ton accord.
-- Anglais, français, allemand, espagnol, italien, polonais, portugais (Brésil et Portugal), turc, arabe et chinois, simplifié et traditionnel (il suit la langue de ton écran).
+- Anglais, français, allemand, espagnol, italien, polonais, portugais (Brésil et Portugal), catalan, turc, arabe et chinois, simplifié et traditionnel (il suit la langue de ton écran).
 
 ## Sports
 

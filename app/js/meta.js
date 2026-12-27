@@ -726,7 +726,7 @@
             if (saved && Date.now() - saved.at < 12 * 3600 * 1000) return saved;
             return tmdb("/tv/" + tvId, "language=" + TV.askLocale).then(function (d) {
                 function ep(e) { return e ? { date: e.air_date || "", s: e.season_number, e: e.episode_number, name: e.name || "" } : null; }
-                var out = { at: Date.now(), last: ep(d.last_episode_to_air), next: ep(d.next_episode_to_air), status: d.status || "" };
+                var out = { at: Date.now(), last: ep(d.last_episode_to_air), next: ep(d.next_episode_to_air), status: d.status || "", cc: (d.origin_country || [])[0] || "" };
                 TV.idb.set(key, out);
                 return out;
             });
@@ -1294,7 +1294,7 @@
                 function weight(r) { var c = r.original_language || ""; return (r.popularity || 0) * (c === "en" || c === mine ? 1 : wide[c] ? 0.6 : 0.2); }
                 var list = [].concat.apply([], l.map(function (x) { return x.results || []; })).filter(function (r) { return r.poster_path && r.first_air_date && readable(r.name || ""); })
                     .sort(function (a, b) { return weight(b) - weight(a); }).slice(0, 28)
-                    .map(function (r) { var b = brief(r); return { id: b.id, k: "tv", t: b.t, o: b.o, y: b.y, d: r.first_air_date, p: img(r.poster_path, "w342"), v: String(r.overview || "").slice(0, 700), n: r.popularity || 0 }; });
+                    .map(function (r) { var b = brief(r); return { id: b.id, k: "tv", t: b.t, o: b.o, y: b.y, d: r.first_air_date, c: (r.origin_country || [])[0] || "", p: img(r.poster_path, "w342"), v: String(r.overview || "").slice(0, 700), n: r.popularity || 0 }; });
                 if (list.length && !list.failed) TV.idb.set(key, { at: Date.now(), list: list });
                 return list;
             });
@@ -1580,6 +1580,6 @@
     // (2.4) js/nuvio.js: a provider's TMDB request answered here (the key, this screen's or APL TV's server's, never given to it)
     TV.meta.ask = tmdb;
     TV.meta.known = known; TV.meta.cover = cover; TV.meta.wrongCover = wrongCover; TV.meta.artIn = ART_IN; TV.meta.artHere = artHere;          // (2.5.3, #188) js/ui.js, js/settings.js
-    TV.meta.seasonTrailer = seasonTrailer;
+    TV.meta.seasonTrailer = seasonTrailer; TV.meta.watchRegion = watchRegion;
     TV.meta.listOf = listOf;          // (2.6) js/ask.js: a wish's titles, all its pages in one request
 })(window);

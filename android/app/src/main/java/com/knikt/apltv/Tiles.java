@@ -39,6 +39,8 @@ final class Tiles {
     private final String[] url = new String[N];
     private final double[][] rect = new double[N][];
     private final boolean[] loud = new boolean[N];
+    // (3.6) the layout "a small one on top": this tile over the main video, not beside it
+    private final boolean[] top = new boolean[N];
     // (2.3) a movie or an episode: where it starts (ms, -1 live), and where it is, read every second for the page
     private final long[] at = new long[N];
     private volatile long[] posMs = new long[N], durMs = new long[N];
@@ -79,7 +81,11 @@ final class Tiles {
         v.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         if (v.getSubtitleView() != null) v.getSubtitleView().setVisibility(View.GONE);
         v.setPlayer(p);
-        stage.addView(v, 0, new FrameLayout.LayoutParams(1, 1));     // under the page, like the main video
+        // under the page, like the main video; on top of that one: its surface over the main one's (said before it is on screen), its view just under the page
+        if (top[i] && v.getVideoSurfaceView() instanceof android.view.SurfaceView) ((android.view.SurfaceView) v.getVideoSurfaceView()).setZOrderMediaOverlay(true);
+        if (top[i]) v.setBackgroundColor(Color.BLACK);          // a wide film's own black bands, not the big one's picture
+        int page = web == null ? -1 : stage.indexOfChild(web);
+        stage.addView(v, top[i] && page > 0 ? page : 0, new FrameLayout.LayoutParams(1, 1));
         view[i] = v;
         return p;
     }
@@ -143,6 +149,9 @@ final class Tiles {
         if (i < 0 || i >= N) return;
         ui.post(() -> { url[i] = u; rect[i] = new double[]{x, y, w, h}; loud[i] = false; at[i] = start < 0 ? -1 : Math.round(start * 1000); if (!away) start(i); if (at[i] >= 0) ticking(); });
     }
+    // (3.6) the page turned or changed size: the same tile, elsewhere
+    void move(int i, double x, double y, double w, double h) { if (i >= 0 && i < N) ui.post(() -> { if (url[i] == null) return; rect[i] = new double[]{x, y, w, h}; place(i); }); }
+    void top(int i, boolean on) { if (i >= 0 && i < N) ui.post(() -> top[i] = on); }
     double pos(int i) { long[] p = posMs; return i < 0 || i >= N ? 0 : p[i] / 1000.0; }
     double dur(int i) { long[] d = durMs; return i < 0 || i >= N ? 0 : d[i] / 1000.0; }
     void volume(int i, boolean on) {

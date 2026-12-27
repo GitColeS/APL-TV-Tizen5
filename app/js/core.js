@@ -204,8 +204,10 @@
                bottom,left" in the unit of screenSize) as --safe-top... in page pixels, for css/tv2.css .is-portrait */
             var ins = [0, 0, 0, 0], k = compact && sz[0] > 0 ? w / sz[0] : 0, rs = document.documentElement.style;
             try { if (k && typeof A.safeInsets === "function") ins = String(A.safeInsets() || "").split(",").map(Number); } catch (e) {}
-            ["top", "right", "bottom", "left"].forEach(function (n, i) { TV.safe[n] = Math.round((ins[i] || 0) * k); rs.setProperty("--safe-" + n, TV.safe[n] + "px"); });
-            var shape = (compact ? "c" : "t") + w + "x" + h;
+            /* (3.6) Android: the tabs come 30 px into an iPhone's room for its home bar (css/tv2.css .tabs), and Android's is
+               lower, with buttons to press for some: those 30 px on top of it, so they stay clear of it */
+            ["top", "right", "bottom", "left"].forEach(function (n, i) { TV.safe[n] = Math.round((ins[i] || 0) * k) + (n === "bottom" && ins[i] > 0 && k && !TV.IOS ? 30 : 0); rs.setProperty("--safe-" + n, TV.safe[n] + "px"); });
+            var shape = (compact ? "c" : "t") + w + "x" + h + (TV.IOS ? "" : " " + ins.join());
             if (fitDone && shape === lastShape) return;
             var was = fitDone; fitDone = true; lastShape = shape;
             TV.PORTRAIT = compact; TV.WIDE = compact && w > h;
@@ -565,6 +567,7 @@
     DEFAULTS.themeMusic = true; DEFAULTS.hiddenWords = [];           // (2.6) js/thememusic.js, js/data.js wordHit
     DEFAULTS.subNeat = false; DEFAULTS.subBack = true; DEFAULTS.subSync = true;                   // (2.6) js/subtools.js, js/osd.js sayAgain
     DEFAULTS.qualityMarks = true;                    // (2.5) js/quality.js: what really plays, under the title in the player's bar
+    DEFAULTS.catsPlace = "top";                     // (3.6, #223) js/catcol.js: the categories of Live TV and the Guide, a row at the top or a column on the left
     DEFAULTS.liveKeep = true;                       // (2.4.9, #177) the channel goes on behind the list of channels
     DEFAULTS.opinions = "on";                       // (3.0) js/opinions.js: on, "react" (only the reactions) or "off"
     DEFAULTS.watchLog = true;                       // (2.5) js/watchlog.js: the minutes watched, noted on the screen
@@ -591,6 +594,7 @@
                      timeFormat: 1, bannerMine: 2,                  // (3.1, #119) 12 or 24 hours, #196 My List in Home's banner
                      showTrailers: 1,                               // (3.1) js/beforemovie.js
                      cardShape: 1, cwCards: 1, cardEdge: 1, coverMarks: 1, openCards: 1, watchLog: 1,
+                     catsPlace: 1,                                  // (3.6) js/catcol.js
                      sportsChannels: 1, sportsLang: 1, sportsCcs: 1 };            // (#119) its own sports channels                    // (2.4.9, #172) its cards: a child's choice stays on its profile
     var pprefs = profileId !== "main" ? (TV.load("prefs@" + profileId, {}) || {}) : null, kidNow = false;
     function prefsReload() { prefs = TV.load("prefs", {}) || {}; pprefs = profileId !== "main" ? (TV.load("prefs@" + profileId, {}) || {}) : null; }
@@ -1637,6 +1641,10 @@
 
     /* ---------- time ---------- */
     function pad(n) { return n < 10 ? "0" + n : String(n); }
+    /* (3.6, #223) a channel's number, or "" with Settings > Playback > Channel Numbers turned off (its digits still go to it), and
+       its name as a menu's title */
+    TV.chNum = function (ch) { return TV.pref("chanNums") === false || !ch || ch.num === undefined || ch.num === null ? "" : String(ch.num); };
+    TV.chTitle = function (ch) { var n = TV.chNum(ch); return (n ? n + "  " : "") + ch.name; };
     TV.hhmm = function (d) {
         d = d instanceof Date ? d : new Date(d);
         if (TV.pref("timeFormat") === "12") {

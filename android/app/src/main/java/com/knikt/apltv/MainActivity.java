@@ -76,17 +76,62 @@ public class MainActivity extends Activity {
 
     /* (2.0) a phone or a tablet: a touch screen, not a TV */
     boolean isTouchDevice() { return Crash.touch(this); }
-    /* On a phone or a tablet the status and navigation bars hide (a swipe from the edge brings them back a moment) */
+    /* On a phone or a tablet the status and navigation bars hide while a video has the screen, and in the TV's layout (a
+       swipe from the edge brings them back a moment). (3.6, asked by mail) In the phone's layout they stay, clear over the
+       page, which leaves their room (safeInsets, as on an iPhone): hidden, your profile and Back sat 5 dp from the top,
+       under the camera and where Android waits for its own swipe, and a tap there was often lost */
     @SuppressWarnings("deprecation")
     void immersive() {
         if (!isTouchDevice()) return;
-        getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-            | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-        if (android.os.Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        android.view.Window w = getWindow();
+        w.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        if (android.os.Build.VERSION.SDK_INT >= 29) { w.setStatusBarContrastEnforced(false); w.setNavigationBarContrastEnforced(false); }
+        int f = android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+        barsOn = barsStay();
+        if (!barsOn) f |= android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+        w.getDecorView().setSystemUiVisibility(f);
+        if (android.os.Build.VERSION.SDK_INT >= 28) w.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+    }
+    /* The phone's layout (js/core.js fitPhone): held upright, or its short side under 600 dp; never with a video sideways */
+    @SuppressWarnings("deprecation")
+    private boolean barsStay() {
+        if (videoLand) return false;
+        if (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) return true;
+        // the page's own measure (screenSize over density); before the first layout, the whole screen's
+        FrameLayout r = root;
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        int side = r != null && r.getWidth() > 0 && r.getHeight() > 0 ? Math.min(r.getWidth(), r.getHeight()) : Math.min(m.widthPixels, m.heightPixels);
+        return side / getResources().getDisplayMetrics().density < 600;
+    }
+    /* The room of the bars and of the camera on each side of the window, in pixels (left, top, right, bottom), whether the
+       bars show or not and never with the keyboard; told to the page when it changes */
+    private volatile int[] edges = { 0, 0, 0, 0 };
+    private boolean barsOn = true;
+    @SuppressWarnings("deprecation")
+    private void readEdges(android.view.WindowInsets i) {
+        // Android's small window has no bars: the page behind it keeps its places (read again when it is full screen)
+        if (android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) return;
+        int[] e;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets s = i.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            e = new int[] { s.left, s.top, s.right, s.bottom };
+        } else {
+            e = new int[] { i.getStableInsetLeft(), i.getStableInsetTop(), i.getStableInsetRight(), i.getStableInsetBottom() };
+            android.view.DisplayCutout c = android.os.Build.VERSION.SDK_INT >= 28 ? i.getDisplayCutout() : null;
+            if (c != null) e = new int[] { Math.max(e[0], c.getSafeInsetLeft()), Math.max(e[1], c.getSafeInsetTop()), Math.max(e[2], c.getSafeInsetRight()), Math.max(e[3], c.getSafeInsetBottom()) };
+        }
+        if (java.util.Arrays.equals(e, edges)) return;
+        edges = e;
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('resize'))", null);
     }
     @Override
     public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive(); }
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (pip == null || !pip.on()) immersive(); }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -110,6 +155,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         this.root = root;
         touch = isTouchDevice();
+        if (touch) root.setOnApplyWindowInsetsListener((v, i) -> { readEdges(i); return i; });
         // The page and the video are 16:9 (1920 x 1080): they go on a stage of that shape, as large as the
         // screen allows and centred. A screen of another shape (a phone, a tablet, MEmu's window) gets
         // black bars instead of a page cut on one side.
@@ -119,6 +165,7 @@ public class MainActivity extends Activity {
             int w = r - l, h = b - t;
             if (w <= 0 || h <= 0) return;
             if (pip != null && pip.fit(w, h)) return;       // (3.4, #224) Android's small window: drawn smaller, not laid out again
+            if (touch && barsStay() != barsOn) v.post(this::immersive);      // (3.6) a foldable opened or closed
             int sw = Math.min(w, Math.round(h * 16f / 9f)), sh = Math.min(h, Math.round(sw * 9f / 16f));
             if (touch && h > w) { sw = w; sh = h; }      // (2.0) a phone held upright: the page fills it (js/core.js TV.PORTRAIT)
             FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) stage.getLayoutParams();
@@ -254,6 +301,9 @@ public class MainActivity extends Activity {
         });
         if (BuildConfigDebug.on(this)) WebView.setWebContentsDebuggingEnabled(true);
         web.addJavascriptInterface(new Bridge(), "APLAndroid");
+        /* (3.6) A phone turned: the videos were placed as soon as the page asked, often before its view had its new width (a small
+           tile then sat at half its size, elsewhere). Placed again once it has it */
+        web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l == or - ol) return; if (player != null) player.replace(); if (tiles != null) tiles.replace(); });
         return web;
     }
 
@@ -790,6 +840,13 @@ public class MainActivity extends Activity {
             return touch && getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
         }
         @JavascriptInterface public String screenSize() { FrameLayout r = root; return r == null ? "" : r.getWidth() + "x" + r.getHeight(); }
+        /* (3.6) "top,right,bottom,left" in the unit of screenSize: the bars' and the camera's room over the page, which may be
+           narrower than the screen (a phone sideways), as on an iPhone (js/core.js fitPhone) */
+        @JavascriptInterface public String safeInsets() {
+            FrameLayout r = root, s = stage; int[] e = edges;
+            if (r == null || s == null || !barsStay()) return "0,0,0,0";
+            return Math.max(0, e[1] - s.getTop()) + "," + Math.max(0, e[2] - (r.getWidth() - s.getRight())) + "," + Math.max(0, e[3] - (r.getHeight() - s.getBottom())) + "," + Math.max(0, e[0] - s.getLeft());
+        }
         @JavascriptInterface public void halfPage(boolean on) { halfPage = on; runOnUiThread(() -> fitPage()); }      // (2.5.8) js/core.js TV.uiRes
         @JavascriptInterface public void pageWidth(int w) { Player.pageW = w > 0 ? w : 1920; player.replace(); tiles.replace(); }
         /* (2.0) The main video's sound (js/player.js setMuted) and the multiview's other tiles (Tiles.java, js/multiview.js) */
@@ -797,6 +854,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void mvPlay(int i, String url, double x, double y, double w, double h) { tiles.play(i, url, x, y, w, h); }
         // (2.3) a movie or an episode in a tile: from a moment (s), and where it is now
         @JavascriptInterface public void mvPlayAt(int i, String url, double x, double y, double w, double h, double start) { tiles.play(i, url, x, y, w, h, start); }
+        @JavascriptInterface public void mvTop(int i, boolean on) { tiles.top(i, on); }         // (3.6) said before mvPlay
+        @JavascriptInterface public void mvPlace(int i, double x, double y, double w, double h) { tiles.move(i, x, y, w, h); }
         @JavascriptInterface public double mvPos(int i) { return tiles.pos(i); }
         @JavascriptInterface public double mvDur(int i) { return tiles.dur(i); }
         @JavascriptInterface public void mvVolume(int i, boolean on) { tiles.volume(i, on); }
@@ -815,8 +874,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void landscape(boolean on) {
             if (!touch) return;
             videoLand = on;
-            runOnUiThread(() -> setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                                           : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER));
+            runOnUiThread(() -> {
+                setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                           : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+                immersive();
+            });
         }
         /* (2.0, 08/12) A phone held sideways gets the phone's own layout, as an iPhone does (js/core.js fitPhone): the
            page asks whether a video has the screen (it is laid out for the TV's 1920 then), and the screen's density, to
@@ -875,7 +937,7 @@ public class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(in, c);
         if (pip != null) pip.changed(in);
         pageEvent("syspip", String.valueOf(in));
-        if (!in) immersive();
+        if (!in) { immersive(); if (root != null) root.requestApplyInsets(); }
     }
     // a window of our own (a file to choose, a voice, another player): not a way out of APL TV
     @Override public void startActivityForResult(Intent i, int req, Bundle o) { if (pip != null) pip.quiet(); super.startActivityForResult(i, req, o); }

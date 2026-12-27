@@ -215,7 +215,7 @@
             var all = D.channelsIn(c.id);
             TV.menu(c.name, all.map(function (ch) {
                 var had = ids.indexOf(ch.id) >= 0;
-                return { label: ch.num + "   " + ch.name, check: had, run: function () {
+                return { label: TV.chTitle(ch), check: had, run: function () {
                     if (!had && ids.length < MAX) { ids.push(ch.id); save(); }
                     list(had ? ids.indexOf(ch.id) : ids.length - 1);
                 } };

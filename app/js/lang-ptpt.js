@@ -5,6 +5,8 @@
    Formal address without "você", "a + infinitive", sentence case for labels.
    ============================================================ */
 window.TV_LANG_PTPT = {
+    "Off: a channel's logo and name only. The digits of your remote still go to it.": "Desativado: só o logótipo e o nome do canal. Os números do comando continuam a funcionar.",
+    "Compact: smaller rows, more channels at once.": "Compacta: linhas mais pequenas, mais canais de uma vez.",
     "Bring Your Playlists to This Screen?": "Trazer as suas playlists para este ecrã?",
     "Your account holds playlists this screen does not have yet. They come with your Plex, Jellyfin and Stremio accounts and your keys, and this screen's go to your account too. To change it later: Settings > APL TV Account > Sync Playlists and Accounts.": "A sua conta tem playlists que este ecrã ainda não tem. Vêm com as suas contas Plex, Jellyfin e Stremio e as suas chaves, e as deste ecrã também vão para a sua conta. Para mudar depois: Definições > Conta do APL TV > Sincronizar playlists e contas.",
     "Your playlists are here: APL TV starts again with them.": "As suas playlists chegaram: o APL TV reinicia com elas.",
@@ -198,6 +200,10 @@ window.TV_LANG_PTPT = {
     "Connection Speed": "Velocidade da ligação",
     "Dropped Frames": "Fotogramas perdidos",
     "Waiting for the picture…": "A aguardar a imagem…",
+    "Categories in Live TV": "Categorias da TV em direto",
+    "Row at the Top": "Barra no topo",
+    "Column on the Left": "Coluna à esquerda",
+    "In Live TV and the TV Guide. Column on the left: every category in sight beside the channels; Left or Back goes to it.": "Na TV em direto e no Guia de TV. Coluna à esquerda: todas as categorias ficam visíveis ao lado dos canais; Esquerda ou Voltar leva até ela.",
     "Live TV": "TV em direto",
     "Search": "Pesquisar",
     "Settings": "Definições",

@@ -32,17 +32,20 @@
     function traditional(l) { return !/hans/.test(l) && /hant|^yue|[-_](tw|hk|mo)\b/.test(l); }
     /* Portuguese of Portugal (and of Angola, Mozambique, Cape Verde…): js/lang-ptpt.js over js/lang-pt.js, which is Brazil's.
        As for Traditional Chinese, the language stays "pt" for the rest of the app; TV.langKey ("pt-pt") tells the two apart */
+    /* (3.6) Catalan: js/lang-ca.js over js/lang-es.js, the same way. For the rest of the app the language is "es" (the titles, the
+       channels and the public guides of Spain); TV.langKey ("ca") tells the two apart. A text not in Catalan yet is in Spanish */
     function european(l) { return /^pt[-_](pt|ao|mz|cv|gw|st|tl)\b/.test(l); }
     function screenLanguage() {
         var l = String((global.navigator && (global.navigator.language || global.navigator.userLanguage)) || "en").toLowerCase();
         if (/^(zh|yue)\b/.test(l) && traditional(l)) return "zh-hant";
         if (european(l)) return "pt-pt";
+        if (/^ca\b/.test(l)) return "ca";
         return l.indexOf("fr") === 0 ? "fr" : l.indexOf("es") === 0 ? "es" : l.indexOf("pl") === 0 ? "pl" : l.indexOf("it") === 0 ? "it" : l.indexOf("pt") === 0 ? "pt" : l.indexOf("de") === 0 ? "de" : l.indexOf("tr") === 0 ? "tr" : l.indexOf("ar") === 0 ? "ar" : l.indexOf("zh") === 0 ? "zh" : "en";
     }
 
     // the language a choice of Settings gives ("auto", or one APL TV doesn't have: the screen's)
-    function langFor(choice) { return choice === "en" || choice === "zh-hant" || choice === "pt-pt" || TABLES[choice] ? choice : screenLanguage(); }
-    var langKey = langFor(saved()), hant = langKey === "zh-hant", portugal = langKey === "pt-pt", lang = hant ? "zh" : portugal ? "pt" : langKey;
+    function langFor(choice) { return choice === "en" || choice === "zh-hant" || choice === "pt-pt" || choice === "ca" || TABLES[choice] ? choice : screenLanguage(); }
+    var langKey = langFor(saved()), hant = langKey === "zh-hant", portugal = langKey === "pt-pt", catalan = langKey === "ca", lang = hant ? "zh" : portugal ? "pt" : catalan ? "es" : langKey;
     var toHant = hant && global.TV_HANT ? (function (H) {
         var c = {}, w = {}, i, p = H.w.split("|"), names = [];
         for (i = 0; i + 1 < H.c.length; i += 2) c[H.c.charAt(i)] = H.c.charAt(i + 1);
@@ -53,7 +56,7 @@
     })(global.TV_HANT) : function (s) { return s; };
     var hantSaid = {};
     var table = (TABLES[lang] && global[TABLES[lang]]) || {};
-    if (portugal) (function (own) { Object.keys(own).forEach(function (k) { table[k] = own[k]; }); })(global.TV_LANG_PTPT || {});
+    if (portugal || catalan) (function (own) { Object.keys(own).forEach(function (k) { table[k] = own[k]; }); })((portugal ? global.TV_LANG_PTPT : global.TV_LANG_CA) || {});
     /* Arabic (js/rtl.js): a run of the remote's arrows, a web address or a file's name keeps its own order inside the line */
     if (lang === "ar") Object.keys(table).forEach(function (k) { table[k] = String(table[k]).replace(/[◀▶▲▼](?: ?[◀▶▲▼])*|https?:\/\/\S*|\.[a-z][a-z0-9]{1,4}\b|[A-Z]{2}\|/g, "\u2066$&\u2069"); });
     /* French: the space before : ? ! ; » and after « never breaks (a Samsung M8 began a line with ": personne…") */
@@ -69,6 +72,8 @@
               touch: [[/(^|· )OK(?=[   ]:)/g, "$1Toucher"], [/(^|· )OK maintenu/g, "$1Appui long"], [/avec OK maintenu/g, "avec un appui long"], [/OK maintenu/g, "appui long"], [/Maintiens OK/g, "Appuie longuement"], [/maintiens OK/g, "appuie longuement"]] },
         es: { mouse: [[/(^|· )OK(?=: )/g, "$1Clic"], [/(^|· )Mantén OK/g, "$1Clic derecho"], [/Mantén OK/g, "Haz clic derecho"], [/mantén OK/g, "haz clic derecho"]],
               touch: [[/(^|· )OK(?=: )/g, "$1Toca"], [/Mantén OK/g, "Mantén pulsado"], [/mantén OK/g, "mantén pulsado"]] },
+        ca: { mouse: [[/(^|· )OK(?=: )/g, "$1Clic"], [/(^|· )Mantén premut OK(?=:)/g, "$1Clic dret"], [/Mantén premut OK/g, "Fes clic dret"], [/mantén premut OK/g, "fes clic dret"], [/mantenint premut OK/g, "amb un clic dret"]],
+              touch: [[/(^|· )OK(?=: )/g, "$1Toca"], [/([Mm])antén premut OK/g, "$1antén premut"], [/mantenint premut OK/g, "mantenint premut"]] },
         it: { mouse: [[/(^|· )OK(?=: )/g, "$1Clic"], [/(^|· )Tieni premuto OK/g, "$1Clic destro"], [/Tieni premuto OK/g, "Fai clic destro"], [/tieni premuto OK/g, "fai clic destro"], [/tenendo premuto OK/g, "con un clic destro"], [/Tenere premuto OK/g, "Il clic destro"]],
               touch: [[/(^|· )OK(?=: )/g, "$1Tocca"], [/([Tt])ieni premuto OK/g, "$1ieni premuto"], [/([Tt])en(ere|endo) premuto OK/g, "$1en$2 premuto"]] },
         pt: { mouse: [[/(^|· )OK(?=: )/g, "$1Clique"], [/(^|· )Segure OK(?=:)/g, "$1Botão direito"], [/Segure OK/g, "Clique com o botão direito"], [/segure OK/g, "clique com o botão direito"], [/mantém OK/g, "clica com o botão direito"], [/segurando OK/g, "com o botão direito"], [/Segurar OK/g, "O botão direito"]],
@@ -98,7 +103,7 @@
         return holdWay;
     }
     function forHands(s, english) {
-        var m = holdMode(), of = HOLD[english ? "en" : portugal ? "pt-pt" : lang], rules = m && of && of[m];
+        var m = holdMode(), of = HOLD[english ? "en" : portugal ? "pt-pt" : catalan ? "ca" : lang], rules = m && of && of[m];
         if (!rules || s.indexOf("OK") < 0) return s;
         for (var i = 0; i < rules.length; i++) s = s.replace(rules[i][0], rules[i][1]);
         return s;
@@ -124,9 +129,9 @@
     TV.hant = hant;
     TV.toHant = toHant;
     TV.langFor = langFor;          // (2.1.3) js/app.js: a profile chosen at the start in another language starts again in it
-    TV.locale = lang === "fr" ? "fr-FR" : lang === "es" ? "es-ES" : lang === "pl" ? "pl-PL" : lang === "it" ? "it-IT" : lang === "pt" ? (portugal ? "pt-PT" : "pt-BR") : lang === "de" ? "de-DE" : lang === "tr" ? "tr-TR" : lang === "ar" ? "ar-EG-u-nu-latn" : hant ? (/^(yue|zh)\b.*[-_](hk|mo)\b|^yue/i.test(String(global.navigator && global.navigator.language || "")) || !/[-_]tw\b/i.test(String(global.navigator && global.navigator.language || "")) ? "zh-HK" : "zh-TW") : lang === "zh" ? "zh-CN" : "en-US";
+    TV.locale = lang === "fr" ? "fr-FR" : lang === "es" ? (catalan ? "ca-ES" : "es-ES") : lang === "pl" ? "pl-PL" : lang === "it" ? "it-IT" : lang === "pt" ? (portugal ? "pt-PT" : "pt-BR") : lang === "de" ? "de-DE" : lang === "tr" ? "tr-TR" : lang === "ar" ? "ar-EG-u-nu-latn" : hant ? (/^(yue|zh)\b.*[-_](hk|mo)\b|^yue/i.test(String(global.navigator && global.navigator.language || "")) || !/[-_]tw\b/i.test(String(global.navigator && global.navigator.language || "")) ? "zh-HK" : "zh-TW") : lang === "zh" ? "zh-CN" : "en-US";
     /* (3.1, crash report 413) The language as TMDB and APL TV's server are asked for it: without the "Latin digits" of Arabic,
        which the server refused (400). Every Arabic screen then took it for down, and did all of its work itself */
-    TV.askLocale = TV.locale.replace(/-u-.*$/, "");
-    try { document.documentElement.lang = hant ? "zh-Hant" : portugal ? "pt-PT" : lang; } catch (e) {}
+    TV.askLocale = catalan ? "es-ES" : TV.locale.replace(/-u-.*$/, "");          // (3.6) few titles are in Catalan there
+    try { document.documentElement.lang = hant ? "zh-Hant" : portugal ? "pt-PT" : catalan ? "ca" : lang; } catch (e) {}
 })(window);

@@ -1320,7 +1320,7 @@
         var up = String(c || "").toUpperCase();
         if (up === "ZZ") return TV.t("International");
         try {
-            if (ccLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { ccNames = new global.Intl.DisplayNames([TV.hant || TV.langKey === "pt-pt" ? TV.locale : TV.lang || "en"], { type: "region" }); ccLang = TV.lang; }
+            if (ccLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { ccNames = new global.Intl.DisplayNames([TV.hant || TV.langKey === "pt-pt" || TV.langKey === "ca" ? TV.locale : TV.lang || "en"], { type: "region" }); ccLang = TV.lang; }
             var n = ccNames && ccNames.of(up);
             if (n && n !== up) return n;
         } catch (e) {}

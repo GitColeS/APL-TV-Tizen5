@@ -190,7 +190,7 @@
        page's picture, title, logo and text press nothing (only their buttons play it). None: nothing to press (a row's
        title, a gap, the background: pressing what had the focus elsewhere opened the wrong thing, or played the film). */
     var ITEMS = ".card, .pode, .schip, .lcard, .ep, .pcard, .opc, .opf, .btn, .srow, .menu__item, .alert__btn, .gcell, .crow, .lrow, .osd__popitem, .dk__k, " +
-                ".sfav__tile, .sfav__key, .setup__row, .tab, .chip, .pv__btn, .pv__tab, .osd__skip, .osd__nextcard, .mvt, " +
+                ".sfav__tile, .sfav__key, .setup__row, .tab, .chip, .pv__btn, .pv__tab, .osd__skip, .osd__nextcard, .mvt, .mvh, " +
                 ".kb__key, .search__field, .who__p, .who__manage, .rate__b, .pin__k";
     var LEARNED = {}, itemSel = null;
     function items() { if (!itemSel) { var k = Object.keys(LEARNED); itemSel = ITEMS + (k.length ? ", ." + k.join(", .") : ""); } return itemSel; }
@@ -529,7 +529,7 @@
             if (ri && ri.closest && ri.closest(MENU_ITEMS) && !ri.closest(".menu, .alert")) { down = null; okHeld(ri); return; }
             // a category's chip (Live TV, Movies, Series): its menu when it has one (Pin to the Front, hide it), else
             // Back as before (a right click on one went Back: pinning was only for a held left button)
-            if (ri && ri.closest && ri.closest(".chip") && !ri.closest(".menu, .alert")) {
+            if (ri && ri.closest && ri.closest(".chip, .catcol .lrow") && !ri.closest(".menu, .alert")) {
                 down = null;
                 bringFocus(ri, function () { var s = TV.topNav && TV.topNav(); if (s && s.canHold && s.canHold()) okHeld(ri); else tap(K.BACK); });
                 return;
@@ -614,6 +614,9 @@
             if (d.mouse) return;
             if (d.axis === "x") {
                 if (Math.abs(dx) < 50) return;
+                // (3.6) a list that changes to the side itself (js/multiview.js): it was closed, as by a phone's back gesture
+                var on = TV.topNav && TV.topNav();
+                if (on && on.swipe && on.swipe(TV.along(dx) < 0 ? 1 : -1)) return;
                 // (iPhone 08/12) Home's featured title: the one before or after, as a phone app's banner
                 var heroEl = onTabsScreen() && d.target && d.target.closest && d.target.closest(".hero"), hb = heroEl && heroEl.querySelectorAll(".hero__btns .btn");
                 if (hb && hb.length > 1) { bringFocus(TV.along(dx) < 0 ? hb[hb.length - 1] : hb[0], function () { tap(dx < 0 ? K.RIGHT : K.LEFT); }); return; }
@@ -849,7 +852,7 @@
         // (2.1) a phone's page top makes room for it at its left (css/tv2.css .has-tback .phead)
         document.documentElement.classList.toggle("has-tback", !!(on && TV.PORTRAIT && onTabsScreen()));
         // the channel list open over the picture: the button beside it, not over its title
-        if (on) tb.classList.toggle("is-aside", !!document.querySelector(".osd.is-on.has-list"));
+        if (on) tb.classList.toggle("is-aside", !!document.querySelector(".osd.is-on.has-list, .mvui.is-on .osd__list.is-start") && !TV.PORTRAIT);
         if (!tbOver && Date.now() >= tbUntil && tbTick) { clearInterval(tbTick); tbTick = null; }
     }
     /* The button pressed. A channel full screen with nothing open over it: out at once (the remote's Back first hides

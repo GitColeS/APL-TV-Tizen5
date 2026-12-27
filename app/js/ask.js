@@ -77,6 +77,7 @@
         backToCorner: { n: T("Back Keeps Playing"), v: "onoff", no: function () { return TV.PHONE; } },
         autoPreview: { n: T("Automatic Preview"), v: "onoff" },
         liveKeep: { n: T("Keep Playing in the Channel List"), v: "onoff" },
+        catsPlace: { n: T("Categories in Live TV"), v: [["top", T("Row at the Top")], ["left", T("Column on the Left")]], no: function () { return TV.PORTRAIT; }, after: function () { var c = TV.shell.current(); if (c === "live" || c === "guide") { TV.views[c].show(); if (TV.shell.focusOn() === "view") TV.views[c].enter(); } } },
         trailerPreviews: { n: T("Trailer Previews"), v: "onoff", no: function () { return !TV.preview || TV.PORTRAIT; } },
         resumePrompt: { n: T("Pick Up Where You Left Off"), v: "onoff" },
         guideTab: { n: T("Guide Tab"), v: "onoff", after: tabs },

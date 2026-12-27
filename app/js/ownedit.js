@@ -515,7 +515,7 @@
         items.push({ label: T("Change This Channel"), icon: "pencil", run: function () { open(O.defOf(ch.own.id) || ch.own, { from: from, after: function () { if (from.left && from.back) from.back(); else if (o.after) o.after(); } }); } });
         items.push({ label: T("Hide This Channel"), icon: "eyeOff", run: function () { O.change(ch.own, { off: true }); TV.toast(T("“{name}” is hidden. Your Channels brings it back.", { name: ch.name })); if (o.after) o.after(); } });
         items.push({ label: T("Your Channels"), icon: "list", run: function () { manage(o.after, from); } });
-        TV.menu(ch.num + "  " + ch.name, items);
+        TV.menu(TV.chTitle(ch), items);
     }
 
     O.manage = manage; O.make = make; O.menu = menu; O.addItem = addItem; O.addMenu = addMenu; O.fromPerson = fromPerson;

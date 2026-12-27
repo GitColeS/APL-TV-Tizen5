@@ -1278,6 +1278,9 @@
         /* Samsung, LG and Android TV: their helper keeps the others on the device's storage (service.js catStore,
            CatStore.java) and answers for them, the page holds the newest 200,000 (100,000 with little memory). A helper
            from before: the others in the page's saved copy, read when asked. */
+        /* (3.6, crash report #455) a box of 0.45 GB, half the memory of the smallest one seen before: closed during a film,
+           with 93,564 titles held. 30,000 there, the helper answers for the others as above */
+        if (TV.ANDROID && !TV.TOUCH && TV.RAM_EXACT && TV.RAM_MB < 700) return 30000;
         if (TV.LOW_RAM) return 100000;
         /* (3.6, crash report #448) an Android phone or tablet of 4 GB or less: 303,000 titles were all held there, with no
            limit, and Android stopped the page half a minute after the start. 120,000: 110 MB less for 400,000 titles */

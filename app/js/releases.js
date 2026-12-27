@@ -114,7 +114,8 @@
               : d.toLocaleDateString(TV.locale, d.getFullYear() === n.getFullYear() || days < 200 ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
         return s.charAt(0).toUpperCase() + s.slice(1);
     }
-    function label(it) { var f = infoOf(it); return f ? dayOf(f.when) + (f.why === "saga" ? " · " + T("Your Saga") : f.tv ? " · " + (TV.PORTRAIT ? T("S{s} E{e}", { s: 1, e: 1 }) : T("New Series")) : "") : ""; }
+    // (3.6, #209) a new series' day is the one of its own country, said when it isn't yours: "12 Dec (US) · New Series"
+    function label(it) { var f = infoOf(it); return f ? dayOf(f.when) + (f.tv && f.ref && f.ref.c && f.ref.c !== TV.meta.watchRegion() ? " (" + f.ref.c + ")" : "") + (f.why === "saga" ? " · " + T("Your Saga") : f.tv ? " · " + (TV.PORTRAIT ? T("S{s} E{e}", { s: 1, e: 1 }) : T("New Series")) : "") : ""; }
 
     /* ---------- a movie to come, opened ---------- */
     function open(it, after) {

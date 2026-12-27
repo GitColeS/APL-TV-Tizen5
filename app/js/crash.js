@@ -156,6 +156,9 @@
                before it is swiped away (crash report #395: three times in a day, each time "back on screen 0 s before").
                A page or an app that iOS itself stopped says so (page, java above). */
             if (TV.IOS && p.back && p.at - p.back < 1500) { TV.log("last session ended as it came back on screen: closed from the app switcher, not reported"); return null; }
+            /* (3.6) a Samsung: the remote's EXIT, held, has the TV close the app itself, and the page hears no more than the
+               key (crash report #457: "last key EXIT 0 s before"). Closed by the person */
+            if (TV.TIZEN && p.key === TV.KEY.EXIT && p.idle < 5000) { TV.log("last session ended right after the remote's EXIT key: closed by the person, not reported"); return null; }
             // (2.2.1) a browser: a tab closed, a computer asleep or a tab the browser dropped look the same (#187)
             if (TV.WEB) { TV.log("last session ended without a word in a browser: not reported"); return null; }
             if (standby) { TV.log("last session ended " + (p.saver ? "under the screen saver" : netGone ? "with the network gone" : "after " + Math.round(p.idle / 60000) + " min without the remote") + ": the TV's standby, not reported"); return null; }

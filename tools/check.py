@@ -58,7 +58,7 @@ for s in scripts:
 # ---- translations ----
 keys = []
 for s in scripts:
-    if s.endswith(("lang-fr.js", "lang-es.js", "lang-pl.js", "lang-it.js", "lang-pt.js", "lang-ptpt.js", "lang-de.js", "lang-tr.js", "lang-ar.js", "lang-zh.js", "hant.js", "qr.js")) or "service" in s or "alexa-skill" in s:
+    if s.endswith(("lang-fr.js", "lang-es.js", "lang-ca.js", "lang-pl.js", "lang-it.js", "lang-pt.js", "lang-ptpt.js", "lang-de.js", "lang-tr.js", "lang-ar.js", "lang-zh.js", "hant.js", "qr.js")) or "service" in s or "alexa-skill" in s:
         continue
     for m in re.finditer(r'\bT\(\s*"((?:[^"\\]|\\.)*)"', read(s)):
         if m.group(1) not in keys:
@@ -75,6 +75,11 @@ _txt = lambda f: set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)"\s*:', read(os.path.joi
 _gone = _txt("lang-ptpt.js") - _txt("lang-pt.js")
 if _gone:
     errors.append("lang-ptpt.js: %d texts are not in lang-pt.js:\n  %s" % (len(_gone), "\n  ".join(sorted(_gone))))
+
+# (3.6) and Catalan's over Spanish's
+_gone = _txt("lang-ca.js") - _txt("lang-es.js")
+if _gone:
+    errors.append("lang-ca.js: %d texts are not in lang-es.js:\n  %s" % (len(_gone), "\n  ".join(sorted(_gone))))
 
 # ---- version ----
 v_config = re.search(r'<widget[^>]*\sversion="([^"]+)"', read(os.path.join(APP, "config.xml"))).group(1)

@@ -30,17 +30,24 @@
     // (3.3) the layout "one big, one small": 5, as the versions before open a saved one side by side
     var PAIR = 5;
     function pairFits() { return !slots[2] && !slots[3]; }
+    /* (3.6, asked on Reddit) 6: one on the whole screen, a small one on top of it, in its lower right corner. Where a video can lie
+       over another one: a page's own videos (computers, browsers; on iPhone and iPad they lie over the app's player), Android from the package that has it (Tiles.java
+       top). Not on a Samsung (its players' order is not said anywhere) nor an LG (one video at a time) */
+    var OVER = 6;
+    function overOk() { return !TV.TIZEN && !TV.WEBOS && (TV.ANDROID && !TV.IOS ? !!(B && typeof B.mvTop === "function") : true) && !!(TV.player.canMute && TV.player.canMute()); }
+    function overFits() { return pairFits() && overOk(); }
     // the page's size: 1920 x 1080 on a TV, the whole window on a computer of another shape (TV.player.FULL)
     function rects() {
         var F = TV.player.FULL || [0, 0, 1920, 1080], W = F[2], H = F[3], w = Math.round(W / 2), h = Math.round(H / 2);
         if (layout === 2) return [[0, Math.round(H / 4), w, h], [w, Math.round(H / 4), W - w, h]];
         // (3.3) one big tile on the left (three quarters), one small one on the right, their lower edges on one line
         if (layout === PAIR) { var pw = Math.round(W * 3 / 4), ph = Math.round(H * 3 / 4), pt = Math.round((H - ph) / 2), qh = Math.round(H / 4); return [[0, pt, pw, ph], [pw, pt + ph - qh, W - pw, qh]]; }
+        if (layout === OVER) { var ow = Math.round(W * 0.3), oh = Math.round(ow * 9 / 16), gap = Math.round(W / 48); return [[0, 0, W, H], [W - ow - gap, H - oh - gap, ow, oh]]; }
         // (2.3) one big tile on the left (two thirds), two small ones on the right, one above the other
         if (layout === 3) { var bw = Math.round(W * 2 / 3), bh = Math.round(H * 2 / 3), t = Math.round((H - bh) / 2), sh = Math.round(bh / 2); return [[0, t, bw, bh], [bw, t, W - bw, sh], [bw, t + sh, W - bw, bh - sh]]; }
         return [[0, 0, w, h], [w, 0, W - w, h], [0, h, w, H - h], [w, h, W - w, H - h]];
     }
-    function nameOf(s) { return s.label || (s.vod ? vodName(s.vod) : s.ch.num + "  " + s.ch.name); }
+    function nameOf(s) { return s.label || (s.vod ? vodName(s.vod) : TV.chTitle(s.ch)); }
     /* ---------- (2.3) a movie or an episode in a tile: { vod: { item, ep, url, want: { id } | { s, e } }, pos, dur } ---------- */
     function epLabel(ep) { return T("S{s} E{e}", { s: ep.season, e: ep.episode }); }
     function epLine(ep) { return epLabel(ep) + ((ep._name || ep.title) ? " · " + (ep._name || ep.title) : ""); }      // as js/detail.js playEp
@@ -115,7 +122,11 @@
         if (TV.ANDROID && B && B.mvPlay) {
             this.onErr = onErr;
             this.kind = "native";
+            this.at = r;
+            // an older package cannot move a tile (place, below): it is given again, and starts again
+            this.again = B.mvPlace ? null : function (q) { try { if (o.vod && B.mvPlayAt) B.mvPlayAt(self.i, String(url), q[0], q[1], q[2], q[3], self.pos() || o.start || 0); else B.mvPlay(self.i, String(url), q[0], q[1], q[2], q[3]); } catch (e) {} };
             // (2.3) a movie: from where you stopped (an older app without it: from the beginning)
+            try { if (B.mvTop) B.mvTop(this.i, !!o.top); } catch (e) {}            // (3.6) before it is made: over the main video
             try { if (o.vod && B.mvPlayAt) B.mvPlayAt(this.i, String(url), r[0], r[1], r[2], r[3], o.start || 0); else B.mvPlay(this.i, String(url), r[0], r[1], r[2], r[3]); } catch (e) { onErr(e.message); }
             TV.log("multiview: tile " + this.i + " with ExoPlayer");
             return;
@@ -124,6 +135,7 @@
         v.muted = true; v.autoplay = true;
         v.style.left = r[0] + "px"; v.style.top = r[1] + "px"; v.style.width = r[2] + "px"; v.style.height = r[3] + "px";
         TV.$("mv").appendChild(v);
+        if (o.top) v.className += " is-top";
         v.addEventListener("error", function () { onErr("video " + (v.error && v.error.code)); });
         // the same ways in as the main player: hls.js and mpegts.js on a computer, LG's adaptive options
         if (TV.player.attach) this.h = TV.player.attach(v, url, { live: !o.vod, small: true, start: o.start || 0 }, onErr);
@@ -145,10 +157,17 @@
         this.kind = "video";
         TV.log("multiview: tile " + this.i + " with <video>");
     };
-    // the window changed size (a computer): the same tile, elsewhere
+    /* the window changed size (a computer), or the phone turned: the same tile, elsewhere. (3.6) On an Android phone held upright,
+       the first places were the upright page's, and the other videos stayed there once the page had turned */
     Extra.prototype.place = function (r) {
+        var self = this;
         if (this.v) { this.v.style.left = r[0] + "px"; this.v.style.top = r[1] + "px"; this.v.style.width = r[2] + "px"; this.v.style.height = r[3] + "px"; }
         else if (this.p) { var at = TV.margins ? TV.margins.rect(r, TV.player.FULL) : r; try { this.p.setDisplayRect(at[0], at[1], at[2], at[3]); } catch (e) {} }
+        else if (this.kind === "native" && String(this.at) !== String(r)) {
+            this.at = r;
+            // (its view has its new width a little after the page: Tiles.java place)
+            if (this.again) setTimeout(function () { if (self.kind === "native" && self.at === r && self.again) self.again(r); }, 700); else try { B.mvPlace(this.i, r[0], r[1], r[2], r[3]); } catch (e) {}
+        }
     };
     // (2.3) where its video is and how long it is, in seconds (0: it cannot tell)
     Extra.prototype.pos = function () { try { return this.v ? this.v.currentTime : this.p ? this.p.getCurrentTime() / 1000 : this.kind === "native" && B.mvPos ? B.mvPos(this.i) : 0; } catch (e) { return 0; } };
@@ -165,18 +184,22 @@
         if (this.kind === "native") { try { B.mvStop(this.i); } catch (e) {} }
         if (this.h) { TV.player.detach(this.h); this.h = null; }
         if (this.v) { try { this.v.pause(); this.v.removeAttribute("src"); while (this.v.firstChild) this.v.removeChild(this.v.firstChild); this.v.load(); } catch (e) {} if (this.v.parentNode) this.v.parentNode.removeChild(this.v); this.v = null; }
-        this.obj = null; this.kind = ""; this.onErr = null;
+        this.obj = null; this.kind = ""; this.onErr = null; this.again = null;
     };
 
     /* ---------- tiles ---------- */
+    /* (3.6) the list of channels open over the tiles stays: drawn again 6 s after Multiview opened (its hint goes), or
+       when a tile failed, the tiles took the list away with them, and its keys stayed there for nothing to see */
+    var listBox = null;
     function draw() {
         if (!root) return;
-        root.innerHTML = "";
+        for (var n = root.lastChild, p; n; n = p) { p = n.previousSibling; if (n !== listBox) root.removeChild(n); }
+        if (listBox && listBox.parentNode !== root) listBox = null;
         tiles = [];
         var rs = rects();
         rs.forEach(function (r, i) {
             var s = slots[i];
-            var t = el("div", "mvt" + (s && i === audio ? " is-audio" : ""));
+            var t = el("div", "mvt" + (s && i === audio ? " is-audio" : "") + (layout === OVER && i ? " is-top" : ""));
             t.style.left = r[0] + "px"; t.style.top = r[1] + "px"; t.style.width = r[2] + "px"; t.style.height = r[3] + "px";
             t.setAttribute("data-i", String(i));
             if (!s) t.innerHTML = "<div class='mvt__empty'><div class='mvt__plus'>" + TV.icon("plus", 44) + "</div><span>" + esc(T("Add a channel or a video")) + "</span></div>";
@@ -185,14 +208,16 @@
                     (s.err ? "<div class='mvt__err'>" + esc(s.vod ? T("This screen cannot play one more video at once.") : T("This screen cannot play one more channel at once.")) + "</div>" : "");
             }
             if (i === focus) t.classList.add("is-focused");
-            root.appendChild(t);
+            root.insertBefore(t, listBox);
             tiles.push(t);
         });
         screen.tiles = tiles; screen.index = focus;          // a tap or a held finger on a tile (js/touch.js byTile)
         // the keys' hint for a few seconds (it would cover the bottom tiles' names)
-        if (Date.now() > hintUntil) return;
+        if (Date.now() > hintUntil || listBox) return;
+        // (3.6) tiles down to the bottom (four, one big and two small): at the top, it was over a tile's name
+        var low = rs.some(function (r) { return r[1] + r[3] > (TV.player.FULL || [0, 0, 0, 1080])[3] - 60; });
         var name = saved >= 0 && list()[saved] ? list()[saved].name : "";
-        root.appendChild(el("div", "mvui__hint", (name ? "<b>" + esc(name) + "</b> · " : "") + esc(T("OK: sound or add · Hold OK: options · Back: full screen"))));
+        root.insertBefore(el("div", "mvui__hint" + (low ? " is-top" : ""), (name ? "<b>" + esc(name) + "</b> · " : "") + esc(T("OK: sound or add · Hold OK: options · Back: full screen"))), listBox);
     }
     function start(i) {
         var s = slots[i], r = rects()[i];
@@ -204,7 +229,7 @@
             D.pushRecent(s.ch.id);
         } else {
             players[i] = players[i] || new Extra(i);
-            players[i].play(D.streamUrl(s.ch), r, function (e) { TV.log("multiview tile " + i + ": " + e); if (slots[i] === s && !s.err) { s.err = true; draw(); } });
+            players[i].play(D.streamUrl(s.ch), r, function (e) { TV.log("multiview tile " + i + ": " + e); if (slots[i] === s && !s.err) { s.err = true; draw(); } }, { top: layout === OVER });
         }
     }
     /* (2.3) a movie or an episode: its episode found first (a series), then the main player (it asks the real link itself)
@@ -226,7 +251,7 @@
             realUrl(url).then(function (real) {
                 if (slots[i] !== s || !open || i === main) return;
                 players[i] = players[i] || new Extra(i);
-                players[i].play(real, r, function (e) { TV.log("multiview tile " + i + ": " + e); if (slots[i] === s && !s.err) { s.err = true; draw(); } }, { vod: true, start: at });
+                players[i].play(real, r, function (e) { TV.log("multiview tile " + i + ": " + e); if (slots[i] === s && !s.err) { s.err = true; draw(); } }, { vod: true, start: at, top: layout === OVER });
                 s.on = true;
                 applySound();
             }, function (e) { TV.log("multiview tile " + i + ": " + e.message); if (slots[i] === s && !s.err) { s.err = true; draw(); } });
@@ -243,6 +268,7 @@
         TV.player.stop();
         var n = rects().length;
         if (!slots[main] || main >= n) main = Math.max(0, firstFull(-1));
+        if (layout === OVER && slots[0]) main = 0;             // (3.6) the main player below, the extra one on top
         if (!slots[audio] || audio >= n) audio = main;
         if (audio !== main && !(TV.player.canMute && TV.player.canMute())) audio = main;
         slots.forEach(function (c, i) { if (c && i < n) start(i); });
@@ -275,6 +301,10 @@
         var n = slots.filter(Boolean).length, before = layout;
         if (layout === 3 && !slots[3]) return false;          // (2.3) one big, two small: kept while it holds them
         if (layout === PAIR && pairFits()) return false;
+        if (layout === OVER && overFits()) {                  // its small one alone: the whole screen for it
+            if (!slots[0] && slots[1]) { slots[0] = slots[1]; slots[1] = null; slots[0].on = false; audio = main = 0; return true; }
+            return false;
+        }
         layout = n > 2 || (slots[2] || slots[3]) ? 4 : 2;
         return before !== layout;
     }
@@ -293,7 +323,7 @@
         main = audio;
         // one channel: the empty tile beside it, to add another
         focus = firstFull(audio) >= 0 ? audio : audio === 0 ? 1 : 0;
-        layout = o.layout === 4 || (o.layout === 3 && !slots[3]) || (o.layout === PAIR && pairFits()) ? o.layout : 2;
+        layout = o.layout === 4 || (o.layout === 3 && !slots[3]) || (o.layout === PAIR && pairFits()) || (o.layout === OVER && overFits()) ? o.layout : 2;
         if (layout === 2) setLayout();
         open = true;
         hintUntil = Date.now() + 6000;
@@ -310,6 +340,7 @@
         for (var k = 0; k < 4; k++) { keepPlace(k); saveVod(slots[k]); }
         D.resumeChanged();
         open = false;
+        if (picker) picker.close();                // (3.6) closed with its list open (another page asked for): the list too
         clearTimeout(followTimer);
         if (!toFull && TV.PHONE && TV.videoTurn) TV.videoTurn(false);
         for (var i = 0; i < 4; i++) if (players[i]) players[i].stop();
@@ -455,14 +486,18 @@
         function itemsOf(g) { return (g.list || D.channelsIn(g.id)).filter(function (c) { return !seen[c.id]; }); }
         var box = el("div", "osd__list");
         // pointer-events: a finger reaches its lines (on a phone they were under the tile behind, and a tap chose nothing)
-        var ri = rects()[i], W = (TV.player.FULL || [0, 0, 1920])[2];
-        box.style.cssText = "opacity:1;transform:none;z-index:5;pointer-events:auto;left:" + (ri && ri[0] + ri[2] / 2 > W / 2 ? 1160 : 40) + "px";
+        var ri = rects()[i], W = (TV.player.FULL || [0, 0, 1920])[2], right = !!ri && ri[0] + ri[2] / 2 > W / 2;
+        box.style.cssText = "opacity:1;transform:none;z-index:5;pointer-events:auto;left:" + (right ? 1160 : 40) + "px";
+        if (right === !!TV.RTL) box.className += " is-start";          // (3.6) where Back is: it goes beside the list (js/touch.js)
         var head = el("div", "osd__listhead");
         box.appendChild(head);
         var clip = el("div", "osd__listclip");
         box.appendChild(clip);
         root.appendChild(box);
-        var vl = new TV.VList({ clip: clip, rowH: 100, viewH: 880, render: function (c) {
+        listBox = box;
+        var hint = root.querySelector(".mvui__hint");
+        if (hint) root.removeChild(hint);
+        var vl = new TV.VList({ clip: clip, rowH: 100, viewH: clip.clientHeight > 900 ? clip.clientHeight : 880, render: function (c) {
             // (2.3) a movie or a series: its picture, its name, where you are
             if (c.vod) {
                 var rv = el("div", "crow"), pic = el("div", "crow__logo crow__logo--pic"), it = c.vod.item, u = it.backdrop || it.poster;
@@ -473,7 +508,8 @@
                 return rv;
             }
             var r = el("div", "crow"), logo = el("div", "crow__logo"); TV.logoBox(logo, c);
-            r.appendChild(el("div", "crow__num", String(c.num))); r.appendChild(logo);
+            if (TV.chNum(c)) r.appendChild(el("div", "crow__num", TV.chNum(c)));
+            r.appendChild(logo);
             var n = TV.epg.now(c);
             r.appendChild(el("div", "crow__txt", "<div class='crow__name'>" + esc(c.name) + "</div><div class='crow__prog'>" + (n && n.cur ? esc(n.cur[2]) : "&nbsp;") + "</div>"));
             return r;
@@ -481,20 +517,38 @@
         function show() {
             var g = groups[gi];
             items = itemsOf(g);
+            /* (3.6, asked on Reddit, an iPad) the finger and the mouse: the list before, the list's name (all of them in a
+               menu), the list after. They were drawn arrows, for the remote's Left and Right: nothing answered a tap */
+            if ((TV.TOUCH || TV.DESKTOP || TV.WEB) && groups.length > 1) {
+                head.innerHTML = "<div class='mvh mvh--prev' data-step='-1'>" + TV.icon("chevron", 26) + "</div><div class='mvh mvh--name'><b>" + esc(g.name) + "</b></div><div class='mvh' data-step='1'>" + TV.icon("chevron", 26) + "</div><small>" + items.length + "</small>";
+                vl.set(items, 0);
+                return;
+            }
             head.innerHTML = "<span>" + esc(T("Add a channel or a video")) + "</span><em>" + (groups.length > 1 ? "◀ " : "") + esc(g.name) + (groups.length > 1 ? " ▶" : "") + "</em><small>" + items.length + "</small>";
             vl.set(items, 0);
         }
         show(); vl.setActive(true);
+        function step(n) { gi = (gi + n + groups.length) % groups.length; TV.sound.tick(); show(); }
+        function chooseList() { TV.menu(T("Add a channel or a video"), groups.map(function (g, n) { return { label: g.name, check: n === gi, focus: n === gi, run: function () { gi = n; show(); } }; })); }
+        var hit = null;                         // (3.6) what of the head a tap is on (js/touch.js), pressed by its OK
         picker = {
+            pointAt: function (t, click) { hit = null; if (!t.classList.contains("mvh")) return false; if (click) hit = t; return true; },
+            close: function () { done(null); },
+            swipe: function (n) { if (groups.length > 1) step(n); return true; },          // a finger to the side: the list after or before
             key: function (code) {
+                hit = null;
                 if (code === K.UP) vl.move(-1); else if (code === K.DOWN) vl.move(1);
-                else if ((code === K.LEFT || code === K.RIGHT) && groups.length > 1) { gi = (gi + (code === K.LEFT ? -1 : 1) + groups.length) % groups.length; TV.sound.tick(); show(); }
+                else if ((code === K.LEFT || code === K.RIGHT) && groups.length > 1) step(code === K.LEFT ? -1 : 1);
                 else if (TV.isBack(code)) done(null);
             },
-            ok: function () { done(vl.current()); }
+            ok: function () {
+                var h = hit; hit = null;
+                if (!h) { done(vl.current()); return; }
+                if (h.getAttribute("data-step")) step(+h.getAttribute("data-step")); else chooseList();
+            }
         };
         function done(c) {
-            TV.popNav(picker); picker = null;
+            TV.popNav(picker); picker = null; listBox = null;
             if (box.parentNode) box.parentNode.removeChild(box);
             if (!c) return;
             var was = slots[i];
@@ -530,6 +584,12 @@
                 focus = to; TV.sound.tick(); draw(); followSoon(); return;
             }
             if (layout === PAIR && (code === K.UP || code === K.DOWN)) { TV.sound.edge(); return; }
+            // (3.6) the small one is below and on the right of the big one's middle
+            if (layout === OVER && (code === K.UP || code === K.DOWN || code === K.LEFT || code === K.RIGHT)) {
+                var small = code === K.DOWN || code === K.RIGHT;
+                if ((focus === 1) === small) { TV.sound.edge(); return; }
+                focus = small ? 1 : 0; TV.sound.tick(); draw(); followSoon(); return;
+            }
             if (code === K.LEFT && focus % cols === 1) focus--;
             else if (code === K.RIGHT && focus % cols === 0 && focus + 1 < n) focus++;
             else if (code === K.UP && focus >= cols) focus -= cols;
@@ -554,7 +614,7 @@
                 { label: s.vod ? T("Change") : T("Change Channel"), icon: "list", run: function () { pick(i); } },
                 { label: T("Remove"), icon: "trash", danger: true, run: function () { remove(i); } });
             // (2.3) one big, two small: this tile in the big place
-            if (s && (layout === 3 || layout === PAIR) && i > 0) menu.push({ label: T("Show It Big"), icon: "aspect", run: function () { arrange(layout, i); } });
+            if (s && (layout === 3 || layout === PAIR || layout === OVER) && i > 0) menu.push({ label: T("Show It Big"), icon: "aspect", run: function () { arrange(layout, i); } });
             menu.push({ label: T("Layout"), icon: "grid", run: layoutMenu });
             menu.push({ label: T("Sound Follows the Selection"), icon: "speaker", check: !!TV.pref("mvFollow"), run: function () {
                 var on = !TV.pref("mvFollow");
@@ -574,6 +634,7 @@
     /* (2.3) The layout: two side by side, one big and one small (3.3), one big and two small, or four. The full tiles in order (the one given first:
        the big one), the empty ones after; a layout with fewer tiles than are full is not offered. */
     function arrange(n, first) {
+        if (n === OVER && first < 0) first = Math.max(0, firstFull(-1));
         // where each one is, read before they move (the players stay with their old places until they start again)
         for (var k = 0; k < 4; k++) { keepPlace(k); if (slots[k]) slots[k].on = false; }
         var heard = slots[audio], order = [];
@@ -582,15 +643,15 @@
         slots = [null, null, null, null];
         order.forEach(function (x, j) { slots[j] = x; });
         layout = n;
-        audio = Math.max(0, slots.indexOf(heard)); main = audio;
+        audio = Math.max(0, slots.indexOf(heard)); main = n === OVER ? 0 : audio;
         focus = Math.min(first >= 0 ? 0 : focus, rects().length - 1);
         draw(); restartAll();
         TV.log("multiview: layout " + n);
     }
     function layoutMenu() {
         var full = slots.filter(Boolean).length;
-        TV.menu(T("Layout"), [[2, T("Two Side by Side")], [PAIR, T("One Big, One Small")], [3, T("One Big, Two Small")], [4, T("Four Squares")]].filter(function (l) { return full <= (l[0] === PAIR ? 2 : l[0]); }).map(function (l) {
-            return { label: l[1], icon: "grid", check: layout === l[0], focus: layout === l[0], run: function () { if (layout !== l[0]) arrange(l[0], l[0] === 3 || l[0] === PAIR ? audio : -1); } };
+        TV.menu(T("Layout"), [[2, T("Two Side by Side")], [PAIR, T("One Big, One Small")], [OVER, T("A Small One on Top")], [3, T("One Big, Two Small")], [4, T("Four Squares")]].filter(function (l) { return l[0] === OVER ? full <= 2 && overOk() : full <= (l[0] === PAIR ? 2 : l[0]); }).map(function (l) {
+            return { label: l[1], icon: "grid", check: layout === l[0], focus: layout === l[0], run: function () { if (layout !== l[0]) arrange(l[0], l[0] === 3 || l[0] === PAIR || l[0] === OVER ? audio : -1); } };
         }));
     }
 

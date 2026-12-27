@@ -102,7 +102,7 @@
         if (GROUP_NAMES[g]) return TV.t(GROUP_NAMES[g]);
         if (!MORE_NAMES[g]) return g;
         try {
-            if (regionLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { regionNames = new global.Intl.DisplayNames([TV.hant || TV.langKey === "pt-pt" ? TV.locale : TV.lang || "en"], { type: "region" }); regionLang = TV.lang; }
+            if (regionLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { regionNames = new global.Intl.DisplayNames([TV.hant || TV.langKey === "pt-pt" || TV.langKey === "ca" ? TV.locale : TV.lang || "en"], { type: "region" }); regionLang = TV.lang; }
             var n = regionNames && regionNames.of(ISO[g] || g);
             if (n && n !== (ISO[g] || g)) return n;
         } catch (e) {}
