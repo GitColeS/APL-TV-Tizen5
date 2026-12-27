@@ -122,8 +122,9 @@
     /* liveOnly (a device with little memory, the automatic refresh): its channels only, the movies and series from before
        stay. Reading 100,000 movies again while the old ones are still in memory is what Android stopped the page for. */
     function loadXtream(src, progress, liveOnly) {
-        var prevC = cats[src.id], keepVod = !!(liveOnly && prevC && prevC.movies && prevC.series && (prevC.movies.items.length || prevC.series.items.length));
+        var prevC = cats[src.id];
         var out = { id: src.id, v: CATALOG_V, at: Date.now(), type: "xtream", live: { cats: [], chans: [] }, movies: { cats: [], items: [] }, series: { cats: [], items: [] }, failed: {} };
+        if (prevC && prevC.channelsOnly) out.channelsOnly = true;
         function lists(what) {
             return function (r) {
                 if (!Array.isArray(r[1])) throw new Error(r[1] && r[1].error ? String(r[1].error) : T("no list"));
@@ -141,9 +142,10 @@
             progress(T("Loading channels…"));
             return Promise.all([xApi(src, "get_live_categories"), xApi(src, "get_live_streams")]);
         }).then(function (r) {
+            if (!Array.isArray(r[1]) || (!r[1].length && prevC && prevC.live.chans.length)) throw new Error(T("no list"));
             out.live.cats = catList(r[0], src.id, "live");
             var num = 0;
-            (r[1] || []).forEach(function (c) {
+            r[1].forEach(function (c) {
                 if (!c || S.isSeparator(c.name)) return;
                 var info = S.channel(c.name);
                 num++;
@@ -152,7 +154,12 @@
                     logo: c.stream_icon || "", cat: src.id + ":" + c.category_id, epg: c.epg_channel_id || "", arch: parseInt(c.tv_archive, 10) ? (parseInt(c.tv_archive_duration, 10) || 1) : 0
                 });
             });
-            if (keepVod) { out.keptVod = true; TV.log("refresh of " + src.name + ": its channels only (" + (TV.SMALL ? "little memory" : "a big playlist, its movies once a day") + "), its movies and series stay"); return null; }
+            if (liveOnly) {
+                out.keptVod = !!(prevC && prevC.movies && prevC.series);
+                out.channelsOnly = !out.keptVod || !!(prevC.channelsOnly || prevC.missingVodParts);
+                TV.log("refresh of " + src.name + ": channels only (" + out.live.chans.length + ")");
+                return null;
+            }
             progress(T("Loading movies…"));
             return Promise.all([xApi(src, "get_vod_categories"), xApi(src, "get_vod_streams")]).then(lists("movies")).catch(lost("movies"));
         }).then(function (r) {
@@ -281,8 +288,10 @@
     var channelLoads = {};
     function refreshChannels(src, progress) {
         if (channelLoads[src.id]) return channelLoads[src.id];
+        progress = progress || function () {};
         var at = Date.now();
-        var p = TV.stalker.loadChannels(src, progress || function () {}).then(function (live) {
+        var p = src.type === "xtream" ? loadSource(src, progress, false, true).then(function () { rebuild(); }) :
+            TV.stalker.loadChannels(src, progress).then(function (live) {
             var c = cats[src.id];
             if (!c || !stillThere(src.id)) return;
             if (!live.chans.length && c.live.chans.length) throw new Error(T("no list"));
@@ -629,6 +638,20 @@
         }, Math.max(0, c.catalogRetryAt - Date.now()));
     }
     var behind = {};             // source id -> the end of a Stalker portal's titles still coming in the background
+    var xtreamLoads = {};
+    function loadXtreamSource(src, progress, liveOnly) {
+        var active = xtreamLoads[src.id];
+        if (active) {
+            if (liveOnly || !active.liveOnly) return active.promise;
+            function full() { return loadXtreamSource(src, progress, false); }
+            return active.promise.then(full, full);
+        }
+        var pending = loadFull(src, progress, liveOnly);
+        xtreamLoads[src.id] = { promise: pending, liveOnly: liveOnly };
+        function done() { delete xtreamLoads[src.id]; }
+        pending.then(done, done);
+        return pending;
+    }
     function stillThere(id) { return sources().some(function (s) { return s.id === id; }); }
     /* First-time Stalker setup can show channels while the first batch of titles is downloading. */
     function loadSource(src, progress, early, liveOnly, quick) {
@@ -640,6 +663,7 @@
             }
             return behind[src.id];
         }
+        if (src.type === "xtream") return loadXtreamSource(src, progress, liveOnly);
         if (src.type !== "stalker") return loadFull(src, progress, liveOnly, quick);
         var old = cats[src.id];
         if (quick && src.lazy === false && old && old.catalogPending && old.catalogRetryAt > Date.now()) return Promise.resolve(old);
@@ -738,7 +762,7 @@
         }
         cats[src.id] = c;
         updateSource(src.id, { error: "", at: c.at, counts: { live: c.live.chans.length, movies: c.movies.items.length, series: c.series.items.length }, account: c.account || null });
-        return saveCatalog(c, vodKept).then(function (ok) {
+        return saveCatalog(c, vodKept && !(src.type === "xtream" && prev.missingVodParts)).then(function (ok) {
             c.saveFailed = !ok;
             if (src.type === "stalker") resumeCatalog(src, c);
             return c;
@@ -812,6 +836,7 @@
             var head = { id: id, v: c.v || 1, at: c.at, type: c.type, account: c.account || null, epgUrl: c.epgUrl || "", live: pack(c.live, "live", id), parts: 3 };
             if (c.lazy) head.lazy = true;
             if (c.unfinished) head.unfinished = true;
+            if (c.channelsOnly) head.channelsOnly = true;
             if (c.type === "stalker" && !c.lazy) {
                 head.catalogPending = c.catalogPending;
                 if (c.catalogPending) head.catalogRetryAt = c.catalogRetryAt;
@@ -859,10 +884,19 @@
             });
         })); }).then(function () {
             // a playlist turned off keeps its saved catalog, read here, but is never loaded nor refreshed (#36)
-            var missing = list.filter(function (s) { return !s.off && !cats[s.id]; });
+            var missing = list.filter(function (s) { return !s.off && !cats[s.id] && s.type !== "xtream"; });
             var partial = list.filter(function (s) { return !s.off && cats[s.id] && (!cats[s.id].movies || !cats[s.id].series); });
-            partial.forEach(function (s) { repairing[s.id] = true; cats[s.id].unfinished = true; });
+            var channelSources = list.filter(function (s) {
+                var c = cats[s.id];
+                return !s.off && s.type === "xtream" && (!c || c.channelsOnly || !c.movies || !c.series);
+            });
+            partial.forEach(function (s) {
+                repairing[s.id] = true;
+                cats[s.id].unfinished = true;
+                if (s.type === "xtream") cats[s.id].missingVodParts = true;
+            });
             list.forEach(function (s) { var c = cats[s.id]; if (c) { c.movies = c.movies || { cats: [], items: [] }; c.series = c.series || { cats: [], items: [] }; } });
+            partial = partial.filter(function (s) { return s.type !== "xtream"; });
             if (partial.length) setTimeout(function () {
                 TV.log("movies and series: loading again in the background (" + partial.length + ")");
                 sequence(partial, function (s) { return loadSource(s, function () {}, false, false, true).catch(function (e) { TV.log("background " + s.name + ": " + e.message); }); }).then(rebuild);
@@ -874,14 +908,33 @@
                 refreshChannels(s).catch(function (e) { TV.log("channel refresh " + s.name + ": " + e.message); });
                 resumeCatalog(s, c);
             });
+            // The startup watchdog only waits for the screen. An uncached Xtream account may take
+            // minutes to download its VOD, so populate its channels after the saved library opens.
+            if (channelSources.length) setTimeout(function () {
+                sequence(channelSources, function (s) {
+                    var current = sourceOf({ src: s.id });
+                    if (!current || current.off) return;
+                    return refreshChannels(current).catch(function (e) { TV.log("channel refresh " + current.name + ": " + e.message); });
+                });
+            }, 1000);
             if (!missing.length) return;
-            return sequence(missing, function (s) { return loadSource(s, progress, true).catch(function (e) { TV.log("load " + s.name + ": " + e.message); TV.toast(s.name + " : " + e.message, true); }); })
-                .then(rebuild);
+            function loadMissing() {
+                return sequence(missing, function (s) {
+                    var current = sourceOf({ src: s.id });
+                    if (!current || current.off) return;
+                    return loadSource(current, progress, true).catch(function (e) { TV.log("load " + current.name + ": " + e.message); TV.toast(current.name + " : " + e.message, true); });
+                }).then(rebuild);
+            }
+            if (merged.live.chans.length || merged.movies.items.length || merged.series.items.length) {
+                setTimeout(loadMissing, 2000);
+                return;
+            }
+            return loadMissing();
         }).then(function () {
             // and the ones saved unfinished (closed while a big portal was loading, or its movies did not come)
             var old = sources().filter(function (s) {
                 var c = cats[s.id];
-                if (s.off || repairing[s.id] || !c || c.catalogPending) return false;
+                if (s.off || repairing[s.id] || !c || c.catalogPending || c.channelsOnly) return false;
                 var needsBackfill = s.type === "stalker" && s.lazy === false && c.catalogPending === undefined;
                 return needsBackfill || c.unfinished || Date.now() - (c.at || 0) > MAX_AGE || (c.v || 1) < CATALOG_V;
             });

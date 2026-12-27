@@ -352,7 +352,7 @@
             run: function () {
                 var off = !s.off; s.off = off;
                 D.updateSource(id, { off: off });
-                if (!off && !D.catalogOf(id)) loadWithProgress(s, function () { replaceTop(sourcePage(id)); });
+                if (!off && !D.catalogOf(id)) loadWithProgress(s, function () { replaceTop(sourcePage(id)); }, false, s.type === "xtream");
                 else replaceTop(sourcePage(id));
             } });
         // how far a big portal has got in the background (#36): drawn again every 2 seconds while it loads
@@ -440,7 +440,7 @@
         var catalogStatus = catalog && s.type === "stalker" && ((catalog.saveFailed || catalog.searchSaveFailed) ? T("Could not save the catalog to this device.") :
             catalog.catalogPending && !ld ? T("Catalog download will resume in the background.") : "");
         rows.push({ label: fmtCount(s), desc: s.error || catalogStatus || "" });
-        if (s.type === "stalker" && !s.off && D.catalogOf(id)) {
+        if (!s.off && (s.type === "xtream" || (s.type === "stalker" && D.catalogOf(id)))) {
             rows.push({ label: T("Refresh Channels"), icon: "refresh", run: function () {
                 loadWithProgress(s, function () { redraw(); }, false, true);
             } });

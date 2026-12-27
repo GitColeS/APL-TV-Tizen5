@@ -1,8 +1,8 @@
 {
- "version": "1.4.50",
+ "version": "1.4.51",
  "loader": 1,
  "reinstall": "1.4.17",
- "notes": "Keeps new portal search results and updates the playlist counts as they arrive.",
+ "notes": "Opens the saved library first and loads missing Xtream channels in the background.",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17"
