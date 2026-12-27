@@ -18,11 +18,11 @@
     "use strict";
 
     var LOADER = 1;
-    var REPO = "Knikt/APL-TV";
-    var BRANCH = "main";
+    var REPO = "GitColeS/APL-TV-Tizen5";
+    var BRANCH = "upstream-tizen5-preview";
     var BUILD = global.TV_BUILD || { version: "0", scripts: [], styles: [] };
     var RAW = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/app/";
-    var BETA = "https://raw.githubusercontent.com/" + REPO + "/beta/app/";     // (2.0) Settings > Update Channel > Beta: the "beta" branch
+    var BETA = RAW;      // Both update choices stay on the preview branch in this package.
     var KEY = "apltv.bundle";
 
     function cmp(a, b) {
