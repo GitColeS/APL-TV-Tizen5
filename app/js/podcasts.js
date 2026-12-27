@@ -538,6 +538,10 @@
         ["pt", "n", "O Assunto", "https://www.omnycontent.com/d/playlist/651a251e-06e1-47e0-9336-ac5a00f41628/04561b43-753d-4784-8e19-ac8b00e86411/3036d550-85b2-4301-b1e4-ac8b00e8641f/podcast.rss", "https://www.omnycontent.com/d/playlist/651a251e-06e1-47e0-9336-ac5a00f41628/04561b43-753d-4784-8e19-ac8b00e86411/3036d550-85b2-4301-b1e4-ac8b00e8641f/image.jpg?t=1668803692&size=Large", "g1"],
         ["pt", "n", "Linha Direta", "https://www.rfi.fr/br/podcasts/linha-direta/podcast", "https://s.rfi.fr/media/display/a80b496a-1c39-11ec-8b6a-005056bf30b7/w:1400/p:1x1/podcast-3000x3000-Linha%20Direta.jpg", "RFI Brasil"],
         ["pt", "c", "NerdCast", "https://api.jovemnerd.com.br/feed-nerdcast/", "https://megaphone-images.spotifycdn.com/podcasts/4adb4810-6e35-11f0-aab6-435e1b2473fa/image/749d9ceec478a5d865f55bbfaa021532.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress", "Jovem Nerd"],
+        ["pt-pt", "n", "A História do Dia", "https://www.omnycontent.com/d/playlist/b04d3ae5-22c4-41b6-b20a-aa54000ba759/608bb2e4-5b5f-49c9-9889-ae390106b3a2/e59accef-a2c2-4942-bd26-ae390108882b/podcast.rss", "https://www.omnycontent.com/d/programs/b04d3ae5-22c4-41b6-b20a-aa54000ba759/608bb2e4-5b5f-49c9-9889-ae390106b3a2/image.jpg?size=Large", "Observador"],
+        ["pt-pt", "n", "Expresso da Manhã", "https://www.omnycontent.com/d/playlist/8c0a4104-a688-4e57-91fd-ad7b00d5dddd/064a2199-5efd-4493-91fd-ad8e00d05623/d386d7cf-461c-4185-8e79-ad8e00d05636/podcast.rss", "https://www.omnycontent.com/d/programs/8c0a4104-a688-4e57-91fd-ad7b00d5dddd/064a2199-5efd-4493-91fd-ad8e00d05623/image.jpg?size=Large", "Expresso"],
+        ["pt-pt", "s", "90 Segundos de Ciência", "https://www.omnycontent.com/d/playlist/f175b1e3-ecc7-4dc5-8307-b3aa008ffd8a/236ecb80-0698-4af1-8dda-b40300f6c166/6a4802dc-624d-4ce2-bec6-b40300f6c172/podcast.rss", "https://www.omnycontent.com/d/playlist/f175b1e3-ecc7-4dc5-8307-b3aa008ffd8a/236ecb80-0698-4af1-8dda-b40300f6c166/6a4802dc-624d-4ce2-bec6-b40300f6c172/image.jpg?size=Large", "RTP Antena 1"],
+        ["pt-pt", "c", "Última Edição", "https://www.omnycontent.com/d/playlist/f175b1e3-ecc7-4dc5-8307-b3aa008ffd8a/e651d26a-a9f9-4a35-a3d0-b40300f6b986/0b51039e-1a92-4506-b188-b40300f6b98d/podcast.rss", "https://www.omnycontent.com/d/playlist/f175b1e3-ecc7-4dc5-8307-b3aa008ffd8a/e651d26a-a9f9-4a35-a3d0-b40300f6b986/0b51039e-1a92-4506-b188-b40300f6b98d/image.jpg?size=Large", "RTP Antena 2"],
         ["it", "s", "Scientificast", "https://www.spreaker.com/show/1762253/episodes/feed", "https://d3wo5wojvuv7l.cloudfront.net/t_rss_itunes_square_1400/images.spreaker.com/original/cb2664e61bb1d62d07ac5c8723331a20.jpg", "Scientificast"],
         ["it", "s", "Darwin", "https://feeds.simplecast.com/QGnB4yVS", "https://image.simplecastcdn.com/images/bf3b8cf6-194a-498e-a0ac-e852163b44f9/c49ef3b3-8648-495f-aaf0-fc4274b358b8/3000x3000/24ore_podcast_darwin1400.jpg?aid=rss_feed", "Radio 24"],
         ["tr", "s", "Gelecek Bilimde", "https://anchor.fm/s/7138470/podcast/rss", "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/1087196/1087196-1764280509653-95b59537b6a2f.jpg", "Gelecek Bilimde"],
@@ -558,7 +562,7 @@
     starters.all = function () { starters(); return stl; };
     /* The rows of a first visit: your language first, then English; the others only on their own row */
     function discover() {
-        var me = String(TV.lang || "en").slice(0, 2), l = starters(), out = [], used = {};
+        var me = TV.langKey === "pt-pt" ? "pt-pt" : String(TV.lang || "en").slice(0, 2), l = starters(), out = [], used = {};
         function near(x) { return x.l === me ? 0 : x.l === "en" ? 1 : 2; }
         function row(title, l2) { if (l2.length) out.push({ title: title, items: l2 }); l2.forEach(function (x) { used[x.id] = 1; }); }
         function of(th, far) { return l.filter(function (x) { return !used[x.id] && x.th.indexOf(th) >= 0 && near(x) < (far ? 3 : 2); }).sort(function (a, b) { return near(a) - near(b) || a.k - b.k; }); }
@@ -578,22 +582,29 @@
     var SMALL = [
         [/(ichef\.bbci\.co\.uk\/images\/ic\/)\d+x\d+\//, "$1480x480/"], [/(img\.rts\.ch\/.*?[?&]w=)\d+(&h=)\d+/, "$1480$2480"], [/(radiofrance\.fr\/pikapi\/images\/[\w-]+\/)\d+x\d+/, "$1400x400"],
         [/(omnycontent\.com\/d\/(?:programs|playlist)\/[^?]*\/image\.jpg).*$/, "$1?size=Medium"], [/(cloudfront\.net\/)t_rss_itunes_square_1400\//, "$1t_square_limited_480/"], [/(simplecastcdn\.com\/images\/.*\/)3000x3000\//, "$1640x640/"],
-        [/^https:\/\/megaphone-images\.spotifycdn\.com\/(podcasts\/[^?]+).*$/, "https://megaphone.imgix.net/$1?w=480&h=480&fit=crop&auto=format,compress"], [/(\.fr\/media\/display\/[\w-]+\/w:)\d+\//, "$1480/"], [/(tedcdn\.com\/.*[?&]w=)\d{4}/, "$1640"]
+        [/^https:\/\/megaphone-images\.spotifycdn\.com\/(podcasts\/[^?]+).*$/, "https://megaphone.imgix.net/$1?w=480&h=480&fit=crop&auto=format,compress"], [/(\.fr\/media\/display\/[\w-]+\/w:)\d+\//, "$1480/"], [/(tedcdn\.com\/.*[?&]w=)\d{4}/, "$1640"],
+        // (3.6, crash report #447) half of a first visit's covers still came 3000 dots a side
+        [/^https?:\/\/images\.ted\.com\/([^?]+).*$/, "https://pi.tedcdn.com/r/images.ted.com/$1?w=480"], [/(images\.(?:tagesschau|ndr)\.de\/image\/.*[?&]width=)\d{4}/, "$1512"], [/(media\.npr\.org\/.*[?&]s=)\d{4}/, "$1600"],
+        [/(\/twit_album_art_)\d{4}x\d{4}\//, "$1600x600/"], [/^https:\/\/assets\.pippa\.io\/(shows\/[^?]+).*$/, "https://open-images.acast.com/$1?height=480"], [/(\.fireside\.fm\/file\/fireside-images[^?]*\/cover)\.jpg/, "$1_small.jpg", "$1_medium.jpg"]          // 300 and 1400 dots: the second for a show's own page
     ];
-    function smallArt(u) { for (var i = 0; i < SMALL.length; i++) if (SMALL[i][0].test(u)) return u.replace(SMALL[i][0], SMALL[i][1]); return u; }
+    function smallArt(u, px) { for (var i = 0; i < SMALL.length; i++) if (SMALL[i][0].test(u)) return u.replace(SMALL[i][0], px > 320 && SMALL[i][2] || SMALL[i][1]); return u; }
     /* One picture at a time, drawn at the size it is shown and the big one let go: a page of big covers would take more
        memory than a TV has. Nothing is read back from it, so any host will do. */
-    var picQ = [], picOn = 0;
+    var picQ = [], picOn = 0, picRest = false;
     function art(node, url, px, done) { if (!url) { if (done) done(false); return; } picQ.push([node, url, px, done, false]); picNext(); }
     function picNext() {
-        if (picOn >= (TV.LOW_RAM || TV.LITE ? 1 : 3) || !picQ.length) return;
+        if (picRest || picOn >= (TV.LOW_RAM || TV.LITE ? 1 : 3) || !picQ.length) return;
         var j = picQ.shift(), im = new global.Image(), over = false, t = setTimeout(function () { end(false); }, 20000);
         picOn++;
         function end(good) {
             if (over) return;
             over = true; clearTimeout(t); picOn--;
             im.onload = im.onerror = null;
-            if (!good && !j[4] && smallArt(j[1]) !== j[1]) { j[4] = true; picQ.push(j); }          // the smaller copy is not there: the picture itself
+            /* (3.6, #447: an LG closed two seconds after this page opened, a channel in the corner) a big one is let go now, not
+               when the browser thinks of it, and the next waits a moment: several of 34 MB were there together */
+            if (im.naturalWidth * im.naturalHeight > 2e6 && !TV.DESKTOP && !TV.WEB) { picRest = true; setTimeout(function () { picRest = false; picNext(); }, 250); }
+            im.removeAttribute("src");
+            if (!good && !j[4] && smallArt(j[1], j[2]) !== j[1]) { j[4] = true; picQ.push(j); }          // the smaller copy is not there: the picture itself
             else if (j[3]) j[3](good);
             picNext();
         }
@@ -610,7 +621,7 @@
             end(true);
         };
         im.onerror = function () { end(false); };
-        im.src = j[4] ? j[1] : smallArt(j[1]);
+        im.src = j[4] ? j[1] : smallArt(j[1], j[2]);
     }
 
     /* ---------- the sound ----------
@@ -709,7 +720,7 @@
     /* What js/mediasession.js shows on a phone's lock screen and a computer's media keys (as TV.osd.info does) */
     function info() {
         if (!now) return null;
-        return { id: now.id, kind: "movie", title: now.ep.t, sub: now.show.n, art: smallArt(now.ep.im || now.show.im || ""), seek: now.len > 0, pos: now.pos, dur: now.len, rate: speed(), live: false };
+        return { id: now.id, kind: "movie", title: now.ep.t, sub: now.show.n, art: smallArt(now.ep.im || now.show.im || "", 480), seek: now.len > 0, pos: now.pos, dur: now.len, rate: speed(), live: false };
     }
 
     // the remote's own keys while nothing else plays: anywhere in the app

@@ -1689,9 +1689,11 @@
         if (tsh.start !== null && tsh.pos0 !== null && Date.now() - tsh.pausedAt < 60000) {
             var pos = TV.player.position() * 1000;
             tsh.start = tsh.at; tsh.pos0 = pos; tsh.paused = false;
+            TV.log("timeshift: goes on after " + Math.round((Date.now() - tsh.pausedAt) / 1000) + " s of pause");
             TV.player.resume(); drawLive(); show();
             return;
         }
+        TV.log("timeshift: goes on after " + Math.round((Date.now() - tsh.pausedAt) / 1000) + " s of pause, opened again there");
         tsPlayFrom(tsh.at, false);
     }
     function tsJump(dir, stepMs) {
@@ -1761,10 +1763,28 @@
     }
 
     /* ---------- movies and episodes ---------- */
+    /* (3.6, crash report 453) A video that closed APL TV twice just after it was opened: said, and asked, before the third.
+       Android: a player with its own decoders first, when there is one */
+    function vodAsk(o) {
+        var xs = TV.ANDROID && !TV.IOS && TV.external && TV.external.others ? TV.external.others() : [];
+        function leave() { if (open && mode === "vod" && !pip) finish(); else if (o.onClose) o.onClose(); }
+        TV.log("this video closed APL TV " + TV.crash.vidClosed(o.url) + " times just after it was opened: asked first");
+        TV.alert({ title: T("This video keeps closing APL TV."), message: T("This screen may not be able to play it. Another version of it may work, if there is one."),
+            buttons: xs.map(function (p) { return { label: T("Open in {name}", { name: p.name }), run: function () { TV.external.vod(o, function () { leave(); }, p); } }; })
+                .concat([{ label: T("Play Anyway"), run: function () { o.anyway = true; vodPlay(o); } }, { label: T("Close"), run: leave }]),
+            onCancel: leave });
+    }
+    function vidWatch(o) {
+        if (!TV.crash || !TV.blackbox || !TV.blackbox.video) return;
+        TV.blackbox.video(TV.crash.vidKey(o.url));
+        setTimeout(function () { if (vod !== o || !open) return; TV.blackbox.video(""); if (TV.player.state() === "PLAYING") TV.crash.vidFine(o.url); }, 120000);
+    }
     function vodPlay(o) {
         // (2.4, #96) another player chosen in Settings (js/external.js): it takes the movie or the episode (not in Watch Together)
         if (TV.external && !(TV.party && TV.party.active()) && TV.external.vod(o, function () { o.external = false; vodPlay(o); })) return;
+        if (!o.anyway && TV.crash && TV.crash.vidClosed(o.url) > 1 && !(TV.party && TV.party.active())) { vodAsk(o); return; }
         if (pip) { onClose = null; finish(); }            // (2.0) a video in the corner: its place is kept, it closes
+        vidWatch(o);
         vod = o; ch = null; tracksDone = false; subsOn = false; scrub = null; vb = null; ext = null; delayMs = 0; os = { state: "idle", list: [] }; nextShown = false;
         segs = null; skipOn = null; skipDone = {}; srvSegs = null; chapters = null;
         var keptDelay = o.ep && o.item ? (TV.load("subDelay", {}) || {})[o.item.id] : 0;
@@ -1793,7 +1813,7 @@
         var popts = { shapeKey: o.item && o.item.id ? "vod:" + o.item.id : "",
             // another address waiting (a replay's): the first one refused is given up at once, not after a minute of tries
             quickFail: !!(o.alts && o.alts.length) || o.rounds > 0,
-            replay: (o.item || {}).kind === "replay" ? {} : null,             // (3.2) js/player.js tryNames: its names tried once, not for each address
+            replay: (o.item || {}).kind === "replay" ? { from: Math.round(o.from || 0), to: Math.round(o.to || 0) } : null,             // (3.2) js/player.js tryNames: its names tried once, not for each address
             lengthNow: o.lengthNow || null,                     // (2.0) a recording still being written: its length so far
             live: false, src: o.item && o.item.src, start: start, rect: TV.player.FULL, uhd: /\b(4K|UHD|2160P?)\b/i.test((o.item && o.item.name) || "") || /\b(4K|UHD)\b/i.test((TV.data.catOf(o.item || {}).name) || ""),
             onReady: function () { setTimeout(applyTrackPrefs, 0); },
@@ -1885,8 +1905,19 @@
                 if (/^UHD_BLOCKED/.test(String(e))) { error(T("4K is off on this screen."), String(e), T("APL TV closed during a 4K picture here, so 4K videos are not played. Choose an HD version, or turn 4K back on in Settings > Playback.")); return; }
                 // (2.3) a browser that doesn't read this file (an .mkv in Firefox or Safari, a format it lacks)
                 if (TV.WEB && (dec || /video error [34]\b/.test(String(e)))) { error(T("This browser can't play this video."), String(e), T("Try it in Chrome or Edge, or in the APL TV app on your TV, phone or computer.")); return; }
+                // (3.6, #122) Android: a player installed that brings its own decoders can show it (js/external.js others)
+                var droid = dec && TV.ANDROID && !TV.IOS && !(TV.party && TV.party.active()), xs = droid && !pip && vod === o && TV.external ? TV.external.others() : [];
+                if (xs.length) {
+                    TV.log("not decoded here (" + String(e).slice(0, 80) + "): offered in " + xs.map(function (p) { return p.name; }).join(", "));
+                    if (TV.motion) TV.motion.stop();
+                    TV.alert({ title: T("This screen cannot decode this video."), message: T("Another player, with its own decoder, may show it."),
+                        buttons: xs.map(function (p) { return { label: T("Open in {name}", { name: p.name }), run: function () { if (vod === o) TV.external.vod(o, function () {}, p); } }; })
+                            .concat([{ label: T("Close"), run: function () { if (vod === o) finish(); } }]),
+                        onCancel: function () { if (vod === o) finish(); } });
+                    return;
+                }
                 error(dec ? T("This screen cannot decode this video.") : T("This video cannot be played."), String(e),
-                      dec ? T("Try another version of it, if there is one.") : T("Try again later, or try another version if there is one."));
+                      droid ? T("Install VLC, and APL TV can open this video in it. Or try another version of it, if there is one.") : dec ? T("Try another version of it, if there is one.") : T("Try again later, or try another version if there is one."));
             }
         };
         /* (2.4) another version or a backup server: the same options, without what the player noted about the address
@@ -2566,6 +2597,7 @@
         } catch (e) {}
         if (mode === "vod") { save(false); tell("stop"); trakt("stop"); if (!keepPlayer) TV.player.stop(); D.resumeChanged(); }
         if (TV.thumbs) TV.thumbs.close();
+        if (TV.blackbox && TV.blackbox.video) TV.blackbox.video("");       // (3.6) vidWatch
         stopExt(); clearTimeout(subTimer); putSub("");     // no subtitle line left on screen after the video
         closeOsd();
         if (TV.pushShelf) TV.pushShelf();

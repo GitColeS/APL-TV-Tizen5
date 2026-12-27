@@ -383,6 +383,7 @@
         this.clipEl.appendChild(this.strip);
         this.root.appendChild(this.clipEl);
         this.cards = [];
+        this.far = !!opts.far;
         this.build();
         var self = this;
         this.nat = !!TV.NATIVE;
@@ -424,6 +425,7 @@
         return this._step || (this.cardW() + this.gap);
     };
     Strip.prototype.lazy = function () {
+        if (this.far) return;                              // (3.6) a row still far below: its pictures wait (js/podcastpages.js)
         var w = this.cardW() + this.gap, first = Math.floor(this.scroll / w) - 1, last = first + Math.ceil(this.width / w) + 3;
         for (var i = Math.max(0, first); i < Math.min(this.cards.length, last); i++) {
             var c = this.cards[i];
@@ -639,7 +641,7 @@
         this.items = items;
         this.index = Math.max(0, idx);
         if (!this.nat) this.scroll = Math.max(0, this.scroll + (Math.floor(this.index / this.cols) - oldRow) * this.ch);
-        this.inner.style.height = Math.ceil(items.length / this.cols) * this.ch + "px";
+        this.inner.style.height = Math.ceil(items.length / this.cols) * this.ch + (this.nat && TV.barRoom ? TV.barRoom() + 20 : 0) + "px";     // (a phone: as in set)
         this.marked = -1;
         this.draw();
         return true;
@@ -941,8 +943,10 @@
             var se = x.item.kind === "series" && /^\D*(\d+)\D+(\d+)/.exec(String(r.epLabel || "").split(" · ")[0]);
             return TV.card.wide(x.item, { sub: sub, progress: r.upNext ? 0 : (r.dur ? r.pos / r.dur : 0), episode: se ? { s: +se[1], e: +se[2] } : null });
         },
+        /* opts.prog: a programme to come instead of what is on now (js/tonight.js): no LIVE badge nor progress, opts.cap under
+           the card, opts.pic() its picture's address, opts.item what the card stands for */
         channel: function (ch, opts) {
-            var c = el("div", "card card--channel"), art = el("div", "card__art");
+            var prog = opts && opts.prog, c = el("div", "card card--channel"), art = el("div", "card__art");
             // a long name without a logo ("EVENT 01 : ALBANIE VS FINLANDE 20:45") in smaller letters, under the LIVE badge
             var txt = " card__logo--txt" + (String(ch.name).length > 16 ? " is-long" : "");
             var logo = el("div", "card__logo" + (ch.logo ? "" : txt), ch.logo ? "" : esc(ch.name));
@@ -950,9 +954,9 @@
             var now = el("div", "card__now"), bar = el("div", "card__bar");
             bar.innerHTML = "<i style='width:0'></i>";
             art.appendChild(now); art.appendChild(bar);
-            art.appendChild(el("div", "card__live", "<span class='badge badge--live'>" + esc(T("LIVE")) + "</span>"));
+            if (!prog) art.appendChild(el("div", "card__live", "<span class='badge badge--live'>" + esc(T("LIVE")) + "</span>"));
             c.appendChild(art);
-            c.appendChild(el("div", "card__cap", esc(ch.name)));
+            c.appendChild(el("div", "card__cap", esc(prog && opts.cap || ch.name)));
             c._art = function () {
                 c._shown = true;
                 loadShot();
@@ -983,11 +987,11 @@
             function loadProg() {
                 if (!TV.epg.artOf) return;
                 // the picture's address is in the key: a guide refreshed with a corrected one is tried at once
-                var n = TV.epg.now(ch), p = n && n.cur, key = p ? p[0] + "|" + p[2] + "|" + (p[5] || "") : "";
+                var n = prog ? null : TV.epg.now(ch), p = prog || n && n.cur, key = p ? p[0] + "|" + p[2] + "|" + (p[5] || "") : "";
                 if (key === art._prog) return;
                 art._prog = key;
                 if (!p) { if (art._progUrl) fallBack(); return; }
-                TV.epg.artOf(ch, p).then(function (url) {
+                (prog && opts.pic ? opts.pic() : TV.epg.artOf(ch, p)).then(function (url) {
                     if (art._prog !== key) return;
                     if (!url) { if (art._progUrl) fallBack(); return; }
                     var im = new Image();
@@ -1002,13 +1006,14 @@
             }
             c._update = function () {
                 if (c._shown) loadShot();
+                if (prog) { now.textContent = prog[2]; bar.style.display = "none"; return; }
                 var n = TV.epg.now(ch);
                 now.textContent = n && n.cur ? n.cur[2] : "";
                 bar.style.display = n && n.cur ? "" : "none";
                 bar.firstChild.style.width = Math.round(TV.epg.progress(n && n.cur) * 100) + "%";
             };
             c._update();
-            c._item = ch;
+            c._item = opts && opts.item || ch;
             return c;
         }
     };
@@ -1108,6 +1113,41 @@
     TV.prefetchLogo = function (u) {
         if (!u || logoOk[u] || logoBad[u] || logoWait[u]) return;
         loadLogo(u, function () {}, true);
+    };
+    /* The picture of a programme, large and faded at the top right behind its title, as in Google TV's guide: Live TV and the
+       Guide (css/tv2.css .lv__art: gone while a channel plays behind, and on a phone). None for it: the plain page.
+       wait: ms on a programme before its picture is asked (the Guide, crossed quickly) */
+    TV.progBack = function (wait) {
+        var box = el("div", "lv__art", "<div class='lv__artimg'></div><div class='lv__artimg'></div>"), shown = "", key = "", flip = 0, timer = null;
+        function paint(url) {
+            if (url === shown) return;
+            shown = url;
+            var a = box.children[flip = 1 - flip], o = box.children[1 - flip];
+            if (url) a.style.backgroundImage = TV.cssUrl(url);
+            a.classList.toggle("is-on", !!url);
+            o.classList.remove("is-on");
+        }
+        function ask(ch, p, k) {
+            function none() { if (key === k) paint(""); }
+            TV.epg.picOf(ch, p).then(function () { return TV.epg.artOf(ch, p); }).then(function (url) {
+                if (key !== k) return;
+                if (!url) { paint(""); return; }
+                var im = new Image();
+                im.onload = function () { TV.calm(function () { if (key === k) paint(url); }, 220); };
+                im.onerror = none;
+                im.src = url;
+            }).then(null, none);
+        }
+        return { el: box, show: function (ch, p) {
+            if (TV.PHONE || TV.PORTRAIT || !TV.epg.artOf) return;
+            var k = ch && p ? ch.id + "|" + p[0] + "|" + p[2] : "";
+            if (k && k === key) return;
+            key = k;
+            clearTimeout(timer);
+            if (!k) paint("");
+            else if (wait) timer = setTimeout(function () { ask(ch, p, k); }, wait);
+            else ask(ch, p, k);
+        } };
     };
     TV.logoBox = function (node, ch) {
         node.textContent = "";

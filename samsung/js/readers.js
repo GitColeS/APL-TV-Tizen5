@@ -216,8 +216,12 @@
             url = url ? decodeXml(url) : "";
             if (inner.indexOf("themoviedb") >= 0) {
                 var tm = inner.match(/<episode-num[^>]*system="themoviedb(?:\.org)?"[^>]*>\s*(movie|tv)\/(\d+)/i);
-                if (tm) return url + "\ntmdb:" + tm[1].toLowerCase() + "/" + tm[2];
+                if (tm) url += "\ntmdb:" + tm[1].toLowerCase() + "/" + tm[2];
             }
+            // its genre and its age rating, for the Guide's header (js/epg.js factsOf)
+            var cat = inner.match(/<category[^>]*>\s*([^<\s][^<]{0,59})<\/category>/), age = inner.match(/<rating[^>]*>\s*<value>\s*([^<\s][^<]{0,11})<\/value>/);
+            if (cat) url += "\ncat:" + decodeXml(cat[1]).trim();
+            if (age) url += "\nage:" + decodeXml(age[1]).trim();
             return url;
         }
         function xmltvTime(s) {

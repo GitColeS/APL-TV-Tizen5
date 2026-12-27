@@ -2,7 +2,7 @@
    tonight.js (2.3): Home's "Tonight" row. What your favorite channels (or the
    30 you watched last, without favorites) show this evening: the programmes of
    the guide that start between 20:30 and 21:30, the films first with their TMDB
-   poster and rating. After 22:30 it is tomorrow evening's ("Tomorrow Evening").
+   picture. After 22:30 it is tomorrow evening's ("Tomorrow Evening").
    No guide (Settings > TV Guide off) or nothing found: no row.
    OK on one: Watch Now when it is on, Remind Me (js/guide.js), Record
    (js/recordings.js) where the screen records.
@@ -112,38 +112,16 @@
     }
     TV.epg.onUpdate(function () { soon(); });
 
-    /* ---------- a card: the programme's picture (a film's TMDB backdrop and poster), its time and channel ---------- */
-    function picture(art, url, size) {
-        if (!url) return;
-        var im = new Image();
-        im.onload = function () {
-            if (im.naturalWidth < 60 || im.naturalHeight < 60) return;
-            var old = art.querySelector(".card__img");
-            if (old) old.parentNode.removeChild(old);
-            im.className = "card__img";
-            art.insertBefore(im, art.firstChild);
-            var fb = art.querySelector(".card__fallback");
-            if (fb) fb.style.display = "none";
-        };
-        im.src = TV.sized(url, size || "w780");
-    }
+    /* ---------- a card: the channel cards' own (js/ui.js TV.card.channel), with the programme's picture (a film's TMDB
+       backdrop, else the guide's), its title on it, its time and channel under it ---------- */
     function card(x) {
-        var c = TV.card.wide({ id: x.id, kind: "tonight", title: x.title, name: x.title }, { sub: TV.hhmm(x.p[0]) + "  ·  " + x.ch.name });
-        var art = c.querySelector(".card__art"), fb = art.querySelector(".card__fallback");
-        // no picture yet (or none): the channel's logo, not the title twice
-        if (fb && TV.logoBox) { fb.textContent = ""; var lg = el("div", "tn__logo"); fb.appendChild(lg); TV.logoBox(lg, x.ch); }
-        c._art = function () {
-            function guidePic() { if (TV.epg.artOf) TV.epg.artOf(x.ch, x.p).then(function (u) { picture(art, u); }); }
-            if (!x.film || !TV.meta.enabled()) { guidePic(); return; }
-            TV.meta.lookup({ kind: "movie", title: x.film.t, name: x.film.t, year: x.film.y }, x.film.id).then(function (m) {
-                if (!m) { guidePic(); return; }
-                if (m.backdrop) picture(art, m.backdrop); else guidePic();
-                if (m.poster) { var po = el("div", "tn__poster"); po.style.backgroundImage = TV.cssUrl(TV.sized(m.poster, "w185")); art.appendChild(po); art.classList.add("has-tnposter"); }
-                var r = m.imdb ? TV.meta.imdbBadge(m.imdb) : m.tmdb ? "<span class='imdb'><b>TMDB</b><span>" + TV.meta.fmt(m.tmdb) + "</span></span>" : "";
-                if (r) art.appendChild(el("div", "tn__rate", r));
-            });
-        };
-        return c;
+        function guidePic() { return TV.epg.picOf(x.ch, x.p).then(function () { return TV.epg.artOf(x.ch, x.p); }); }
+        return TV.card.channel(x.ch, { prog: x.p, item: x, cap: TV.hhmm(x.p[0]) + "  ·  " + x.ch.name, pic: function () {
+            if (!x.film || !TV.meta.enabled()) return guidePic();
+            return TV.meta.lookup({ kind: "movie", title: x.film.t, name: x.film.t, year: x.film.y }, x.film.id).then(function (m) {
+                return m && m.backdrop ? TV.sized(m.backdrop, "w780") : guidePic();
+            }, guidePic);
+        } });
     }
 
     /* ---------- OK: watch it, be reminded of it, record it ---------- */
@@ -156,14 +134,6 @@
         if (!items.length) items.push({ label: T("Watch {ch} Now", { ch: x.ch.name }), icon: "play", run: function () { TV.live.play(x.ch, list); } });
         TV.menu(x.title + "  ·  " + TV.hhmm(x.p[0]), items);
     }
-
-    var css = document.createElement("style");
-    css.textContent =
-        ".tn__poster { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 100px; border-radius: 10px; background: #222 center / cover no-repeat; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }" +
-        ".has-tnposter .card__wtxt { padding-left: 128px; }" +
-        ".tn__rate { position: absolute; right: 12px; top: 12px; padding: 4px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); }" +
-        ".tn__logo { width: 150px; height: 84px; margin: 0 auto 70px; border-radius: 14px; background: #fff center / contain no-repeat; background-origin: content-box; padding: 8px; color: #000; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }";
-    (document.head || document.documentElement).appendChild(css);
 
     TV.tonight = { items: items, title: title, card: card, open: open };
 })(window);

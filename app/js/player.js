@@ -1247,6 +1247,8 @@
                 try { av.setStreamingProperty("BUFFER_MS", more ? "10000" : "0"); } catch (e) {}
                 if (more) TV.log((opts.live ? "live" : "movie") + " cushion 10 s");
             }
+            // a replay whose program is still on: from its beginning, not from now (Player.java fromStart)
+            if (TV.ANDROID && opts.replay) { try { av.setStreamingProperty("FROM_START", opts.replay.from ? opts.replay.from + "," + opts.replay.to : "1"); } catch (e) {} }
             if (opts.live) { try { av.setTimeoutForBuffering(15); } catch (e) {} }
             av.prepareAsync(function () {
                 if (!cur || cur.token !== my) return;

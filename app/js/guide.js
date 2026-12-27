@@ -21,13 +21,15 @@
         // (iPhone 08/12) down to the tabs at the bottom, from under the status bar (css/tv2.css .is-portrait .guide__grid)
         VIS = TV.PORTRAIT ? Math.max(260, (global.innerHeight || 1080) - (TV.WIDE ? 222 : 336) - TV.safe.top - TV.barRoom() - (TV.headRoom ? TV.headRoom() : 0)) : 580;
     }
-    var root, top, gridBody, rowsEl, ruler, nowLine, catBtn, findBtn, lensEl, lens = false, catAt = 0;
+    var root, top, art, gridBody, rowsEl, ruler, nowLine, catBtn, findBtn, lensEl, lens = false, catAt = 0;
     var chans = [], row = 0, focusTime = 0, t0 = 0, scrollY = 0, cells = {}, visible = false, zone = "grid", previewTimer = null, playingId = null;
     var catId = null, overlay = null;     // overlay: the guide was opened from the full-screen player (GUIDE key, ▶ in its list): Back returns there
 
     function build() {
         root = TV.$("v-guide");
         root.innerHTML = "";
+        art = TV.progBack(300);
+        root.appendChild(art.el);
         root.appendChild(el("div", "guide__shade"));
         top = el("div", "guide__top");
         root.appendChild(top);
@@ -189,9 +191,12 @@
         cr.appendChild(findBtn);
         top.appendChild(cr);
         TV.grow(catBtn); TV.grow(findBtn);
-        if (!ch) return;
         var real = p && !p[4];
-        top.appendChild(el("div", "guide__title", esc(real ? p[2] : ch.name)));
+        art.show(ch, real ? p : null);
+        if (!ch) return;
+        var title = el("div", "guide__title", esc(real ? p[2] : ch.name));
+        top.appendChild(title);
+        if (!TV.PHONE && !TV.PORTRAIT) { about(title, real ? p : null, ch); return; }
         top.appendChild(el("div", "guide__meta", "<span class='badge'>" + ch.num + "</span><span>" + esc(ch.name) + "</span>" +
             (real ? "<span class='dot'></span><span>" + TV.dayName(new Date(p[0])) + " " + TV.hhmm(p[0]) + " – " + TV.hhmm(p[1]) + "</span>" : "") +
             (real && p[0] <= Date.now() && p[1] > Date.now() ? "<span class='badge badge--live'>" + esc(T("LIVE")) + "</span>" : "")));
@@ -202,7 +207,50 @@
             TV.epg.plotOf(ch, p).then(function (d) { if (d && tok === descTok && visible) top.appendChild(el("div", "guide__desc", esc(d))); });
         }
     }
-    var descTok = 0;
+    var descTok = 0, aboutKey = "", aboutTimer = null;
+    /* On a TV, under the title: the channel's logo with the hours and the time left, then what the guide says of the programme
+       (age rating, genre, episode), its year and score, then its plot (the guide's, else TMDB's). What is missing takes no room. The
+       later programme's own details, and TMDB's, are asked once you stay on it */
+    function about(title, p, ch) {
+        var tok = descTok, now = Date.now(), on = p && p[0] <= now && p[1] > now, logo = el("div", "guide__logo"),
+            meta = el("div", "guide__meta", "<span class='badge'>" + ch.num + "</span>" +
+                (p ? "<span>" + TV.dayName(new Date(p[0])) + " " + TV.hhmm(p[0]) + " – " + TV.hhmm(p[1]) + "</span>" : "") +
+                (on ? "<span class='badge badge--live'>" + esc(T("LIVE")) + "</span><div class='bar'><i style='width:" + Math.round(TV.epg.progress(p) * 100) + "%'></i></div><span>" +
+                    esc(T("{n} min left", { n: Math.max(1, Math.round((p[1] - now) / 60000)) })) + "</span>" : "")),
+            facts = el("div", "guide__facts"), desc = el("div", "guide__desc"), more = null;
+        TV.logoBox(logo, ch);
+        TV.live.logoFits(logo, 44, 116);
+        meta.insertBefore(logo, meta.firstChild);
+        top.appendChild(meta);
+        clearTimeout(aboutTimer);
+        if (!p) { aboutKey = ""; return; }
+        top.appendChild(facts);
+        top.appendChild(desc);
+        function draw() {
+            var f = TV.epg.factsOf(p), m = more || {}, plot = f.plot || m.plot || "",
+                ep = f.season && f.episode ? T("S{s} E{e}", { s: f.season, e: f.episode }) : f.episode ? "E" + f.episode : f.season ? "S" + f.season : "";
+            TV.live.logoFits(logo, 44, 116);                        // (its logo may have come since)
+            if (p[2].indexOf(f.name) >= 0) f.name = "";              // (the title says it already)
+            var bits = [f.genre, ep, f.name, f.name.indexOf(m.year) < 0 ? m.year : "", m.vote ? "TMDB " + m.vote.toLocaleString(TV.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : ""].filter(Boolean);
+            facts.innerHTML = (f.age ? "<span class='badge'>" + esc(f.age) + "</span>" : "") + bits.map(function (b) { return "<span>" + esc(b) + "</span>"; }).join("<span class='dot'></span>");
+            facts.style.display = f.age || bits.length ? "" : "none";
+            desc.textContent = plot;
+            desc.style.display = plot ? "" : "none";
+            desc.classList.toggle("is-short", title.offsetHeight > 70);          // a title on two lines: room for less
+        }
+        function here() { return tok === descTok && visible; }
+        function ask() {
+            Promise.all([TV.epg.picOf(ch, p), TV.epg.plotOf(ch, p)]).then(function () {
+                if (!here()) return null;
+                draw();
+                return TV.epg.aboutOf(ch, p).then(function (m) { if (m && here()) { more = m; draw(); } });
+            }).then(null, function (e) { TV.log("guide details: " + (e && e.message)); });
+        }
+        draw();
+        var key = ch.id + "|" + p[0];
+        if (key === aboutKey) ask(); else aboutTimer = setTimeout(ask, 300);
+        aboutKey = key;
+    }
 
     function pipOn() { return !!(TV.osd.pip && TV.osd.pip.on()); }
     function schedulePreview() {
@@ -298,7 +346,7 @@
         if (!ch || Date.now() - dayAt < 800) return true;
         dayAt = Date.now();
         var now = Date.now(), target = (now - pressAt < 1500 ? pressFocus : focusTime) + dir * 86400000;
-        var rc = TV.catchup ? TV.catchup.archOf(ch) : ch, back = rc && rc.arch && TV.catchup && TV.catchup.can(rc, now - 60000) ? Math.min(30, rc.arch) * 86400000 : 2 * 3600000;
+        var rc = TV.catchup ? TV.catchup.archOf(ch) : ch, back = Math.max(TV.epg.backMs(), rc && rc.arch && TV.catchup && TV.catchup.can(rc, now - 60000) ? Math.min(30, rc.arch) * 86400000 : 0);
         var off = dir < 0 ? target < now - back : target > now + 7 * 86400000 || (target > now + 24 * 3600000 && !TV.epg.range(ch, target - 3 * 3600000, target + 3 * 3600000).length);
         if (off) { TV.sound.edge(); return true; }
         focusTime = target; pressAt = 0;
@@ -375,7 +423,7 @@
                     var c = focusedCell(), p = c && c._p;
                     var target = p ? p[0] - 60000 : focusTime - 30 * 60000;
                     // as far back as the channel's replay goes (up to 30 days), else two hours
-                    var rc = chans[row] && TV.catchup ? TV.catchup.archOf(chans[row]) : chans[row], back = rc && rc.arch && TV.catchup && TV.catchup.can(rc, Date.now() - 60000) ? Math.min(30, rc.arch) * 86400000 : 2 * 3600000;
+                    var rc = chans[row] && TV.catchup ? TV.catchup.archOf(chans[row]) : chans[row], back = Math.max(TV.epg.backMs(), rc && rc.arch && TV.catchup && TV.catchup.can(rc, Date.now() - 60000) ? Math.min(30, rc.arch) * 86400000 : 0);
                     // (2.4, a user's mail) as far back as it goes: the categories, without going up to the first channel
                     if (target < Date.now() - back) { TV.sound.tick(); pickCategory(); return true; }
                     focusTime = Math.max(target, t0 - 1);
@@ -388,7 +436,7 @@
                     pressed();
                     var cc = focusedCell(), pp = cc && cc._p;
                     focusTime = pp ? pp[1] + 1 : focusTime + 30 * 60000;
-                    if (focusTime > Math.max(Date.now() + 24 * 3600000, farDay)) { focusTime = pp ? pp[0] : focusTime; TV.sound.edge(); return true; }
+                    if (focusTime > Math.max(Date.now() + TV.epg.aheadMs(), farDay)) { focusTime = pp ? pp[0] : focusTime; TV.sound.edge(); return true; }
                     // as many hours on as it takes to see it: after a programme longer than the grid, one hour was not enough and
                     // the focus went back to the first programme in sight
                     var on = 0;

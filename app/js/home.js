@@ -1134,7 +1134,7 @@
 
         }
         // (2.3) Tonight (js/tonight.js): what those channels show this evening, the films first
-        if (TV.tonight && !rowHidden("tonight")) addRow(TV.tonight.title(), TV.tonight.items(), "tonight", { rid: "tonight", make: TV.tonight.card });
+        if (TV.tonight && !rowHidden("tonight")) addRow(TV.tonight.title(), TV.tonight.items(), "tonight", { rid: "tonight", height: 290, make: TV.tonight.card });
         // (2.6) js/learn.js: the words to review today, only when there are some
         if (TV.learn && !rowHidden("words")) addRow(T("My Words"), TV.learn.due().slice(0, 20), "word", { rid: "words", height: 290, make: TV.learn.card });
         var ml = D.itemsIn("movies", "mylist").concat(D.itemsIn("series", "mylist"));

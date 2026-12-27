@@ -456,6 +456,55 @@ var scenarios = [
             check("Sync turned on on C, which has the deleted one", { a: listNames(a), c: listNames(c) }, { a: "One,One moved,Two", c: "One,One moved,Two" });
         });
     }],
+    /* (3.6, Reddit Subject-Werewolf1115) the guides added in Settings > TV Guide > Your Guides follow the same switch */
+    ["your guides go with the playlists, only where Sync Playlists and Accounts is on", function () {
+        var srv = Server(), a = Screen("A", srv, signedIn("A")), b = Screen("B", srv, signedIn("B")), c = Screen("C", srv, signedIn("C")), again = 0;
+        function g(s) { return (s.TV.pref("myGuides") || []).join(","); }
+        function all() { return { a: g(a), b: g(b), c: g(c) }; }
+        function round() { return [a, b, c, a, b, c].reduce(function (p, s) { return p.then(function () { return sync(s); }); }, Promise.resolve()); }
+        a.TV.setPref("syncSources", true); b.TV.setPref("syncSources", true);
+        a.TV.setPref("myGuides", ["http://g.example/1.xml"]); c.TV.setPref("myGuides", ["http://g.example/c.xml"]);
+        b.TV.epg = { mineAgain: function () { again++; } };
+        return round().then(function () {
+            check("A's guide comes to B, C keeps its own", all(), { a: "http://g.example/1.xml", b: "http://g.example/1.xml", c: "http://g.example/c.xml" });
+            check("B reads it at once, once", { n: again }, { n: 1 });
+            b.TV.setPref("myGuides", ["http://g.example/1.xml", "http://g.example/2.xml"]); c.TV.setPref("hiddenCats", { "live:X": 1 });
+            return round();
+        }).then(function () {
+            check("one more on B", all(), { a: "http://g.example/1.xml,http://g.example/2.xml", b: "http://g.example/1.xml,http://g.example/2.xml", c: "http://g.example/c.xml" });
+            check("C's other setting still goes", { h: JSON.stringify(a.TV.pref("hiddenCats")) }, { h: '{"live:X":1}' });
+            a.TV.setPref("myGuides", ["http://g.example/2.xml"]);
+            return round();
+        }).then(function () {
+            check("taken out on A: gone from B", all(), { a: "http://g.example/2.xml", b: "http://g.example/2.xml", c: "http://g.example/c.xml" });
+            c.TV.setPref("myGuides", ["http://g.example/c.xml", "http://g.example/2.xml"]); c.TV.setPref("myGuides", ["http://g.example/c.xml"]);
+            return round();
+        }).then(function () {
+            check("taken out on C, where it is off: the others keep theirs", all(), { a: "http://g.example/2.xml", b: "http://g.example/2.xml", c: "http://g.example/c.xml" });
+            c.TV.setPref("syncSources", true);
+            return round();
+        }).then(function () {
+            var s = all(), k = function (x) { return x.split(",").sort().join(","); };
+            check("turned on on C: both on each", { a: k(s.a), b: k(s.b), c: k(s.c) }, { a: "http://g.example/2.xml,http://g.example/c.xml", b: "http://g.example/2.xml,http://g.example/c.xml", c: "http://g.example/2.xml,http://g.example/c.xml" });
+            b.TV.setPref("syncSources", false); b.TV.setPref("myGuides", []);
+            return round();
+        }).then(function () {
+            check("turned off on B, then emptied there: A and C keep theirs", { a: a.TV.pref("myGuides").length, b: b.TV.pref("myGuides").length, c: c.TV.pref("myGuides").length }, { a: 2, b: 0, c: 2 });
+            a.TV.setPref("myGuides", []);
+            return round();
+        }).then(function () {
+            check("the last ones taken out on A: gone from C", { a: g(a), c: g(c) }, { a: "", c: "" });
+        });
+    }],
+    ["a guide taken out on one screen stays out when another one turns the switch on", function () {
+        var srv = Server(), a = Screen("A", srv, signedIn("A")), b = Screen("B", srv, signedIn("B")), c = Screen("C", srv, signedIn("C"));
+        a.TV.setPref("syncSources", true); c.TV.setPref("syncSources", true);
+        a.TV.setPref("myGuides", ["http://g.example/1.xml", "http://g.example/2.xml"]);
+        return sync(a).then(function () { return sync(c); }).then(function () { return sync(b); }).then(function () { a.TV.setPref("myGuides", ["http://g.example/2.xml"]); return sync(a); })
+            .then(function () { b.TV.setPref("syncSources", true); return sync(b); }).then(function () { return sync(c); }).then(function () { return sync(a); }).then(function () {
+                check("A, B and C", { a: a.TV.pref("myGuides").join(), b: b.TV.pref("myGuides").join(), c: c.TV.pref("myGuides").join() }, { a: "http://g.example/2.xml", b: "http://g.example/2.xml", c: "http://g.example/2.xml" });
+            });
+    }],
     ["signed out, then in again: a playlist deleted elsewhere meanwhile does not come back", function () {
         var srv = Server(), a = Screen("A", srv, signedIn("A")), b = Screen("B", srv, signedIn("B"));
         a.TV.setPref("syncSources", true); b.TV.setPref("syncSources", true);
@@ -637,6 +686,23 @@ if (OLD) scenarios.push(
             check("a change on the older screen: A keeps it", lf(a), { f: "ts", mine: 1 });
         });
      }],
+    // (3.6) an older screen next to two new ones: it neither gets their guides nor takes them away
+    ["mixed versions: the guides of the new screens beside an older one", function () {
+        var srv = Server(), a = Screen("A", srv, signedIn("A")), b = Screen("B", srv, signedIn("B")), o = Screen("O", srv, signedIn("O"), null, OLD);
+        [a, b, o].forEach(function (s) { s.TV.setPref("syncSources", true); });
+        function g(s) { return (s.TV.pref("myGuides") || []).join(","); }
+        function round() { return [a, o, b, o, a, b].reduce(function (p, s) { return p.then(function () { return sync(s); }); }, Promise.resolve()); }
+        a.TV.setPref("myGuides", ["http://g.example/1.xml"]); o.TV.setPref("myGuides", ["http://g.example/o.xml"]);
+        return round().then(function () {
+            check("each has its own", { a: g(a), b: g(b), o: g(o) }, { a: "http://g.example/1.xml", b: "http://g.example/1.xml", o: "http://g.example/o.xml" });
+            o.TV.setPref("subSize", "l"); b.TV.setPref("myGuides", ["http://g.example/1.xml", "http://g.example/2.xml"]);
+            return round();
+        }).then(function () {
+            check("a change on both", { a: g(a), b: g(b), o: g(o), s: a.TV.pref("subSize") }, { a: "http://g.example/1.xml,http://g.example/2.xml", b: "http://g.example/1.xml,http://g.example/2.xml", o: "http://g.example/o.xml", s: "l" });
+            var n = srv.log.filter(function (x) { return x.indexOf("PUT /v1/sync") === 0; }).length;
+            return round().then(function () { check("nothing new: nothing sent", { n: srv.log.filter(function (x) { return x.indexOf("PUT /v1/sync") === 0; }).length - n }, { n: 0 }); });
+        });
+    }],
     // (2.4.7) the older copy of a screen's own setting, still on the account: seen in reports as a sync that changed the settings every time
     ["mixed versions: an own setting left on the account is not a change at each sync", function () {
         var srv = Server(), a = Screen("A", srv, signedIn("A"), null, OLD), b = Screen("B", srv, signedIn("B"), null, OLD), b2, n = 0, puts;

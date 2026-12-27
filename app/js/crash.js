@@ -76,6 +76,7 @@
     function os() { return String(navigator.userAgent || "").replace(/\s+APLTV-Android$/, "").slice(0, 160); }
 
     /* What happened last time, or null when APL TV left normally */
+    var vids = 0;               // (3.6) how many times the video just opened closed APL TV (vidCount)
     var seen = null;            // (2.1.3) the black box and Android's answer, read once (after4k)
     function last() {
         var p = TV.blackbox && TV.blackbox.prev, a = android() || {};
@@ -160,6 +161,7 @@
             if (standby) { TV.log("last session ended " + (p.saver ? "under the screen saver" : netGone ? "with the network gone" : "after " + Math.round(p.idle / 60000) + " min without the remote") + ": the TV's standby, not reported"); return null; }
         }
         if (!onScreen && !java) return null;
+        vids = vidCount(p);
         var kind = "closed", why = "", reason = restarted ? "The device was turned off, unplugged or restarted after APL TV's last note" : "";
         // (2.2.1) how long after the stop APL TV was opened again: minutes for a crash, hours for a TV turned off (said
         // in the report's title, for sorting them)
@@ -192,6 +194,25 @@
         };
     }
 
+    /* (3.6, crash report 453: a Samsung closed three times in a day, a few seconds after an episode with 43 sound and 89
+       subtitle tracks started) The videos APL TV closed on just after they were opened (js/core.js blackbox video): half
+       of the stops during a film come within a minute of its start. At the second one the person is asked before it is
+       opened again (js/osd.js vodPlay). Only a number made from the address is kept. */
+    function vidKey(u) { var h = 0, s = String(u || ""), i; for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s ? String(h) : ""; }
+    function vidStops() { return TV.load("vidStops", {}) || {}; }
+    function vidCount(p) {
+        if (!p || !p.vid || p.paused) return 0;
+        var m = vidStops(), r = m[p.vid] || { n: 0, at: 0 }, ks = Object.keys(m);
+        if (r.at === p.at) return r.n;
+        if (ks.length >= 40 && !m[p.vid]) delete m[ks[0]];
+        m[p.vid] = { n: r.n + 1, at: p.at };
+        TV.save("vidStops", m);
+        TV.log("the last session stopped just after a video was opened (" + (r.n + 1) + " with this one)");
+        return r.n + 1;
+    }
+    function vidClosed(u) { var r = vidStops()[vidKey(u)]; return r && Date.now() - r.at < 60 * 86400000 ? r.n : 0; }
+    function vidFine(u) { var m = vidStops(), k = vidKey(u); if (m[k]) { delete m[k]; TV.save("vidStops", m); } }
+
     // the app around the page as the last session wrote it (its .wgt, .ipk or .apk); a note from before 2.5: its first line
     function shellOf(p) {
         if (p.shell) return String(p.shell).split(" ")[0];
@@ -208,7 +229,8 @@
         var out = [], k, name = "";
         for (k in TV.KEY) if (TV.KEY[k] === p.key) name = k;
         if (p.key) out.push("last key " + (name || p.key) + " " + span(p.idle) + " before");
-        if (p.paused) out.push("the video paused");              // (3.4.1) js/core.js paused()
+        if (p.paused) out.push(p.playing === "live" ? "live TV paused" : "the video paused");              // (3.4.1; 3.6 live TV too, report 452) js/core.js paused()
+        if (vids) out.push("just after a video was opened" + (vids > 1 ? ", " + vids + " times with this one" : ""));
         if (p.back) out.push("back on screen " + span(p.at - p.back) + " before");
         var day = (TV.load("stops", null) || []).filter(function (t) { return Date.now() - t < 86400000 && t !== p.at; });
         day.push(p.at);
@@ -355,7 +377,8 @@
         // (3.4, crash reports #432 #437) it stopped answering last time, or keeps closing (js/updater.js oldApp)
         froze: function () { return froze; },
         relay: relay,
-        mask: mask
+        mask: mask,
+        vidKey: vidKey, vidClosed: vidClosed, vidFine: vidFine
     };
     var froze = false;
     function look(then) {

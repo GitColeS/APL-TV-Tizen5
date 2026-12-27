@@ -30,7 +30,7 @@
     var DECOR = /[★☆●◆■□▶►◀◄♦♥♠♣✪✦✧⭐🔥⚽🎬📺🎥🇫🇷]|[☀-➿]|[\ud83c-\ud83e][\udc00-\udfff]/g;
     var QUALITY = /\b(UHD|4K|2160P?|FHD|1080P?|HD|720P?|SD|576P?|480P?|HEVC|H\.?265|H\.?264|HDR|50FPS|60FPS|LOW|HQ|RAW|BACKUP)\b/gi;
 
-    var PRIMARY = { fr: ["FR", "FRA", "FRANCE"], it: ["IT", "ITA", "ITALIA", "ITALY"], pt: ["BR", "BRA", "BRASIL", "BRAZIL"], de: ["DE", "GER", "DEU", "DEUTSCHLAND", "GERMANY"], tr: ["TR", "TUR", "TURKIYE", "TURKEY"], en: ["UK", "GB", "US", "USA", "EN", "ENG"] };
+    var PRIMARY = { fr: ["FR", "FRA", "FRANCE"], it: ["IT", "ITA", "ITALIA", "ITALY"], pt: TV.langKey === "pt-pt" ? ["PT", "POR", "PORTUGAL"] : ["BR", "BRA", "BRASIL", "BRAZIL"], de: ["DE", "GER", "DEU", "DEUTSCHLAND", "GERMANY"], tr: ["TR", "TUR", "TURKIYE", "TURKEY"], en: ["UK", "GB", "US", "USA", "EN", "ENG"] };
     /* "SOUTH AFRICA" -> "South Africa"; short words (TV, HD, TNT, C+) stay as they are */
     function readable(s) {
         var letters = String(s).replace(/[^A-Za-z\u00c0-\u024f]/g, "");
@@ -102,7 +102,7 @@
         if (GROUP_NAMES[g]) return TV.t(GROUP_NAMES[g]);
         if (!MORE_NAMES[g]) return g;
         try {
-            if (regionLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { regionNames = new global.Intl.DisplayNames([TV.hant ? TV.locale : TV.lang || "en"], { type: "region" }); regionLang = TV.lang; }
+            if (regionLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { regionNames = new global.Intl.DisplayNames([TV.hant || TV.langKey === "pt-pt" ? TV.locale : TV.lang || "en"], { type: "region" }); regionLang = TV.lang; }
             var n = regionNames && regionNames.of(ISO[g] || g);
             if (n && n !== (ISO[g] || g)) return n;
         } catch (e) {}

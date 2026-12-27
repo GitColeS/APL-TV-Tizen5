@@ -59,26 +59,35 @@
         o.player = p.id;
         DK.openPlayer(o);
     }
-    function failed(p, e, fallback) {
+    /* (3.6, #122) A picture this Android device has no decoder for (H.264 in 10 bits on a phone, crash report #450): the
+       players installed that bring their own decoders, offered for that video (js/osd.js). The setting stays as it is */
+    var OWN = /^(org\.videolan\.vlc|is\.xyz\.mpv|live\.mehiz\.mpvkt|com\.mxtech\.videoplayer)/;
+    function others() {
+        if (!android() || (TV.family && TV.family.on())) return [];
+        found = null;                                   // one installed since APL TV opened
+        return players().filter(function (p) { return OWN.test(p.id); }).slice(0, 3);
+    }
+    function failed(p, e, fallback, once) {
         TV.log("external player: " + ((e && e.message) || e));
         if (e && e.cancel) return;
+        if (once) { TV.toast(T("This video cannot be played."), true); return; }
         TV.toast(T("{name} could not open this video: it plays here.", { name: p.name }), true);
         fallback();
     }
 
     /* A movie or an episode (js/osd.js vodPlay's options): true when another player takes it */
-    function vod(o, fallback) {
-        var p = chosen();
-        if (!p || !o || !o.url || o.external === false || (o.item && o.item.kind === "trailer")) return false;
+    function vod(o, fallback, once) {
+        var p = once || chosen();
+        if (!p || !o || !o.url || (o.external === false && !once) || (o.item && o.item.kind === "trailer")) return false;
         real(o.url).then(function (url) {
             var list = [];
             // an episode: the next ones of the season after it, as a playlist (their own addresses only)
             if (o.rest) list = o.rest().filter(function (x) { return x && /^https?:\/\//i.test(String(x.url || "")); }).slice(0, 30);
             launch(p, { url: url, title: o.title + (o.sub && o.ep ? " · " + o.sub : ""), start: o.start || 0, list: list, said: TV.folders.own(o.item) ? TV.folders.inLog(o.item) : "" });
-            pending = { vod: o, p: p, fallback: fallback, t0: Date.now() };
+            pending = { vod: o, p: p, fallback: fallback, once: !!once, t0: Date.now() };
             // a computer's player says nothing back: the title is in Continue Watching where it was
             if (o.onClose && !android()) setTimeout(o.onClose, 0);
-        }).catch(function (e) { failed(p, e, fallback); });
+        }).catch(function (e) { failed(p, e, fallback, once); });
         return true;
     }
     /* A channel (js/live.js fullScreen): true when another player takes it */
@@ -101,7 +110,7 @@
     function back(a) {
         var pv = pending, D = TV.data;
         pending = null;
-        if (pv && a && a.failed) { failed(pv.p, new Error("not opened"), pv.fallback); return; }
+        if (pv && a && a.failed) { failed(pv.p, new Error("not opened"), pv.fallback, pv.once); return; }
         var v = pv && pv.vod;
         if (!v || !(a && a.pos > 5000) || v.noResume || !v.item || !v.resumeKey) return;
         var pos = a.pos / 1000, dur = a.dur > 0 ? a.dur / 1000 : 0;
@@ -130,5 +139,5 @@
                  } };
     }
 
-    TV.external = { vod: vod, live: live, back: back, row: row, names: function () { return players().map(function (p) { return p.name; }); }, on: function () { return !!chosen(); } };
+    TV.external = { vod: vod, others: others, live: live, back: back, row: row, names: function () { return players().map(function (p) { return p.name; }); }, on: function () { return !!chosen(); } };
 })(window);

@@ -82,6 +82,33 @@ final class Player {
     private String url = null;
     private boolean prepared = false, wantPlay = false, suspended = false, wasPlaying = false;
     private volatile double durationMs = 0, positionMs = 0;
+    /* A replay whose program is still on: its stream is a live one that began with the program. Played from there, not from
+       now, and its length is what was sent so far (it grows: ticker) */
+    private boolean fromStart = false;
+    /* Some servers answer a program that began lately with the channel's own rolling window (the last two hours) instead:
+       its beginning is then found by the clock times of that window, and the position, the length and the end counted from it */
+    private long airFrom = 0, airTo = 0;
+    private boolean rolling = false, placed = false, airOver = false;
+    private static final long AIR_LATE = 120000;           // a program that ends a little late is not cut
+    private long windowClock(androidx.media3.common.Timeline t) {
+        if (t.isEmpty()) return C.TIME_UNSET;
+        return t.getWindow(Math.min(exo.getCurrentMediaItemIndex(), t.getWindowCount() - 1), new androidx.media3.common.Timeline.Window()).windowStartTimeMs;
+    }
+    private long lead() {                                  // from the window's beginning to the program's (below 0 once the window has passed it)
+        long w = rolling ? windowClock(exo.getCurrentTimeline()) : C.TIME_UNSET;
+        return w == C.TIME_UNSET ? 0 : airFrom - w;
+    }
+    private void place(androidx.media3.common.Timeline t) {
+        if (!fromStart || placed || airFrom <= 0 || t.isEmpty()) return;
+        androidx.media3.common.Timeline.Window w = t.getWindow(0, new androidx.media3.common.Timeline.Window());
+        if (w.isPlaceholder) return;
+        placed = true;
+        if (!w.isLive() || w.windowStartTimeMs == C.TIME_UNSET || airFrom - w.windowStartTimeMs < 300000) return;
+        rolling = true;
+        log("replay: the server's window began " + (airFrom - w.windowStartTimeMs) / 60000 + " min before the program: played from the program's start");
+        exo.seekTo(airFrom - w.windowStartTimeMs);
+    }
+    private long lengthNow() { return (exo.isCurrentMediaItemLive() && !fromStart) || exo.getDuration() == C.TIME_UNSET ? 0 : !rolling ? exo.getDuration() : Math.max(0, airTo > airFrom ? Math.min(exo.getDuration() - lead(), airTo - airFrom + AIR_LATE) : exo.getDuration() - lead()); }
     private volatile String tracksJson = "[]", currentJson = "[]", statsJson = "{}", videoJson = "{}";
     private volatile long statsWanted = 0;
     private volatile int videoOverride = -1;
@@ -286,13 +313,16 @@ final class Player {
                 }
                 if (s == androidx.media3.common.Player.STATE_BUFFERING) event("buffering", "true");
                 else if (s == androidx.media3.common.Player.STATE_READY) {
-                    durationMs = exo.isCurrentMediaItemLive() || exo.getDuration() == C.TIME_UNSET ? 0 : exo.getDuration();
+                    durationMs = lengthNow();
                     readTracks();
                     if (!prepared) { prepared = true; exo.setPlayWhenReady(wantPlay); event("prepared", null); }
                     event("buffering", "false");
                 } else if (s == androidx.media3.common.Player.STATE_ENDED) event("ended", null);
             }
+            @Override public void onTimelineChanged(androidx.media3.common.Timeline t, int reason) { place(t); }
             @Override public void onPlayerError(PlaybackException e) {
+                // paused until the window passed it: from the oldest that is left
+                if (rolling && e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { exo.seekTo(0); exo.prepare(); return; }
                 if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && always) { exo.seekToDefaultPosition(); exo.prepare(); return; }
                 if (mp2Rescue(e) || videoRescue(e) || rescue(e)) return;
                 // (2.4) the server's answer too (403, 458, 509...): the page tells a refusal from a missing film
@@ -359,7 +389,9 @@ final class Player {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             if (exo != null) {
-                positionMs = exo.getCurrentPosition();
+                positionMs = Math.max(0, exo.getCurrentPosition() - lead());
+                if (rolling && !airOver && airTo > airFrom && positionMs > airTo - airFrom + AIR_LATE) { airOver = true; exo.setPlayWhenReady(false); event("ended", null); }
+                if (fromStart && prepared) durationMs = lengthNow();
                 if (exo.isPlaying()) {
                     event("time", String.valueOf((long) positionMs));
                     DecoderCounters dc = exo.getVideoFormat() != null ? exo.getVideoDecoderCounters() : null;
@@ -412,7 +444,7 @@ final class Player {
         tracksJson = "[]"; currentJson = "[]";
         ui.post(() -> {
             ensure();
-            url = u; prepared = false; wantPlay = false; waiting = false; gone = false; durationMs = 0; positionMs = 0; lastSummary = "";
+            url = u; prepared = false; wantPlay = false; waiting = false; gone = false; fromStart = false; airFrom = 0; airTo = 0; durationMs = 0; positionMs = 0; lastSummary = "";
             lastRendered = -1; lastFrameAt = 0; stallSaid = false;
             videoOverride = -1; video.clear(); videoJson = "{}"; statsJson = "{}";
             // (2.4.2) the tracks of the video before are not this one's: the page asked them at once and logged them as this one's
@@ -437,12 +469,15 @@ final class Player {
             if (exo == null || url == null) return;
             MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
             String l = url.toLowerCase();
+            rolling = false; placed = false; airOver = false;
             if (l.contains(".m3u8") || l.contains("/hls/") || l.contains("format=m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8);
             else if (l.contains(".mpd")) b.setMimeType(MimeTypes.APPLICATION_MPD);
             hlsNow = l.contains(".m3u8") || l.contains("/hls/") || l.contains("format=m3u8");
             auNow = false; auTried = false;
             String h = Uri.parse(url).getHost();
             if (!hlsNow && !l.contains(".mpd") && h != null && auHosts.contains(h)) { auNow = true; exo.setMediaSource(new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(http, exAu).createMediaSource(b.build())); }
+            // 1 ms and not 0: media3 takes a 0 for "not said" on a live stream and starts at its end (MaskingMediaSource)
+            else if (fromStart) exo.setMediaItem(b.build(), 1);
             else exo.setMediaItem(b.build());
             exo.setPlayWhenReady(false);
             exo.prepare();
@@ -578,7 +613,7 @@ final class Player {
             if (modeBefore >= 0) ui.postDelayed(rateBack, 2500);
         });
     }
-    void seek(long ms, int id) { ui.post(() -> { if (exo == null) return; pendingSeek = id; exo.seekTo(Math.max(0, ms)); positionMs = ms; }); }
+    void seek(long ms, int id) { ui.post(() -> { if (exo == null) return; pendingSeek = id; exo.seekTo(Math.max(0, ms + lead())); positionMs = ms; }); }
     double duration() { return durationMs; }
     double position() { return positionMs; }
 
@@ -669,6 +704,14 @@ final class Player {
             try { v = Float.parseFloat(value); } catch (Exception e) { v = 1f; }
             final float sp = tunnel ? 1f : Math.max(0.25f, Math.min(4f, v));   // (2.0.1) tunneled playback keeps the normal speed
             ui.post(() -> { if (exo != null) exo.setPlaybackParameters(new PlaybackParameters(sp)); });
+            return;
+        }
+        if ("FROM_START".equals(key)) {
+            // "from,to": when the program began and ends (ms), or "1" when the page doesn't know
+            long a = 0, b = 0;
+            try { String[] p = value.split(","); if (p.length == 2) { a = Long.parseLong(p[0]); b = Long.parseLong(p[1]); } } catch (Exception e) { a = 0; b = 0; }
+            final long from = a, to = b;
+            ui.post(() -> { fromStart = true; airFrom = from; airTo = to; });
             return;
         }
         if ("BUFFER_MS".equals(key)) { try { cushionMs = Math.max(0, Math.min(20000, Integer.parseInt(value))); } catch (Exception e) { cushionMs = 0; } return; }
@@ -1086,7 +1129,7 @@ final class Player {
                 if (it == null) return;
                 log("another sound of this HLS stream: it starts again with it");
                 firstFrameAt = 0; openAt = android.os.SystemClock.elapsedRealtime();
-                if (exo.isCurrentMediaItemLive()) exo.setMediaItem(it); else exo.setMediaItem(it, exo.getCurrentPosition());
+                if (exo.isCurrentMediaItemLive() && !fromStart) exo.setMediaItem(it); else exo.setMediaItem(it, exo.getCurrentPosition());   // a replay stays where it is
                 exo.prepare();
                 return;
             }

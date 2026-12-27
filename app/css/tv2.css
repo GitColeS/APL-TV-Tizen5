@@ -41,6 +41,14 @@
 .lv__scrim { position: absolute; top: 0; right: 0; bottom: 0; left: 0;
     background: linear-gradient(90deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.25) 42%, rgba(0,0,0,0) 65%),
                 linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.55) 58%, rgba(0,0,0,0.86) 78%, rgba(0,0,0,0.92) 100%); }
+/* The programme's picture behind its title in Live TV and the Guide (js/ui.js TV.progBack): at the top right, faded into the page on its left and its foot */
+.lv__art { position: absolute; top: 0; right: 0; width: 1240px; height: 698px; opacity: 0.62; transition: opacity 300ms ease; pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 28%, #000 62%); mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 28%, #000 62%); }
+.lv__artimg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: center 30% / cover no-repeat; opacity: 0; transition: opacity 460ms ease;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, rgba(0,0,0,0) 96%); mask-image: linear-gradient(180deg, #000 0%, #000 45%, rgba(0,0,0,0) 96%); }
+.lv__artimg.is-on { opacity: 1; }
+.has-video .lv__art { opacity: 0; }
+.is-phone .lv__art, .is-portrait .lv__art { display: none; }
 .lv__wait { position: absolute; left: 0; right: 0; top: 300px; display: flex; justify-content: center; }
 .lv__wait.is-hidden { display: none; }
 .lv__hero { position: absolute; left: 96px; top: 150px; width: 1100px; }
@@ -50,7 +58,7 @@
    ran into the LIVE badge (TELEMUNDO) or over the title under it on three lines (beIN SPORTS 3 TR). Empty (its logo
    on the way): the logo's place kept */
 .lv__logo:not([style*="url"]):not(:empty) { flex: none; width: auto; min-width: 0; max-width: 620px; display: block; line-height: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv__title { font-size: 62px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin-bottom: 16px; text-shadow: 0 2px 24px rgba(0,0,0,0.5);
+.lv__title { font-size: 62px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin-bottom: calc(16px - 0.08em); text-shadow: 0 2px 24px rgba(0,0,0,0.5);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lv__meta { display: flex; align-items: center; gap: 18px; font-size: 25px; font-weight: 500; color: rgba(255,255,255,0.92); margin-bottom: 14px; }
 .lv__meta .bar { width: 220px; height: 6px; background: rgba(255,255,255,0.3); }
@@ -78,6 +86,14 @@
 .lcard__fav { position: absolute; right: 12px; bottom: 16px; color: #ffd60a; display: flex; }
 .lcard__bar { position: absolute; left: 16px; right: 16px; bottom: 12px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.25); overflow: hidden; }
 .lcard__bar i { display: block; height: 100%; background: #fff; }
+/* The programme on now (js/live.js _pic): its picture, darker at the top and the bottom for the number and the bar, the logo small in the corner */
+.lcard__pic { display: none; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; background: center / cover no-repeat; }
+.lcard__pic::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit;
+    background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.12) 45%, rgba(0,0,0,0.5) 100%); }
+.lv__cards:not(.is-down) .has-pic .lcard__pic { display: block; }
+.lv__cards:not(.is-down) .has-pic .lcard__logo { left: auto; right: 12px; top: 10px; bottom: auto; width: 92px; height: 46px; font-size: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.8)); }
+.lv__cards:not(.is-down) .has-pic .lcard__q { right: auto; left: 14px; top: 36px; }
+.lv__cards:not(.is-down) .has-pic .lcard__num { text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
 .lcard__t { margin-top: 12px; font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcard__p { margin-top: 2px; font-size: 19px; color: rgba(255,255,255,0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcard.is-focused { transform: scale(1.1); z-index: 2; }
@@ -93,6 +109,16 @@
 .lv__empty { position: absolute; left: 96px; right: 96px; top: 50px; font-size: 26px; line-height: 1.35; color: rgba(255,255,255,0.85); }      /* (2.5.1) under the buttons, not on the screen's edge */
 
 /* ---------- the guide over the picture: the channel plays behind, the grid sits on clear glass ---------- */
+.guide__logo { flex: none; width: 116px; height: 44px; background: left center / contain no-repeat; font-size: 26px; font-weight: 700; color: #fff; }
+.guide__logo:not([style*="url"]):not(:empty) { width: auto; max-width: 320px; line-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guide__meta .bar { flex: none; width: 150px; }
+.guide__facts { display: flex; align-items: center; font-size: 22px; line-height: 30px; color: rgba(255,255,255,0.86); margin-bottom: 8px; white-space: nowrap; overflow: hidden; }
+.guide__facts .badge { flex: none; margin-right: 14px; }
+.guide__facts .dot { flex: none; }
+html:not(.is-phone):not(.is-portrait) .guide__cat { margin-bottom: 14px; }
+html:not(.is-phone):not(.is-portrait) .guide__title { margin-bottom: 8px; }
+html:not(.is-phone):not(.is-portrait) .guide__meta { margin-bottom: 8px; }
+.guide__desc.is-short { -webkit-line-clamp: 1; }
 .guide__hole { display: none; }
 .guide__shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0;
     background: linear-gradient(90deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.2) 45%, rgba(0,0,0,0) 70%),
@@ -226,7 +252,10 @@ html.is-web.is-desktop .status__fs:hover { background: rgba(255, 255, 255, 0.16)
    pushes the rows below further down instead of running under them. The seasons row peeks at the bottom. */
 .detail__main { height: auto; min-height: 870px; padding: 140px 96px 30px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; }
 .detail__main > :first-child { margin-top: auto; }
-.detail__title { margin-bottom: 20px; }
+.detail__title { margin-bottom: calc(20px - 0.08em); }
+/* (3.6) the big titles are cut at two lines (or one) by their box: the bottom of a g or a y and the accent of a capital were cut with them.
+   A little room above and under, taken back from the margins so nothing moves */
+.hero__title, .detail__title, .guide__title, .lv__title { padding-top: 0.08em; margin-top: -0.08em; padding-bottom: 0.08em; }
 .detail__logo { margin-bottom: 22px; }
 .detail__meta { margin-bottom: 16px; }
 .detail__desc { -webkit-line-clamp: 4; margin-bottom: 28px; }
@@ -921,7 +950,7 @@ html.is-portrait #tabs.is-many .tab .tab__name { display: none; }
 .is-portrait .home { width: var(--pw, 760px); }
 .is-portrait .hero { height: auto; box-sizing: border-box; padding: calc(96px + 250px) var(--pad) 40px; }
 .is-portrait .hero__logo { max-width: 500px; max-height: 140px; margin-bottom: 20px; }
-.is-portrait .hero__title { font-size: 58px; letter-spacing: -1px; max-width: min(var(--cw), 900px); margin-bottom: 16px; }
+.is-portrait .hero__title { font-size: 58px; letter-spacing: -1px; max-width: min(var(--cw), 900px); margin-bottom: calc(16px - 0.08em); }
 .is-portrait .hero__kicker { font-size: 20px; margin-bottom: 10px; }
 .is-portrait .hero__meta { font-size: 22px; flex-wrap: wrap; row-gap: 0; margin-bottom: 16px; }
 /* the lines of facts on a phone: a dot where the line breaks is the break (js/ui.js TV.trimDots); the space between
@@ -996,7 +1025,7 @@ html.is-portrait:not(.is-wide) .hero { height: calc(min(74vh, calc(var(--pw, 760
 html.is-portrait:not(.is-wide) .home.is-rows .hero, html.is-portrait:not(.is-wide) .home.is-rows .home__head { opacity: 1; }
 html.is-portrait:not(.is-wide) .hero__kicker { font-size: 19px; margin-bottom: 12px; color: rgba(255,255,255,0.8); }
 html.is-portrait:not(.is-wide) .hero__logo { max-width: 560px; max-height: 190px; margin: 0 auto 22px; object-position: center bottom; }
-html.is-portrait:not(.is-wide) .hero__title { font-size: 66px; margin-bottom: 18px; max-width: var(--cw); }
+html.is-portrait:not(.is-wide) .hero__title { font-size: 66px; margin-bottom: calc(18px - 0.08em); max-width: var(--cw); }
 html.is-portrait:not(.is-wide) .hero__meta { justify-content: center; font-size: 22px; margin-bottom: 12px; }
 html.is-portrait:not(.is-wide) .hero__desc { max-width: 640px; font-size: 24px; line-height: 1.38; color: rgba(255,255,255,0.8); -webkit-line-clamp: 2; margin-bottom: 30px; }
 html.is-portrait:not(.is-wide) .hero__btns { flex-wrap: nowrap; justify-content: center; align-items: center; }
@@ -1136,7 +1165,7 @@ html.is-portrait { --lvh: calc(var(--pw, 760px) * 0.5625); }            /* the c
 .is-portrait .lv__brand { height: 56px; margin-bottom: 10px; gap: 16px; }
 .is-portrait .lv__logo { height: 54px; width: 200px; font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 54px; }
 .is-portrait .lv__logo[style*="url"] { font-size: 0; }
-.is-portrait .lv__title { font-size: 40px; margin-bottom: 10px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.is-portrait .lv__title { font-size: 40px; margin-bottom: calc(10px - 0.08em); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .is-portrait .lv__meta { font-size: 22px; gap: 14px; margin-bottom: 10px; }
 .is-portrait .lv__meta .bar { width: 160px; }
 .is-portrait .lv__desc { width: auto; font-size: 22px; -webkit-line-clamp: 2; }
@@ -1307,7 +1336,7 @@ html.is-wide { --lvw: calc((var(--pw) - var(--safe-left, 0px) - var(--safe-right
 .is-wide .live__info { left: var(--pad); width: calc(var(--lvw) - 40px); }
 /* the Guide sideways: the programme in two lines, the grid under it */
 .is-wide .guide__top { height: 150px; top: 106px; }
-.is-wide .guide__title { font-size: 32px; margin-bottom: 6px; }
+.is-wide .guide__title { font-size: 32px; margin-bottom: calc(6px - 0.08em); }
 .is-wide .guide__desc { display: none; }
 .is-wide .guide__grid { top: 266px; height: calc(100vh - 170px - var(--safe-top, 0px) - var(--bar-room)); }
 /* Films and Series: the categories and the grid sit higher */

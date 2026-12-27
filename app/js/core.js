@@ -550,7 +550,7 @@
     TV.fullKey = sk;
     TV.forget = function (fullKey) { delete memo[fullKey]; if (/^prefs(@|$)/.test(fullKey)) prefsReload(); };
 
-    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
+    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideBack: 0, guideAhead: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
                      audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, leavePip: true, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
                      phoneRemote: true };                           // (2.3) js/remote.js: a phone of the account can control this screen
     /* a store's package: the services' logos are for those who ask for them (Settings > Streaming Services). Shown first to someone
@@ -570,6 +570,7 @@
     DEFAULTS.watchLog = true;                       // (2.5) js/watchlog.js: the minutes watched, noted on the screen
     DEFAULTS.autoLike = true;                       // (2.4.7, #170) what you watched counts as liked (TV.likes.auto)
     DEFAULTS.screenOffIdle = 0;                     // (2.5, #84) minutes paused or with nothing playing before the screen turns off (js/saver.js; 0: never)
+    DEFAULTS.serverTab = true;                                       // js/library.js: the media servers' tabs
     DEFAULTS.podcastsTab = true; DEFAULTS.podSpeed = 1;              // (3.0) js/podcasts.js
     DEFAULTS.showTrailers = 1;                      // (3.1, #197) js/beforemovie.js: the trailers of Showtime (0, 1 or 2)
     var prefs = TV.load("prefs", {}) || {};
@@ -585,6 +586,7 @@
                      picksGenres: 1, picksFrom: 1, ytChannels: 1, autoLike: 1,                    // (2.4.3, #158 #128) its Top Picks, its YouTube channels
                      learnLang: 2, learnPause: 2, learnHide: 2,     // (2.6) js/learn.js
                      yearSeen: 2,                                   // (3.0) js/year.js: the year it has seen, on any of its screens
+                     serverTab: 1,
                      podcastsTab: 1, podSpeed: 2,                   // (3.0) js/podcasts.js
                      timeFormat: 1, bannerMine: 2,                  // (3.1, #119) 12 or 24 hours, #196 My List in Home's banner
                      showTrailers: 1,                               // (3.1) js/beforemovie.js
@@ -1130,6 +1132,32 @@
         try { global.console.log("[APL TV] " + line); } catch (e) {}
         if (TV.blackbox) TV.blackbox.dirty();
     };
+    /* (3.6, crash reports #449, #302, #206) js/boot.js, in the installed part, sets a downloaded version aside when nothing
+       is displayed 20 s after the page began. A Samsung TV that had just been turned on needed more (9 s to read the code
+       alone, then 299,300 titles), and the version installed months before came back, for good. Before those 20 s: a version
+       whose code all ran (js/app.js boot) gets 100 s. An error meanwhile, or still nothing then, sets it aside as before. */
+    (function () {
+        var U = global.TV_UPDATE, gone = false;
+        if (!U || !U.fromBundle) return;
+        function aside(why) {
+            if (gone || global.TV_BOOT_OK === true) return;
+            gone = true;
+            try { var b = JSON.parse(global.localStorage.getItem(U.KEY)); b.bad = true; b.badWhy = String(why).slice(0, 300); b.badAt = Date.now(); global.localStorage.setItem(U.KEY, JSON.stringify(b)); }
+            catch (e) { try { global.localStorage.removeItem(U.KEY); } catch (x) {} }
+            global.location.reload();
+        }
+        setTimeout(function () {
+            if (global.TV_BOOT_OK || !TV.booting) return;
+            global.TV_BOOT_OK = "slow";
+            TV.log("slow start: nothing displayed yet after " + Math.round(global.performance.now() / 1000) + " s, version " + U.running + " goes on");
+            global.addEventListener("error", function (e) {
+                var m = String(e && e.message || "?");
+                if (/^(Uncaught )?ResizeObserver loop/i.test(m)) return;
+                aside("error in a slow start: " + m.replace(/[a-z]+:\/\/\S+/gi, "<address>"));
+            });
+            setTimeout(function () { aside("nothing displayed after 100 s"); }, 83000);
+        }, Math.max(0, 17000 - global.performance.now()));
+    })();
     setTimeout(function () {
         // (2.1.3) the memory in MB, and why Automatic chose what it did
         var ram = TV.RAM_MB ? Math.round(TV.RAM_MB) + " MB" + (TV.RAM_EXACT ? "" : " (the browser's guess)") : "memory unknown";
@@ -1145,7 +1173,7 @@
        restart, the background, the TV's standby) is written too: at the next start, js/crash.js knows whether the
        previous session stopped while it was on screen, and what it was doing. */
     TV.blackbox = (function () {
-        var KEY = "apltv.blackbox", prev = null, changed = false, end = "", started = Date.now(), away = false, savedAt = 0, backAt = 0, given = false, ytOn = false;
+        var KEY = "apltv.blackbox", vid = "", prev = null, changed = false, end = "", started = Date.now(), away = false, savedAt = 0, backAt = 0, given = false, ytOn = false;
         try { prev = JSON.parse(global.localStorage.getItem(KEY) || "null"); } catch (e) {}
         /* (2.0.1) read once: the same stop was reported again at the next starts (three times on a RealtekATV, crash
            report #70) when this session's first save failed (storage full) or the app stopped before it */
@@ -1204,8 +1232,8 @@
             try { var c = TV.player && TV.player.current && TV.player.current(); return c && !c.failed ? (c.opts && c.opts.live ? "live" : "video") : ""; } catch (e) { return ""; }
         }
         /* (3.4.1) the film or the episode paused: someone who pauses, then turns the TV off, looked like a stop of APL TV
-           (crash reports #441 and #444, the same Samsung, both a few seconds after OK) */
-        function paused() { try { return playing() === "video" && TV.player.state() === "PAUSED"; } catch (e) { return false; } }
+           (crash reports #441 and #444, the same Samsung, both a few seconds after OK). (3.6, #452) A channel paused too */
+        function paused() { try { return !!playing() && TV.player.state() === "PAUSED"; } catch (e) { return false; } }
         /* (2.1.2) the memory left, for a report from a Samsung or an LG (they said "Memory ?": a TV that closed after hours
            of channels could not be told from one out of memory): the TV's free memory, and the page's own */
         function memNow() {
@@ -1228,7 +1256,7 @@
                 var idle = Date.now() - Math.max(TV.keyAt || 0, started), saver = !!(TV.saver && TV.saver.isShown && TV.saver.isShown());
                 o = { v: 1, started: started, at: Date.now(), shown: !TV.pageHidden() && !away, end: end, version: TV.VERSION || "",
                     idle: idle, saver: saver, away: away, mem: TV.ANDROID ? "" : memNow(), shell: shell, key: TV.keyCode || 0, back: backAt, n: TV.logTotal || 0, yt: ytOn,
-                    screen: TV.shell && TV.shell.current ? String(TV.shell.current() || "") : "", playing: playing(), paused: (wasPaused = paused()), lines: logs.slice(-150) };
+                    screen: TV.shell && TV.shell.current ? String(TV.shell.current() || "") : "", playing: playing(), paused: (wasPaused = paused()), vid: vid, lines: logs.slice(-150) };
                 global.localStorage.setItem(KEY, JSON.stringify(o));
             } catch (e) {}
             if (o) { o.lines = o.lines.slice(-40); keep(o, typeof then === "function" ? then : null); }
@@ -1260,6 +1288,8 @@
             dirty: function () { changed = true; },
             // (3.2, #219) a trailer plays here on a box with little memory: on the disk at once, for the next start (js/preview.js)
             yt: function (on) { if (TV.YT_TIGHT && ytOn !== !!on) { ytOn = !!on; save(); } },
+            // (3.6, crash report 453) a video just opened (its key, js/crash.js vidKey), on the disk at once; "" once it has played 2 minutes, or closed
+            video: function (k) { k = k || ""; if (k === vid) return; vid = k; if (k) save(); else changed = true; },
             end: function (why, then) { end = why; TV.keeper.flush(true); save(then); },      // then: called once the note is on the disk
             // Android (MainActivity onPause / onResume): the app left the screen, or came back to it
             away: function (on) { away = !!on; if (!on) backAt = Date.now(); TV.keeper.flush(true); save(); }

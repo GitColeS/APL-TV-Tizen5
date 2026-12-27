@@ -47,6 +47,7 @@ Then add your playlist: on a TV, APL TV shows a QR code and you type your link o
 
 ## What's new
 
+- **Pictures of what is on**: the cards of Live TV, the page behind them and Tonight show the program's own picture. The **TV Guide** says more at the top: the channel's logo, the genre, the age rating, the episode, the score and the plot. You choose how many past and upcoming days it holds.
 - **Your debrid service as a library**: sign in to Real-Debrid, AllDebrid, Premiumize or TorBox with a code, find what your account holds in **My Cloud**, and use several services that take over from each other.
 - **Opening Cards**: a poster you stay on opens into a wide picture, or a much larger one if you like, and plays its trailer. Movies and series from portals, addons and media servers start sooner.
 - **Podcasts**: video and audio shows, search, speed and your place in each episode, without any playlist.
@@ -69,7 +70,7 @@ Then add your playlist: on a TV, APL TV shows a QR code and you type your link o
 - **Leave the app, keep the video**: on Android phones and tablets, your channel, movie or episode goes on in Android's small window, with its subtitles.
 - **Several playlists, easier to tell apart**: each one's name comes before its categories in Live TV, Movies, Series and the Guide.
 - **Better playback**: quality marks beside the title, preview pictures when you move in a movie, skips of 10 to 30 seconds, a volume for each channel, Night Mode, Sharper Picture.
-- **Simplified Chinese**; **Arabic**, from right to left everywhere; profile pictures; categories of its own for each profile; about 60 more streaming services found in your playlists.
+- **Portuguese of Portugal**; **Simplified and Traditional Chinese**; **Arabic**, from right to left everywhere; profile pictures; categories of its own for each profile; about 60 more streaming services found in your playlists.
 - **On every screen**: TVs, iPhone, iPad, Android phones and tablets, Windows (it now updates itself), Mac, Linux, the Steam Deck and [APL TV Web](http://web.aplsuite.com), with an optional APL TV account that keeps your profiles, Continue Watching and My List in step, encrypted on your screen first.
 
 The details of each new version are in [Releases](../../releases).
@@ -131,7 +132,7 @@ The same app on every screen: same look, same features, same updates.
 - **Voice with Alexa.** The small [APL TV skill](alexa-skill/) brings your searches and channels to APL TV: "Alexa, ask APL TV to put on M6".
 - **Automatic updates.** On TVs and computers, APL TV checks this repository every 6 hours and updates itself when nothing is playing; your playlists and settings stay. Store versions are updated by their store. Settings › Updates, with a Stable or Beta channel.
 - **Send a Report and crash reports**, never without your OK.
-- English, French, German, Spanish, Italian, Polish, Brazilian Portuguese, Turkish, Arabic and Simplified Chinese (it follows your screen's language).
+- English, French, German, Spanish, Italian, Polish, Portuguese (Brazil and Portugal), Turkish, Arabic and Chinese, Simplified and Traditional (it follows your screen's language).
 
 ## Sports
 

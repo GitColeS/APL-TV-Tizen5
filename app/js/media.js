@@ -164,7 +164,12 @@
     function jfGet(src, path, timeout) {
         function once() { return getJSON(src.base + path + (path.indexOf("?") >= 0 ? "&" : "?") + "api_key=" + encodeURIComponent(src.token), jfAuth(src, src.token), timeout); }
         if (!src.token || !src.base) return jfRelogin(src).then(once);
-        return once().catch(function (e) { if (e.auth || e.message === "HTTP 0") return jfRelogin(src).then(once); throw e; });
+        return once().catch(function (e) {
+            // signed in with Quick Connect: a server that is only off has not signed this screen out, its key is kept
+            if (e.message === "HTTP 0" && src.qc && !src.pass) throw new Error(T("The server does not answer. Check its address and that it is on."));
+            if (e.auth || e.message === "HTTP 0") return jfRelogin(src).then(once);
+            throw e;
+        });
     }
     function jfImg(src, x, kind, w) {
         var tag = kind === "Backdrop" ? (x.BackdropImageTags || [])[0] : (x.ImageTags || {})[kind];
@@ -223,7 +228,11 @@
     function jfLoad(src, progress, out) {
         progress(T("Connecting to {name}…", { name: src.name }));
         var seen = [];
-        return jfRelogin(src).then(function () {
+        // signed in with Quick Connect: no password to sign in again with, the key it gave is used (jfGet says so if the server no longer takes it)
+        // (3.6) refused before that by our own mistake, not by the server: its key is tried once more, by itself
+        if (src.qc && !src.pass && src.token && src.base && src.refused && !src.keyTried) save(src, { refused: false, error: "", keyTried: 1 });
+        var keyOnly = src.qc && !src.pass && src.token && src.base && !src.refused;
+        return (keyOnly ? Promise.resolve(src) : jfRelogin(src)).then(function () {
             return jfGet(src, "/Users/" + src.userId + "/Views");
         }).then(function (v) {
             var views = ((v && v.Items) || []).filter(function (x) { return x.CollectionType === "movies" || x.CollectionType === "tvshows" || x.CollectionType === "homevideos" || !x.CollectionType; });

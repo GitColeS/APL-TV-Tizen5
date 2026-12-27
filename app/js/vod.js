@@ -241,10 +241,11 @@
             infoEl = el("div", "vod__info");
             showInfo = plotPanel(root, infoEl, function () { return visible && grid.current(); });
             root.appendChild(chipsEl); root.appendChild(infoEl); root.appendChild(gridClip); root.appendChild(countEl);
-            grid = new TV.Grid({ clip: gridClip, cols: 7, cw: 256, ch: 444, viewH: 820, onFocus: function (i, it) { bgFor(it); paintInfo(); },
+            grid = new TV.Grid({ clip: gridClip, cols: 7, cw: 256, ch: 444, viewH: 820, onFocus: function (i, it) { bgFor(it); paintInfo(); askMore(); },
                 /* (2.1) a phone: the categories float over the posters (css/tv2.css), go away while you scroll down and
                    come back as soon as you scroll up, as Netflix's do */
                 onScroll: function (sc, d) {
+                    if (d > 0) askMore();
                     if (!TV.PORTRAIT) return;
                     var away = sc > 24 && (d > 2 ? true : d < -2 ? false : chipsEl.classList.contains("is-away"));
                     chipsEl.classList.toggle("is-away", away);
@@ -508,6 +509,24 @@
                     esc(emptyText(id)) + "</div></div>";
             }
             paintChips();
+            if (!keep) moreTries = 0;
+            askMore(true);
+        }
+        /* (3.6, #226) An addon's catalog comes a page at a time (js/data.js nextPage): the next one is asked four rows before
+           the end. The titles join at the end, so the ones you see don't move; in another order than the addon's (Sort),
+           once you stop pressing keys. again: asked by the page itself, six times at most (a filter may leave none of them) */
+        var moreTries = 0;
+        function askMore(again) {
+            if (!visible || (catId !== "all" && !inList(catId)) || String(catId).indexOf("g:") === 0) return;
+            if (!again) moreTries = 0;
+            var rows = Math.ceil(grid.items.length / grid.cols), at = Math.max(Math.floor(grid.index / grid.cols), Math.floor((grid.scroll + grid.viewH) / grid.ch)), id = catId;
+            if (rows - at > 4 || moreTries >= 6) return;
+            if (D.nextPage(key, id, function (n) {
+                if (!visible) { dirty = dirty || !!n; return; }
+                if (!n || id !== catId) askMore(true);
+                else if (sortNow() === "default" || !grid.items.length) load(id, true);
+                else refreshSoon();
+            })) moreTries++;
         }
 
         function emptyText(id) {

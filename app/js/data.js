@@ -1279,6 +1279,9 @@
            CatStore.java) and answers for them, the page holds the newest 200,000 (100,000 with little memory). A helper
            from before: the others in the page's saved copy, read when asked. */
         if (TV.LOW_RAM) return 100000;
+        /* (3.6, crash report #448) an Android phone or tablet of 4 GB or less: 303,000 titles were all held there, with no
+           limit, and Android stopped the page half a minute after the start. 120,000: 110 MB less for 400,000 titles */
+        if (TV.ANDROID && TV.TOUCH && TV.RAM_EXACT && TV.RAM_MB < 4300) return 120000;
         if (TV.TOUCH || !TV.LIGHT_HERE) return Infinity;
         return 200000;
     }
@@ -1461,6 +1464,56 @@
         if (x) return x;
         wantId(id);
         return null;
+    }
+    /* ---------- (3.6, #226) an addon's catalog, page after page ----------
+       Only the first page of each was read (20 titles with AIOStreams), whatever the addon has. The next ones are asked
+       as the grid's end comes near (js/vod.js askMore): the category's own; in All, those of three catalogs at a time,
+       the least read first. Kept while APL TV is open, after the titles of the catalog itself, never in its saved copy.
+       A title already in one of your lists stays there, as at the loading (js/stremio.js addonCatalogs). */
+    var PAGED_CAT = 2000, PAGED_ALL = TV.LOW_RAM ? 4000 : 10000, pagedN = 0;
+    var paged = { movies: { by: {}, ids: {}, busy: false }, series: { by: {}, ids: {}, busy: false } };
+    function pagedOf(kind, catId) {
+        var P = paged[kind], part = merged[kind], out = [];
+        function add(id) { if (P.by[id]) P.by[id].items.forEach(function (x) { if (!part.byId.get(x.id)) out.push(x); }); }
+        if (!pagedN) return out;
+        if (catId === "all") part.cats.forEach(function (c) { add(c.id); }); else add(catId);
+        return out;
+    }
+    /* The next page asked: true, and done(titles added) once it came. false: nothing more, or one is on its way */
+    function nextPage(kind, catId, done) {
+        var part = merged && merged[kind], P = paged[kind];
+        if (!part || !TV.stremio || P.busy || pagedN >= PAGED_ALL || (catId === "all" && part.items.length >= 5000)) return false;
+        var srcs = {};
+        sources().forEach(function (s) { if (s.type === "stremio" && !s.off) srcs[s.id] = s; });
+        var l = part.cats.filter(function (c) {
+            var p = P.by[c.id];
+            return (catId === "all" || c.id === catId) && !c.off && srcs[c.id.slice(0, c.id.indexOf(":"))] && (!p || (!p.end && Date.now() >= p.wait));
+        });
+        l.forEach(function (c) { if (!P.by[c.id]) P.by[c.id] = { items: [], next: c.next || (part.byCat[c.id] || []).length, pages: 0, dry: 0, wait: 0, end: false }; });
+        l = l.sort(function (a, b) { return P.by[a.id].pages - P.by[b.id].pages; }).slice(0, 3);
+        if (!l.length) return false;
+        P.busy = true;
+        var n = 0;
+        Promise.all(l.map(function (c) {
+            var p = P.by[c.id], from = p.next;
+            return TV.stremio.page(srcs[c.id.slice(0, c.id.indexOf(":"))], c.id, from).then(function (r) {
+                var had = p.items.length;
+                p.pages++;
+                if (!r || !r.got) { p.end = true; return; }
+                p.next += r.got;
+                r.items.forEach(function (x) {
+                    if (P.ids[x.id] || (merged && merged[kind].byId.get(x.id))) return;
+                    P.ids[x.id] = 1; pagedN++; n++;
+                    p.items.push(addVirtual(x));           // found again by its id: My List, Continue Watching
+                });
+                // an addon that gives the same page again and again (skip not read): stopped after two without a new title
+                p.dry = p.items.length > had ? 0 : p.dry + 1;
+                if (p.dry >= 2 || p.items.length >= PAGED_CAT) p.end = true;
+                c.count = (c.count || 0) + p.items.length - had;
+                TV.log("addon catalog " + c.name + ": " + (p.items.length - had) + " more titles (from " + from + ")" + (p.end ? ", the last" : ""));
+            }, function (e) { p.wait = Date.now() + 15000; TV.log("addon catalog " + c.name + ": its titles from " + from + " not read (" + ((e && e.message) || e) + ")"); });
+        })).then(function () { P.busy = false; if (done) done(n); });
+        return true;
     }
     /* (2.4.2) Titles of a playlist its helper keeps that are not in memory, found there by name (TMDB's lists: Home's
        rows, View Catalog, Universes, a title's More Like This, findTitles) or by number (a title kept on another
@@ -1801,7 +1854,11 @@
                 if (partial.length && quick) { TV.log("movies and series: not loaded again (" + partial.length + "): APL TV stopped soon after its last start"); partial = []; }
                 setTimeout(resaveOld, 30000);
                 spareCopies(false).then(null, function () {});
-                if (partial.length) setTimeout(function () {
+                /* (3.6, #448) with a lot of titles shown already, not on top of the start's own work (the indexes, the public
+                   guides, whose slices took 16 s on that phone): once they are done, 90 s at the latest */
+                var since = Date.now(), lots = Object.keys(cats).reduce(function (n, k) { return n + count(cats[k]); }, 0) > 80000;
+                if (partial.length) setTimeout(function go() {
+                    if (lots && Date.now() - since < 90000 && (Date.now() - since < 12000 || idxWaiting.movies || idxWaiting.series || (TV.epg && TV.epg.busy && TV.epg.busy()))) { setTimeout(go, 1500); return; }
                     TV.log("movies and series: loading again in the background (" + partial.length + ")");
                     sequence(partial, function (s) { return loadSource(s, function () {}).catch(function (e) { TV.log("background " + s.name + ": " + e.message); }); }).then(rebuild);
                 }, 4000);
@@ -3794,10 +3851,12 @@
         }
         // (2.3) a title kept with another playlist: the one of that name here (once)
         if (catId === "mylist") { var seenL = {}; return myList().map(function (id) { var v = part.byId.get(id) || titleById(id); return v && (v.kind === "series") === (kind === "series") && !seenL[v.id] && (seenL[v.id] = 1) ? v : null; }).filter(Boolean); }
-        if (catId === "all") return part.items.filter(ok);
+        if (catId === "all") { var pa = pagedOf(kind, "all"); return (pa.length ? part.items.concat(pa) : part.items).filter(ok); }
         var l = hid ? (part.byCat[catId] || []).filter(ok) : (part.byCat[catId] || []);
         // (2.4.2) a category of a playlist bigger than this device holds: its other titles once read from the saved copy
         if (capOn) { var mo = moreOf(kind, catId); if (mo && mo.length) l = l.concat(hid ? mo.filter(ok) : mo); }
+        var pg = pagedOf(kind, catId);                         // (3.6, #226) an addon's catalog: its next pages
+        if (pg.length) l = l.concat(hid ? pg.filter(ok) : pg);
         return l;
     }
     function vodUrl(item, ep) {
@@ -4141,6 +4200,7 @@
         isHidden: isHidden, words: wordsOn, setWords: setWords, wordCount: wordCount, setHidden: setHidden, kidsPick: kidsPick, setKidsPick: setKidsPick, kidsChosen: kidsChosen, preferVersion: preferVersion, setCatOff: setCatOff, setGroupOff: setGroupOff, setAllOff: setAllOff, groupLabel: groupLabel, editData: editData, renameChannel: renameChannel, setChannelLogo: setChannelLogo, applyPhoneEdit: applyPhoneEdit, offGroups: offGroups, offCats: offCats, hiddenList: hiddenList, unhide: unhide, isChanHidden: isChanHidden, setChanHidden: setChanHidden, hiddenChanList: hiddenChanList, unhideChan: unhideChan, versionKey: versionKey,
         buildThemes: buildThemes, checkTheme: checkTheme, themesOn: themesOn, catNameHidden: catNameHidden,
         searchMore: searchMore, cappedOf: cappedOf,           // (2.4.2) a playlist bigger than this device holds
+        nextPage: nextPage,                                   // (3.6, #226) an addon's catalog, page after page
         itemsIn: itemsIn, versionsOf: versionsOf, ownCopy: ownCopy, reRank: function () { groupCache = {}; fire("hidden"); }, vodUrl: vodUrl, vodInfo: vodInfo, seriesInfo: seriesInfo, search: search,
         xApi: xApi, parseM3U: parseM3U, pack: pack, unpack: unpack, findTitles: findTitles, titleIndex: titleIndex, genreItems: genreItems, listLate: function (kind, gid) { return !!late["genre|" + kind + ":" + gid]; }, addVirtual: addVirtual, keepVirtual: keepVirtual,
         genreReady: function (kind, gid) { return !!genreLists[kind + ":" + gid]; }, topReady: function (kind) { return !!topLists[kind]; }

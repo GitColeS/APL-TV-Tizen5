@@ -21,9 +21,13 @@
     function several(id) { return id === CLOUD ? clouds() : id === FILES ? folders() : null; }
     function label(s) { return s.type === "debrid" ? T("My Cloud") : s.type === "folder" ? T("My Files") : s.type === "plex" ? "Plex" : s.kind === "emby" ? "Emby" : "Jellyfin"; }
     function firstRow() { return T("Recently Added"); }
+    function servers() { return D.sources().filter(function (s) { return isMedia(s) && D.forProfile(s); }); }
+    // "Jellyfin", "Jellyfin, Plex"; nothing without a server: the name of the setting that takes their tabs away
+    function serverNames() { return servers().map(label).filter(function (n, i, a) { return a.indexOf(n) === i; }).join(", "); }
     /* The tabs of the media servers: "Plex", "Jellyfin"… (the server's own name when two have the same) */
     function tabs() {
-        var list = D.sources().filter(function (s) { return isMedia(s) && D.forProfile(s); }), count = {};        // (2.4) this profile's
+        // Settings > Display > Jellyfin Tab off: no tab; its titles stay on Home and in Movies and Series
+        var list = TV.pref("serverTab") === false ? [] : servers(), count = {};        // (2.4) this profile's
         list.forEach(function (s) { count[label(s)] = (count[label(s)] || 0) + 1; });
         var out = list.map(function (s) { ensure(s.id); return { id: "m-" + s.id, label: count[label(s)] > 1 ? s.name : label(s) }; });
         if (clouds().length) { ensure(CLOUD); out.push({ id: "m-" + CLOUD, label: T("My Cloud"), short: T("Cloud"), sym: "cloud" }); }
@@ -271,5 +275,5 @@
     }
 
     TV.views = TV.views || {};
-    TV.library = { tabs: tabs, isMedia: isMedia };
+    TV.library = { serverNames: serverNames, tabs: tabs, isMedia: isMedia };
 })(window);

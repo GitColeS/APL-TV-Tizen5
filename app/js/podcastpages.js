@@ -162,6 +162,8 @@
         page = el("div", "podc" + (TV.NATIVE ? " nat-y nat-page" : ""));
         btnsEl = el("div", "podc__btns"); rowsEl = el("div", "rows");
         page.appendChild(btnsEl); page.appendChild(rowsEl);
+        // (3.6) a wheel or a finger moves the page without the focus: the rows below have their pictures too
+        ["wheel", "touchstart"].forEach(function (n) { page.addEventListener(n, function () { strips.forEach(function (s) { if (s.far) { s.far = false; s.lazy(); } }); }, { passive: true }); });
         root.appendChild(page);
     }
     function rowsNow() {
@@ -187,8 +189,9 @@
             btnsEl.appendChild(e); btns.push({ el: e, run: b[2] });
         });
         rowsEl.innerHTML = ""; strips = [];
+        var tv = !TV.NATIVE && !TV.DESKTOP && !TV.WEB;
         rows.forEach(function (r) {
-            var s = new TV.Strip({ title: r.title, items: r.items, height: r.ep ? (TV.PORTRAIT ? 206 : 236) : (TV.PORTRAIT ? 312 : 370), make: r.ep ? epCard : r.video ? plainCard : showCard });
+            var s = new TV.Strip({ title: r.title, items: r.items, far: tv, height: r.ep ? (TV.PORTRAIT ? 206 : 236) : (TV.PORTRAIT ? 312 : 370), make: r.ep ? epCard : r.video ? plainCard : showCard });
             s.rid = r.id; s.eps = !!r.ep;
             strips.push(s); rowsEl.appendChild(s.root);
         });
@@ -210,6 +213,8 @@
         if (!page) return;
         if (active === undefined) active = visible && TV.shell.focusOn() === "view";
         btns.forEach(function (b, i) { var on = active && zone === -1 && i === bi; if (on) TV.grow(b.el); b.el.classList.toggle("is-focused", on); });
+        // (3.6) on a TV, the pictures of the rows you see and of the next one: all of them at once was 460 MB of covers
+        strips.forEach(function (s, i) { if (s.far && i <= Math.max(0, zone) + 2) { s.far = false; s.lazy(); } });
         strips.forEach(function (s, i) { s.setActive(active && i === zone); });
         var s = zone >= 0 && strips[zone], top = !s ? 0 : zone === 0 ? Math.max(0, s.root.offsetTop + s.root.offsetHeight - 1040) : Math.max(0, s.root.offsetTop - TV.rowTop());
         document.body.classList.toggle("in-rows", top > 0 && visible && TV.shell.focusOn() === "view");

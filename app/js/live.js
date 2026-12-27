@@ -34,12 +34,14 @@
         }
         return [0, top, TV.PW, Math.round(TV.PW * 9 / 16)];
     }
-    var root, stage, hero, wait, chipStrip, cardsBox, nextBox, hint, cards, chipEls = [], cats = [], catIndex = 0, chipScroll = 0, lens = false, lensEl = null;
+    var root, back, stage, hero, wait, chipStrip, cardsBox, nextBox, hint, cards, chipEls = [], cats = [], catIndex = 0, chipScroll = 0, lens = false, lensEl = null;
     var zone = "cards", playing = null, playOpts = null, visible = false, built = false, previewTimer = null, chipTimer = null;
 
     function build() {
         root = TV.$("v-live");
         root.innerHTML = "";
+        back = TV.progBack();
+        root.appendChild(back.el);
         root.appendChild(el("div", "lv__scrim"));
         stage = el("div", "lv__stage");          // (iPhone 08/12) upright, nothing playing yet: the channel's logo where its picture goes
         root.appendChild(stage);
@@ -60,8 +62,19 @@
         hint = el("div", "lv__hint", esc(T("OK: full screen · Hold OK: favorites, multiview")));
         root.appendChild(hint);
         cards = new TV.HList({ clip: cardsBox, inner: inner, step: 336, viewW: 1728, render: renderCard, onFocus: onCardFocus,
-            onWindow: function (a, b) { for (var i = a; i < b; i++) { var c = cards.items[i]; if (c) TV.prefetchLogo(c.logo); } } });
+            onWindow: function (a, b) { for (var i = a; i < b; i++) { var c = cards.items[i]; if (c) TV.prefetchLogo(c.logo); } wantPics(); } });
         built = true;
+    }
+    /* The picture of what is on now, on the cards on screen only and once the row is still: the row holds hundreds of
+       channels, and a move must stay light. A phone held upright keeps its small logos (.is-down) */
+    var picJob = null;
+    function wantPics() {
+        TV.uncalm(picJob);
+        picJob = TV.calm(function () {
+            if (!cards || cards.vert) return;
+            var a = Math.floor(cards.scroll / cards.step), b = Math.ceil((cards.scroll + cards.viewW) / cards.step);
+            for (var k in cards.cards) if (+k >= a && +k <= b && cards.cards[k]._pic) cards.cards[k]._pic();
+        }, 340);
     }
     /* (2.0, iPhone 08/12) a phone held upright: the channels one under the other down to the tabs, as phone apps list
        them (css/tv2.css .is-portrait .lcard), the remote's Up and Down moving in them; sideways, the row of cards */
@@ -231,6 +244,8 @@
         if (TV.mark) TV.mark("card");
         var c = el("div", "lcard" + (playing && playing.id === ch.id ? " is-playing" : "")), art = el("div", "lcard__art"), logo = el("div", "lcard__logo" + (String(ch.name).length > 40 ? " is-xlong" : String(ch.name).length > 24 ? " is-long" : ""));
         TV.logoBox(logo, ch);
+        var pic = el("div", "lcard__pic");
+        art.appendChild(pic);
         art.appendChild(el("span", "lcard__num", String(ch.num)));
         if (ch.q && ch.q !== "SD") art.appendChild(el("span", "lcard__q", esc(ch.q)));
         art.appendChild(logo);
@@ -254,6 +269,30 @@
             b.style.display = cur2 ? "" : "none";
             if (cur2) b.firstChild.style.width = Math.round(TV.epg.progress(cur2) * 100) + "%";
         };
+        /* The programme's picture (js/epg.js artOf, as on Home: TV.card.channel), the logo then small in the corner; none, or
+           one that does not load: the logo alone, as before. Asked again only when the programme or its picture changes */
+        c._pic = function () {
+            if (!TV.epg.artOf) return;
+            var n3 = TV.epg.now(ch), p3 = n3 && n3.cur, key = p3 ? p3[0] + "|" + p3[2] + "|" + (p3[5] || "") : "";
+            if (key === pic._key) return;
+            pic._key = key;
+            function show(url) {
+                TV.later(function () {
+                    if (pic._key !== key) return;
+                    pic.style.backgroundImage = url ? TV.cssUrl(url) : "";
+                    art.classList.toggle("has-pic", !!url);
+                });
+            }
+            if (!p3) { show(""); return; }
+            TV.epg.artOf(ch, p3).then(function (url) {
+                if (pic._key !== key) return;
+                if (!url) { show(""); return; }
+                var im = new Image();
+                im.onload = function () { show(url); };
+                im.onerror = function () { show(""); };
+                im.src = url;
+            }, function () { show(""); });
+        };
         return c;
     }
     var infoTimer = null, infoFor = null, refreshJob = null;
@@ -274,9 +313,9 @@
     /* ---------- the programme, at the top left ---------- */
     /* (2.5) the logo's box as wide as the logo: a square one left a hole of 140 px before LIVE */
     var logoW = {};
-    function logoFits(box) {
+    function logoFits(box, high, max) {
         var m = /^url\("?(.+?)"?\)$/.exec(box.style.backgroundImage || ""), u = m && m[1], im;
-        function set() { var h = TV.PORTRAIT ? 54 : 76; box.style.width = Math.ceil(Math.min(TV.PORTRAIT ? 200 : 220, h * logoW[u])) + "px"; }
+        function set() { var h = high || (TV.PORTRAIT ? 54 : 76); box.style.width = Math.ceil(Math.min(max || (TV.PORTRAIT ? 200 : 220), h * logoW[u])) + "px"; }
         if (!u) return;
         if (logoW[u]) { set(); return; }
         im = new Image();
@@ -285,6 +324,8 @@
     }
     function showInfo(ch) {
         if (TV.mark) TV.mark("info");
+        var on = ch && TV.epg.now(ch);
+        back.show(ch, on && on.cur);
         if (!ch) { hero.innerHTML = ""; nextBox.innerHTML = ""; return; }
         var n = TV.epg.now(ch), cur = n && n.cur, now = Date.now();
         var logo = el("div", "lv__logo");
@@ -972,6 +1013,7 @@
                 if (!visible || TV.osd.isOpen() || TV.multiview.isOpen()) return;
                 if (TV.mark) TV.mark("refresh");
                 for (var k in cards.cards) if (cards.cards[k]._update) cards.cards[k]._update();
+                wantPics();
                 if (infoFor === cards.current()) showInfo(cards.current());
             }, 500);
         },
@@ -1120,7 +1162,7 @@
         // (2.4, #132) the version whose replay plays, when it is another one (a favorite's FHD, its HD keeps the archive)
         var named = ac === ch ? ch.name : ac.name === ch.name && ac.q ? ac.name + " " + ac.q : ac.name;
         var o = { url: url, item: { id: "replay:" + ch.id, name: p[2] || ch.name, kind: "replay" }, title: p[2] || ch.name, sub: named + " · " + day + " · " + TV.hhmm(p[0]),
-                     start: 0, noResume: true, onClose: function () { if (onClose && !o.goesOn) onClose(); }, alts: alts, rounds: 2,
+                     start: 0, noResume: true, from: p[0], to: p[1], onClose: function () { if (onClose && !o.goesOn) onClose(); }, alts: alts, rounds: 2,
                      nextWord: T("Next Program"), toLive: !!onClose, findNext: function () { return replayAfter(ch, p); }, onEpisode: function (x) { playCatchup(ch, x, onClose); },
                      onAlt: function (a, e) { TV.log("replay: " + (a.by ? (a.by.raw || a.by.name) + "'s" : a.hls ? "its .m3u8" : a.fmt === "php" ? "/streaming/timeshift.php" : "/timeshift/") + " tried, the address before did not play (" + String(e).slice(0, 80) + ")"); },
                      onAltPlays: function (a) { if (a.fmt && src && src.tsFmt !== (a.fmt === "php" ? "php" : undefined)) { D.updateSource(src.id, { tsFmt: a.fmt === "php" ? "php" : "" }); TV.log("replay: this server's address kept"); } } };
@@ -1240,7 +1282,7 @@
         return true;
     }
     if (TV.turned) TV.turned(function () { if (visible && TV.WIDE) rectNow(); });
-    TV.live = { logosAgain: function () { if (built && cards) cards.refresh(); },          // (2.5.2) js/epg.js: a logo pack came or went
+    TV.live = { logoFits: logoFits, logosAgain: function () { if (built && cards) cards.refresh(); },          // (2.5.2) js/epg.js: a logo pack came or went
         stageTap: stageTap, current: current, playingNow: function () { return playing; }, play: function (ch, ctx) { fullScreen(ch, ctx); }, findNumber: findNumber, playChannel: function (ch, rect, url, more) { playChannel(ch, rect, url, more); },
         // (2.3) js/sports.js: the channel behind its banner stopped (not one you watch)
         stopped: function () { if (!TV.osd.playing()) { clearTimeout(previewTimer); playing = null; markPlaying(); } },          // (2.5) js/guide.js stopped it, or the sleep timer (js/osd.js)

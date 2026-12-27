@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.5.0";
+    TV.VERSION = "3.5.1";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -957,6 +957,7 @@
         } else if (!on && w) { w.parentNode.removeChild(w); fitTop(); }
     });
     function boot() {
+        TV.booting = true;                  // (3.6, #449) all the code ran: js/core.js gives a slow start more time
         TV.registerKeys();
         buildTabs();
         // the tabs' words are their own width once the font has come
@@ -988,6 +989,7 @@
     }
     function startData() {
         var bootMsg = TV.$("bootMsg");
+        setTimeout(function () { if (document.body.classList.contains("is-booting") && !bootMsg.textContent) bootMsg.textContent = T("Starting…"); }, 6000);
         TV.log("profile " + TV.profiles.current().id + (TV.profiles.isKid() ? " (kids, up to " + TV.profiles.kidAge() + ")" : ""));
         /* (2.1.3, #116) each profile its own language: the page was made in the language of the profile of the last time.
            The one chosen now (Who's Watching, APL Launcher's) speaks another: APL TV starts again in it, on this profile

@@ -718,13 +718,14 @@
                 var e = new Error("HTTP " + r.status); e.status = r.status; e.body = r.text; throw e;
             });
         },
-        epg: function (url, ids, from, to, names, descUntil, fresh, stale) {
+        epg: function (url, ids, from, to, names, descUntil, fresh, stale, wide) {
             // ua: the player's name this server lets in, when it refused the screen's own requests (core.js)
             // descUntil (2.0.3): plots only for the programmes starting before it (a helper from before sends them all)
             var q = { url: url, ids: ids, from: from, to: to, names: !!names, ua: TV.uaFor(url) };
             if (typeof descUntil === "number") q.descUntil = descUntil;
             if (fresh) q.fresh = 1;                     // (2.0.3) the provider's guide read again, not the helper's copy
             if (stale) q.stale = 1;                     // (2.4, #138) nothing to show meanwhile: the helper's copy of before will do
+            if (wide) q.wide = 1;                       // (3.6) these very hours: read again when the helper's copy has fewer
             return guideCall("/epg", { method: "POST", timeout: 300000, body: JSON.stringify(q) }).then(function (r) {
                 if (r.status !== 200) throw new Error("guide: " + (json(r).error || r.status));
                 return json(r);

@@ -7,7 +7,7 @@
      what was watched and where it stopped (Continue Watching, the history), favorites, My List, likes, reminders,
      hidden titles and channels, groups, settings; the server stores it and cannot read it;
    - no playlist nor key, unless you ask (2.1.1, Sync Playlists and Accounts, off at first, each screen its own
-     choice): then your playlists, your Plex, Jellyfin and Stremio accounts and your debrid and TMDB keys go too,
+     choice): then your playlists, the TV guides you added, your Plex, Jellyfin and Stremio accounts and your debrid and TMDB keys go too,
      encrypted like the rest. MAC portals never (a provider ties them to one device). Either way the same playlist on
      two screens is recognised by its address and user name (never its password), so a movie stopped on the TV is
      found on the phone;
@@ -43,7 +43,7 @@
         kept = { there: l.length, miss: l.filter(function (x) { return !mine[x.id] && !mine[markOf(x)]; }).length };
     }
     function syncs(k) { return SYNC.test(k) || (CONN.test(k) && connOn()); }
-    // a screen's own settings, kept out of what the others receive (your guides' addresses can hold a login)
+    // a screen's own settings, kept out of what the others receive (your guides' addresses can hold a login: see WITH_LISTS)
     var DEVICE_PREFS = { uiRes: 1, ytTight: 1, syncSources: 1, autoTimeshift: 1, tunnel: 1, lightMode: 1, oledMode: 1, pictureMode: 1, audioDelay: 1, nightMode: 1, screenSaver: 1, autoUpdate: 1, updateChannel: 1, animBg: 1, streamNoDV: 1, kbLayout: 1, crashReports: 1, uhd: 1, myGuides: 1, epgMap: 1, guideShiftCh: 1, phoneRemote: 1, matchRate: 1, clockShift: 1,
         /* (2.4.2) the live stream format (Settings > Playback): an iPhone plays HLS itself, a Samsung TV may want MPEG-TS.
            Each screen keeps the one it had (the last one synced); a new screen starts with its own default. A playlist's
@@ -51,6 +51,18 @@
         liveFormat: 1, liveFormatMine: 1,
         keymap: 1,                  // (3.1, #119) Settings > Remote Buttons: each TV has its own remote
         trailerPreviews: 1 };       // (2.4.2, #154) trailers behind the pages: what this screen can carry (its delay and sound follow you)
+    /* (3.6, Reddit Subject-Werewolf1115) The guides you added go with the playlists: on the screens where Sync Playlists and
+       Accounts is on, and to another screen (moveOut), whose box holds the logins too */
+    var WITH_LISTS = { myGuides: 1 };
+    function ownPrefs(moved) { var on = moved || connOn(); return Object.keys(DEVICE_PREFS).filter(function (p) { return !(on && WITH_LISTS[p]); }); }
+    /* A guide taken out where that switch is off stays that screen's business; and where it was just turned on (first: nothing
+       in the last sync's copy), what this screen has is never taken for deleted, as for the playlists */
+    function ownGone(g, first) {
+        Object.keys(g).forEach(function (k) {
+            if (!/^prefs(@|$)/.test(k) || !g[k]) return;
+            Object.keys(g[k]).forEach(function (p) { if (WITH_LISTS[p.split("/")[0]] && (!connOn() || first(k, p.split("/")[0]))) delete g[k][p]; });
+        });
+    }
     var PFX = "apltv.";
 
     /* ---------- this screen's sign in (never synced) ---------- */
@@ -428,7 +440,7 @@
                 var v = noOwn(JSON.parse(global.localStorage.getItem(k)));
                 if (v === null) continue;
                 if (key === "sources" && Array.isArray(v)) v = v.filter(function (x) { return x && x.type !== "stalker" && !x.file; });          // (2.5.5) nor a playlist from a file
-                if (/^prefs(@|$)/.test(key) && v && typeof v === "object") { v = Object.assign({}, v); Object.keys(DEVICE_PREFS).forEach(function (p) { delete v[p]; }); }
+                if (/^prefs(@|$)/.test(key) && v && typeof v === "object") { v = Object.assign({}, v); ownPrefs().forEach(function (p) { delete v[p]; }); }
                 out[key] = swap(v, m.toMark);
                 if (key === "sources" && Array.isArray(out[key])) out[key] = once(out[key]).map(noBase);          // (2.5, #182)
             }
@@ -463,7 +475,7 @@
         Object.keys(keys).forEach(function (k) {
             var v = keys[k];
             if (!/^prefs(@|$)/.test(k) || !isObj(v)) return;
-            var own = Object.keys(DEVICE_PREFS).filter(function (p) { return has(v, p); });
+            var own = ownPrefs().filter(function (p) { return has(v, p); });
             if (!own.length) return;
             v = keys[k] = Object.assign({}, v);
             own.forEach(function (p) { if (held) (held[k] = held[k] || {})[p] = v[p]; delete v[p]; });
@@ -672,7 +684,7 @@
         try { t = global.localStorage.getItem(PFX + key); } catch (e) {}
         return !!t && m.toLocal.some(function (p) { return t.indexOf(p[0]) >= 0; });
     }
-    var applying = false;
+    var applying = false, guidesCame = false;
     function apply(key, v, m) {
         if (CONN.test(key) && (v === null || v === undefined)) return;          // (2.1.1) never emptied by a sync
         applying = true;
@@ -692,7 +704,8 @@
             if (/^prefs(@|$)/.test(key) && (v === null || isObj(v))) {       // this screen's own settings stay (even when the rest goes)
                 var mine = TV.load(key, {}) || {}, gone = v === null;
                 v = Object.assign({}, v);
-                Object.keys(DEVICE_PREFS).forEach(function (p) { if (has(mine, p)) v[p] = mine[p]; else delete v[p]; });
+                ownPrefs().forEach(function (p) { if (has(mine, p)) v[p] = mine[p]; else delete v[p]; });
+                if (!same(mine.myGuides || [], v && v.myGuides || [])) guidesCame = true;
                 if (gone && !Object.keys(v).length) v = null;
             }
             try { v = keepOwn(v, JSON.parse(global.localStorage.getItem(PFX + key) || "null")); } catch (e) {}          // (3.1)
@@ -747,6 +760,10 @@
                         if (moved.length && rg) rg = swapGone(rg, moved);
                         // (2.4) the tombstones by the marks, as the keys (gl0: as noted here, for what is noted while this sync runs)
                         var gl0 = JSON.parse(JSON.stringify(gone())), gl = swapGone(gl0, m.toMark), gr = rg ? swapGone(rg, m.toMark) : null;
+                        var first = function (k2, p) { return !(isObj(b0[k2]) && has(b0[k2], p)); };
+                        var gm = gr;                          // what the merge reads; the account keeps gr whole, for the other screens
+                        ownGone(gl, first);
+                        if (gr && connOn()) { gm = JSON.parse(JSON.stringify(gr)); ownGone(gm, first); }
                         if (a.fresh && !a.aside) {      // another account's history: not merged, put aside
                             local = putAside(a, here);
                             if (here.prefs && !remote.prefs && !local.prefs) local.prefs = here.prefs;    // (its settings stay if the account has none yet)
@@ -759,7 +776,7 @@
                             // (and left out of this screen's base: taken later, they are new here, not removed)
                             if (!syncs(k2)) { notHere[k2] = 1; if (remote[k2] !== undefined) { merged[k2] = remote[k2]; mt[k2] = rt[k2] || 1; } return; }
                             // (2.4) the tombstones of both sides, by the marks (swapGone above), as the keys came
-                            var c = { gl: gl[k2] || {}, gr: (gr && gr[k2]) || {}, old: !rg && !!r.data, newer: (rt[k2] || 0) > (t[k2] || 0), deep: deep(k2),
+                            var c = { gl: gl[k2] || {}, gr: (gm && gm[k2]) || {}, old: !rg && !!r.data, newer: (rt[k2] || 0) > (t[k2] || 0), deep: deep(k2),
                                 // (2.5.4) no time here: Sync Playlists and Accounts turned on just now. What this screen has is never taken for deleted
                                 tl: t[k2] || (CONN.test(k2) ? Date.now() : 0), tr: rt[k2] || 0 };
                             var v = mergeKey(b0[k2], local[k2], remote[k2], c);
@@ -817,6 +834,7 @@
             lastErr = ""; pulledAt = Date.now(); if (sent) fullAt = 0;
             if (changed.length) TV.log("account: " + changed.length + " things came from another screen (" + changed.slice(0, 6).join(", ") + ")" + (sent ? ", sent" : ""));
             if (changed.some(function (k2) { return /^prefs(@|$)/.test(k2); }) && TV.onPrefsSynced) TV.onPrefsSynced();
+            if (guidesCame) { guidesCame = false; if (TV.epg && TV.epg.mineAgain) TV.epg.mineAgain(); }
             if (changed.some(function (k2) { return RELOAD.test(k2); })) restartWhenIdle();
             if (changed.length && TV.data && TV.data.resumeChanged) { syncFire = true; TV.data.resumeChanged(); syncFire = false; }
             busy = null;
@@ -936,7 +954,7 @@
             var full = global.localStorage.key(i);
             if (!full || full.indexOf(PFX) !== 0 || !moveKey(full.slice(PFX.length))) continue;
             var k = full.slice(PFX.length), v = global.localStorage.getItem(full);
-            if (/^prefs(@|$)/.test(k)) { try { var o = JSON.parse(v) || {}; Object.keys(DEVICE_PREFS).forEach(function (d) { delete o[d]; }); v = JSON.stringify(o); } catch (e) {} }
+            if (/^prefs(@|$)/.test(k)) { try { var o = JSON.parse(v) || {}; ownPrefs(true).forEach(function (d) { delete o[d]; }); v = JSON.stringify(o); } catch (e) {} }
             if (/fold/.test(v)) { try { var w0 = JSON.parse(v), w1 = noOwn(w0); if (w1 !== w0) v = JSON.stringify(w1); } catch (e) {} }          // (3.1)
             keys[k] = v; n++;
         }
@@ -975,7 +993,7 @@
         Object.keys(pk.keys).forEach(function (k) {
             if (!moveKey(k)) return;
             var v = pk.keys[k], here = mine[PFX + k];
-            if (here) { try { var o = JSON.parse(v) || {}; Object.keys(DEVICE_PREFS).forEach(function (d) { if (here[d] !== undefined) o[d] = here[d]; }); v = JSON.stringify(o); } catch (e) {} }
+            if (here) { try { var o = JSON.parse(v) || {}; ownPrefs(true).forEach(function (d) { if (here[d] !== undefined) o[d] = here[d]; }); Object.keys(WITH_LISTS).forEach(function (d) { if (o[d] === undefined && here[d] !== undefined) o[d] = here[d]; }); v = JSON.stringify(o); } catch (e) {} }
             global.localStorage.setItem(PFX + k, v);
         });
         Object.keys(stay).forEach(function (f) { try { global.localStorage.setItem(f, JSON.stringify(keepOwn(JSON.parse(global.localStorage.getItem(f) || "null"), stay[f]))); } catch (e) {} });

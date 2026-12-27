@@ -387,8 +387,7 @@
        Popular, New, Featured; a catalog addon's lists) is a category of its own, its first page (and a second when the addon
        pages them); a title in two of them stays in the first. One after the other, so the TV keeps answering. */
     var CAT_MAX = 24, ITEM_MAX = 4000;
-    function addonCatalogs(src, progress, out) {
-        if (src.noCatalogs) return Promise.resolve(out);
+    function catalogJobs(src) {
         var jobs = [];
         (src.addons || []).forEach(function (a) {
             ((a.m && a.m.catalogs) || []).forEach(function (c) {
@@ -397,7 +396,33 @@
                 if ((c.type === "movie" || c.type === "series") && c.browse !== false && (!c.req || pick)) jobs.push({ a: a, c: c, g: pick });
             });
         });
-        jobs = jobs.slice(0, CAT_MAX);
+        return jobs.slice(0, CAT_MAX);
+    }
+    // the same id from one load to the next (a chip chosen in Movies stays chosen), whatever the order of the addons
+    function catalogId(src, j, ji) { return src.id + ":c" + (j.a.m.id || ji) + "/" + j.c.type + "/" + j.c.id; }
+    /* One page of a catalog, from its title number skip on. AIOStreams answers its own errors as a title: never shown */
+    function catalogPage(j, skip) {
+        var x = [];
+        if (j.g) x.push("genre=" + encodeURIComponent(j.g));
+        if (skip) x.push("skip=" + skip);
+        return getJSON(addonBase(j.a.url) + "/catalog/" + j.c.type + "/" + pathId(j.c.id) + (x.length ? "/" + x.join("&") : "") + ".json", 15000).then(function (r) {
+            var l = (r && r.metas) || [], ok = l.filter(function (m) { return !m || !/^aiostreamserror/.test(String(m.id)); });
+            if (l.length && !ok.length) throw new Error("the addon answered an error");
+            return ok;
+        });
+    }
+    /* (3.6, #226) The titles that follow in one of these catalogs, asked as its page is scrolled (js/data.js nextPage):
+       the addons that give 20 titles a page (AIOStreams, TMDB's) stopped at their first 20. null: this one has no other page */
+    function page(src, catId, skip) {
+        var j = catalogJobs(src).filter(function (x, i) { return catalogId(src, x, i) === catId; })[0], kind = j && j.c.type === "series" ? "series" : "movie";
+        if (!j || !j.c.skip || src.noCatalogs) return Promise.resolve(null);
+        return catalogPage(j, skip).then(function (metas) {
+            return { got: metas.length, items: metas.filter(function (m) { return m && m.id && m.name; }).map(function (m) { return itemOf(src, m, kind, catId, 0); }) };
+        });
+    }
+    function addonCatalogs(src, progress, out) {
+        if (src.noCatalogs) return Promise.resolve(out);
+        var jobs = catalogJobs(src);
         if (!jobs.length) return Promise.resolve(out);
         var seen = {}, n = 0, asked = { movie: 0, series: 0 }, answered = { movie: 0, series: 0 };
         return jobs.reduce(function (p, j, ji) {
@@ -405,19 +430,16 @@
                 if (n >= ITEM_MAX) return;
                 var kind = j.c.type === "series" ? "series" : "movie", part = kind === "series" ? out.series : out.movies;
                 progress(kind === "series" ? T("Loading series…") : T("Loading movies…"));
-                var base = addonBase(j.a.url) + "/catalog/" + j.c.type + "/" + pathId(j.c.id);
                 asked[kind]++;
-                var g = j.g ? "genre=" + encodeURIComponent(j.g) : "";
-                return getJSON(base + (g ? "/" + g : "") + ".json", 15000).then(function (r) {
+                return catalogPage(j, 0).then(function (metas) {
                     answered[kind]++;
-                    var metas = (r && r.metas) || [];
-                    if (metas.length >= 50 && j.c.skip) return getJSON(base + "/" + (g ? g + "&" : "") + "skip=" + metas.length + ".json", 15000).then(function (r2) { return metas.concat((r2 && r2.metas) || []); }, function () { return metas; });
+                    if (metas.length >= 50 && j.c.skip) return catalogPage(j, metas.length).then(function (l) { return metas.concat(l); }, function () { return metas; });
                     return metas;
                 }).then(function (metas) {
                     // "Cinemeta · New": the addon's name first, so its New is not taken for the New chip of Movies and Series
                     var name = (j.a.m.name ? j.a.m.name + " · " : "") + (j.c.name || (kind === "series" ? T("Series") : T("Movies")));
-                    // the same id from one load to the next (a chip chosen in Movies stays chosen), whatever the order of the addons
-                    var info = S.category(name), cat = { id: src.id + ":c" + (j.a.m.id || ji) + "/" + j.c.type + "/" + j.c.id, name: info.name || name, raw: info.raw, tag: info.tag, lang: info.lang, adult: false, kind: kind, count: 0 };
+                    // next: where its following page starts (page, above)
+                    var info = S.category(name), cat = { id: catalogId(src, j, ji), next: metas.length, name: info.name || name, raw: info.raw, tag: info.tag, lang: info.lang, adult: false, kind: kind, count: 0 };
                     var got = 0;
                     metas.forEach(function (m) {
                         if (!m || !m.id || !m.name || n >= ITEM_MAX) return;
@@ -1233,7 +1255,7 @@
     TV.stremio = { ahead: ahead, byAddon: byAddon, libWatch: libWatch, libFresh: libFresh, uncache: uncache, foundFor: foundFor, reset: reset, filterPage: filterPage, filtersOn: filtersOn, load: load, seriesInfo: seriesInfo, info: info, resolve: resolve, versions: versions, leave: leave, choose: choose, chosen: chosenOf,
                    link: { create: linkCreate, read: linkRead }, user: user, serverOf: serverOf, engine: engine, engineReady: engineReady, stremioInstalled: stremioInstalled, openStremio: openStremio,
                    addons: addons, install: install, remove: remove, move: move, catalog: catalog, kinds: kinds, configurable: configurable,
-                   configureUrl: configureUrl, isAddonUrl: isAddonUrl, addonUrl: addonUrl, search: search,
+                   configureUrl: configureUrl, isAddonUrl: isAddonUrl, addonUrl: addonUrl, search: search, page: page,
                    account: account, failed: failed, isLocal: isLocal, urlFor: urlFor, prefers: prefers, isPick: isPick, forget: forget, episodes: episodes,
                    imdbOf: imdbOf, imdbByName: imdbByName, knownHas: knownHas, origLang: origLang, langScore: langScore,
                    wantHas: wantHas, wantHasImdb: wantHasImdb, onHas: onHas, isReason: function (s) { return !!said && s === said; }, mayPlay: mayPlay,
