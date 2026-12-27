@@ -338,6 +338,9 @@ html.has-tx .alert__msg { font-size: calc(29px * var(--tx, 1)); }
 html.has-tx .lv__desc { font-size: calc(24px * var(--tx, 1)); }
 html.has-tx .lcard__t { font-size: calc(22px * var(--tx, 1)); }
 html.has-tx .lcard__p { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .has-grid .lcard__t { font-size: calc(18px * var(--tx, 1)); }
+html.has-tx .has-grid .lcard__p { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .has-grid .lcard:not(.has-prog) .lcard__t { font-size: calc(22px * var(--tx, 1)); }
 html.has-tx .catcol__t { font-size: calc(23px * var(--tx, 1)); }
 html.has-tx .catcol .is-long .catcol__t { font-size: calc(19px * var(--tx, 1)); }
 html.has-tx .pv__sub { font-size: calc(24px * var(--tx, 1)); }

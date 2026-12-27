@@ -1478,7 +1478,7 @@
        but the protected ones (js/helper.js tsStart raw), a provider that takes its time to let go is asked again three times
        (TS_WAITS), and a channel that can't be kept pauses all the same, for a minute (tsHold). Never a bare refusal.
        tsNever: a channel's reason, once and for all; tsRefused: a playlist's provider that refused every time, until when */
-    var TS_WAITS = [700, 2500, 5500], TS_HOLD = 60000, tsNever = {}, tsRefused = {};
+    var TS_WAITS = [700, 2500, 5500], TS_HOLD = 60000, TS_LEAST = 3000, tsNever = {}, tsRefused = {};
     // the language heard now, else the one of Settings, every way to write it: a channel may send each one apart
     function tsLang() {
         var l = "", cur, p = TV.pref("audioLang");
@@ -1558,9 +1558,10 @@
     /* Behind live: paused, going back, or later than the few seconds the player always has (lag, measured when it starts at the edge) */
     function tsBehind() {
         if (!tsh) return false;
-        if (!tsh.auto || tsh.paused || tsTarget !== null) return true;
-        return tsh.start !== null && tsh.pos0 !== null && !tsh.edge && Date.now() - tsNow() > tsh.lag + 8000;
+        // (3.6.2, #244) back: you went back yourself, by a few seconds only: its bar and ▶ are there all the same
+        return !tsh.auto || tsh.paused || tsTarget !== null || !!tsh.back || tsFar();
     }
+    function tsFar() { return tsh.start !== null && tsh.pos0 !== null && !tsh.edge && Date.now() - tsNow() > tsh.lag + 8000; }
     // back to live without losing what is kept (automatic timeshift); a pause's copy ends
     /* (2.6, asked on Reddit) A stream that froze and went on stays late, by as much each time: the channel opened again */
     function jumpLive() {
@@ -1573,7 +1574,7 @@
         if (!tsh || !tsh.auto || !tsh.id) { tsLive(); return; }
         if (tsh.busy) return;
         tsTarget = null; clearTimeout(tsJumpTimer);
-        tsh.edge = true;
+        tsh.edge = true; tsh.back = false;
         tsPlayFrom(Date.now(), false);
     }
     /* { url, alt }: the address the helper is to keep, or null. fresh: the channel's own, else the one playing */
@@ -1698,7 +1699,11 @@
     }
     function tsJump(dir, stepMs) {
         if (!tsh || tsh.busy || tsh.hold) return;
-        if (tsTarget === null) tsTarget = tsNow();
+        if (tsTarget === null) {
+            var at = tsNow();
+            if (dir < 0 && at - (tsh.from || 0) < TS_LEAST) { tsNothing(); return; }
+            tsTarget = at;
+        }
         var step = stepMs || (TV.isHeld() ? 3000 : 1000) * skipSec();
         tsTarget = Math.max(tsh.from || 0, Math.min(Date.now(), tsTarget + dir * step));
         TV.sound.tick(); drawLive(); show(0);
@@ -1706,9 +1711,19 @@
         tsJumpTimer = setTimeout(function () {
             var t = tsTarget; tsTarget = null;
             if (!tsh || t === null) return;
-            if (Date.now() - t < 6000 + (tsh.auto ? tsh.lag : 0)) { tsCatchUp(); return; }       // back at the live edge
+            var by = t - tsNow();
+            if (Math.abs(by) < 2000 && !tsh.paused) { drawLive(); show(); return; }          // there and back again: nothing to open
+            if (by > 0 && Date.now() - t < 6000 + (tsh.auto ? tsh.lag : 0)) { tsCatchUp(); return; }       // back at the live edge
+            tsh.back = by < 0 || !!tsh.back;
             tsPlayFrom(t, false);
         }, 800);
+    }
+    /* (3.6.2, #244) "It pauses all the time, but I can't go back": ◀ in the first seconds of a channel had nothing kept to go
+       back to, and opened it again at live each time, a cut for nothing. Said now, the picture goes on, and from three
+       seconds kept (TS_LEAST) ◀ goes back in them. The provider's replay, when there is one, is the way further back */
+    function tsNothing() {
+        TV.sound.edge(); drawLive(); show();
+        if (tsh.auto) TV.toast(T(startOverOf() ? "Nothing earlier yet: APL TV keeps a channel from the moment you open it. Further back: Start Over in the menu." : "Nothing earlier yet: APL TV keeps a channel from the moment you open it."));
     }
     function tsLive(quiet) {
         if (!tsh) return;
@@ -2693,6 +2708,7 @@
     function tsArmed(code) { return !!tsh && tsWarn.code === code && Date.now() - tsWarn.at <= 3000; }
     function tsAsk(code) {
         if (!tsBehind() || tsh.hold) return false;                 // (tsHold: nothing is kept)
+        if (tsh.auto && !tsh.paused && !tsFar()) return false;     // a few seconds back: nothing worth a warning
         if (tsArmed(code)) { tsWarn.at = 0; return false; }
         tsWarn = { code: code, at: Date.now() };
         drawLive(); show();

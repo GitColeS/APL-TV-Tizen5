@@ -171,6 +171,7 @@
             throw e;
         });
     }
+    // js/core.js fullHd finds the size in this address, and in plexImg's: the same order there if it changes here
     function jfImg(src, x, kind, w) {
         var tag = kind === "Backdrop" ? (x.BackdropImageTags || [])[0] : (x.ImageTags || {})[kind];
         if (!tag) return "";

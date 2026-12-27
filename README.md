@@ -48,8 +48,8 @@ Then add your playlist: on a TV, APL TV shows a QR code and you type your link o
 ## What's new
 
 - **Pictures of what is on**: the cards of Live TV, the page behind them and Tonight show the program's own picture. The **TV Guide** says more at the top: the channel's logo, the genre, the age rating, the episode, the score and the plot. You choose how many past and upcoming days it holds.
-- **Live TV and the TV Guide your way**: the categories in a column on the left, more channels on screen with compact rows, and channel numbers you can turn off.
-- **Multiview, a small one on top**: one channel or movie on the whole screen, a small one over it in the corner (computers, phones, tablets, Android TVs and the browser).
+- **Live TV and the TV Guide your way**: the channels as a wall of large pictures, the categories in a column on the left, more channels on screen with compact rows, and channel numbers you can turn off. In the guide, a wide column for long names, or no names at all, and new episodes have their NEW tag.
+- **Multiview, a small one on top**: one channel or movie on the whole screen, a small one over it in the corner (computers, phones, tablets, Android TVs and the browser). The names on the videos can be hidden.
 - **Your debrid service as a library**: sign in to Real-Debrid, AllDebrid, Premiumize or TorBox with a code, find what your account holds in **My Cloud**, and use several services that take over from each other.
 - **Opening Cards**: a poster you stay on opens into a wide picture, or a much larger one if you like, and plays its trailer. Movies and series from portals, addons and media servers start sooner.
 - **Podcasts**: video and audio shows, search, speed and your place in each episode, without any playlist.
@@ -63,7 +63,7 @@ Then add your playlist: on a TV, APL TV shows a QR code and you type your link o
 - **Downloads**: movies and episodes of your own Jellyfin, Emby or Plex server, kept on your phone, tablet or computer to watch without a network.
 - **Your history, brought with you**: tick what you already watched on Letterboxd, Netflix or IMDb, and **send a link to the TV** from your phone.
 - **Your Channels**: your movies and series as TV channels, with something already playing. Make your own from titles you choose, an actor, a saga, a genre, one series or the documentary topics you like, or take a ready-made one.
-- **Your own files**: movies and series in a folder or on a USB drive, with their posters, episodes and subtitles, in a tab of their own (Windows, Mac, Linux and Android).
+- **Your own files**: movies and series in a folder or on a USB drive, with their posters, episodes and subtitles, in a tab of their own. A folder on Windows, Mac, Linux and Android; a USB drive on Samsung and LG TVs too.
 - **Showtime and the Cinema Passport**: a dark cinema, the lights down, one or two trailers and a countdown before your movie, with a ticket; stamps, a world map and a card each month for all you watched.
 - **Together**: choose a movie by swiping on your phones, talk while you watch, a list for the evening.
 - **Ask APL TV** in your own words, **find a scene** from a line you remember, **learn a language** with your series.

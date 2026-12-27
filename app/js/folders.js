@@ -3,7 +3,9 @@
    drive of this device, without a media server. A playlist type of its
    own ("folder"), where a disk can really be read: Windows, macOS and
    Linux (desktop/folders.js), Android TV, Fire TV and Android phones
-   (Folders.java).
+   (Folders.java), and (3.6.2, #225) the USB drives of Samsung and LG TVs
+   (app/service/service.js usbMake): these have no window to choose with,
+   the drives plugged in and their top folders are listed here instead.
 
    - The folder is chosen in the system's own window. This page never gives
      nor knows where it is: a number for the folder, a number for each file.
@@ -23,8 +25,9 @@
 
     var TV = global.TV, T = TV.t, D = TV.data, N = TV.debrid.names, V = "1";          // V: another way of reading the names: made again
     var DK = global.APLDesktop && global.APLDesktop.folders, A = !DK && TV.ANDROID && !TV.IOS && global.APLAndroid && global.APLAndroid.folderKey ? global.APLAndroid : null;
+    var U = !DK && !A && !TV.WEB && (TV.TIZEN || TV.WEBOS) && TV.HELPED;             // a TV: its helper reads the drive
 
-    function can() { return !!(DK || A); }
+    function can() { return !!(DK || A || U); }
     function byId(id) { return D.sources().filter(function (s) { return s.id === id && s.type === "folder"; })[0]; }
     function own(x) { return !!x && /^fold[a-z0-9]{8,}$/.test(String(x.src || "")); }
     /* A title that may be said out of this device (a friend's screen, the account's Passport): TMDB's name for it. Never the
@@ -48,15 +51,64 @@
     // an error that says what to do already (js/whyfailed.js); code: "away", "gone", "unknown", "none", "nopick"
     function error(code) {
         var e = new Error(code === "away" ? T("Plug the drive back in.") : code === "gone" ? T("This file is no longer in the folder.") : code === "none" ? T("No movie or series in this folder.")
-            : code === "nopick" ? T("This device has no window to choose a folder.") : T("Choose this folder again."));
+            : code === "nopick" ? T("This device has no window to choose a folder.")
+            : code === "nodrive" ? T("No USB drive found. Plug one into this screen, wait a few seconds, then try again.")
+            : code === "old" ? T("This needs the newest APL TV on this screen. Update it, turn the screen off and on, then try again.") : T("Choose this folder again."));
         e.clear = true; e.folder = code;
         return e;
     }
 
     /* ---------- the device ---------- */
+    /* A TV's helper keeps nothing: this page says again, after each of its starts, where a folder is ({ at: the drive's place,
+       rel: the folder in it, mb: the drive's size, which finds it again in another port }), and gets its secret back */
+    var places = {}, uKey = "", told = {};
+    function placeOf(id) {
+        if (!places[id]) D.sources().forEach(function (s) { if (s.type === "folder" && s.usb && s.folder) places[s.folder] = s.usb; });
+        return places[id];
+    }
+    function uAsk(path, ms) {
+        return TV.helper.ready().then(function () { return TV.http(TV.helper.base() + "/usb/" + path, { timeout: ms || 15000 }); }).then(function (r) {
+            if (r.status === 404 || r.status === 405) throw error("old");
+            if (r.status !== 200) throw new Error("helper " + r.status);
+            var j = JSON.parse(r.text);
+            if (!j.ok) throw error(j.why);
+            return j;
+        });
+    }
+    function uUse(u) {
+        return uAsk("use?at=" + encodeURIComponent(u.at) + "&rel=" + encodeURIComponent(u.rel || "") + "&mb=" + (u.mb || 0)).then(function (j) {
+            uKey = j.key; told[j.id] = j.key; places[j.id] = { at: u.at, rel: u.rel || "", mb: u.mb || j.mb || 0 };
+            return j;
+        });
+    }
+    // as on the drive's box: 1,000 GB for a TB
+    function bytes(mb) {
+        var gb = mb * 1.048576 / 1000;
+        return !mb ? "" : gb >= 995 ? T("{n} TB", { n: (gb / 1000).toLocaleString(TV.locale, { maximumFractionDigits: 1 }) }) : T("{n} GB", { n: Math.max(1, Math.round(gb)) });
+    }
+    function uPick() {
+        return uAsk("drives").then(function (j) {
+            if (!j.drives.length) throw error("nodrive");
+            return new Promise(function (ok, ko) {
+                function name(i) { return T("USB Drive") + (j.drives.length > 1 ? " " + (i + 1) : ""); }
+                function take(d, i, rel) {
+                    uUse({ at: d.at, rel: rel, mb: d.mb }).then(function (x) { ok({ id: x.id, name: rel || name(i), label: rel ? "" : name(i), up: "", drive: rel ? 0 : 1, usb: places[x.id] }); }, ko);
+                }
+                function drive(d, i) {
+                    uAsk("dirs?at=" + encodeURIComponent(d.at)).then(function (x) {
+                        if (!x.dirs.length) { take(d, i, ""); return; }
+                        TV.menu([name(i), bytes(d.mb)].filter(Boolean).join(" · "), [{ label: T("The Whole Drive"), icon: "folder", run: function () { take(d, i, ""); } }].concat(x.dirs.map(function (n) { return { label: n, icon: "folder", run: function () { take(d, i, n); } }; })));
+                    }).then(null, ko);
+                }
+                if (j.drives.length === 1) drive(j.drives[0], 0);
+                else TV.menu(T("USB Drive"), j.drives.map(function (d, i) { return { label: name(i), sub: bytes(d.mb), icon: "folder", run: function () { drive(d, i); } }; }));
+            });
+        });
+    }
     var waiting = null;
     function pick() {
         if (DK) return DK.pick();
+        if (U) return uPick();
         return new Promise(function (ok, ko) {
             if (!A || !A.folderCan()) { ko(error("nopick")); return; }
             if (waiting) waiting(null);
@@ -67,9 +119,17 @@
     // Android: what the system's window gave (js/android.js)
     function onNative(r) { if (waiting) waiting(r); }
     // the helper's address for these files, with the secret of this start: only this page has it
-    function base() { return TV.helper.base() + "/folder/" + (DK ? DK.key() : A.folderKey()) + "/"; }
+    function base() { return TV.helper.base() + "/folder/" + (DK ? DK.key() : U ? uKey : A.folderKey()) + "/"; }
     function ask(path, ms) {
         if (!can()) return Promise.reject(error("unknown"));
+        if (!U) return askNow(path, ms);
+        var id = path.slice(0, 12), u = placeOf(id);
+        if (!u) return Promise.reject(error("unknown"));
+        // (the helper started again since: it knows neither this folder nor the secret this page has)
+        return (told[id] && told[id] === uKey ? askNow(path, ms).then(null, function (e) { if (e.folder !== "unknown" && e.message !== "helper 404") throw e; return uUse(u).then(function () { return askNow(path, ms); }); })
+            : uUse(u).then(function () { return askNow(path, ms); }));
+    }
+    function askNow(path, ms) {
         return TV.helper.ready().then(function () { return TV.http(base() + path, { timeout: ms }); }).then(function (r) {
             if (r.status !== 200) throw new Error("helper " + r.status);
             var j = JSON.parse(r.text);
@@ -77,13 +137,14 @@
             return j;
         });
     }
+    function title() { return U ? T("A USB Drive") : T("A Folder or a USB Drive"); }
     function topOf(f) { return f.drive ? "" : (f.up ? f.up + "/" : "") + f.name; }
     function addNew(then) {
         pick().then(function (f) {
             if (!f) return;
             var had = D.sources().filter(function (s) { return s.type === "folder" && s.folder === f.id; })[0];
-            then({ type: "folder", id: "fold" + TV.uid(), folder: f.id, top: topOf(f), name: f.drive ? T("Drive {name}", { name: f.name }) : f.name }, had);
-        }, function (e) { TV.alert({ title: T("A Folder or a USB Drive"), message: e.folder ? e.message : T("This folder could not be opened."), buttons: [{ label: T("OK") }] }); });
+            then({ type: "folder", id: "fold" + TV.uid(), folder: f.id, top: topOf(f), name: f.label || (f.drive ? T("Drive {name}", { name: f.name }) : f.name), usb: f.usb }, had);
+        }, function (e) { TV.alert({ title: title(), message: e.folder ? e.message : T("This folder could not be opened."), buttons: [{ label: T("OK") }] }); });
     }
     // the folder moved, or the drive has another number: the same playlist, what was watched stays
     function pickAgain(s, then) {
@@ -91,7 +152,7 @@
             if (!f) return;
             var old = s.folder;
             s.folder = f.id;
-            D.updateSource(s.id, { folder: f.id, top: topOf(f), sig: "", error: "" });
+            D.updateSource(s.id, { folder: f.id, top: topOf(f), sig: "", error: "", usb: f.usb });
             if (old !== f.id) drop(old);
             then();
         }, function (e) { TV.toast(e.folder ? e.message : T("This folder could not be opened."), true); });
@@ -424,7 +485,10 @@
         return [{ label: T("Choose the Folder Again"), icon: "folder", acc: "chevron", desc: T("When it moved, or for another copy of it. What you watched stays."), off: !can(), run: function () { pickAgain(s, kit.again); } }];
     }
 
-    TV.folders = { can: can, addNew: addNew, onNative: onNative, drop: drop, rows: rows, own: own, named: named, inLog: inLog, hush: hush,
+    // Settings › Add a Playlist: its row's words
+    function row() { return { label: title(), desc: U ? T("The movies and series of a drive plugged into this screen, with their posters.") : T("Movies and series kept on this device or a USB drive, with their posters.") }; }
+
+    TV.folders = { can: can, row: row, addNew: addNew, onNative: onNative, drop: drop, rows: rows, own: own, named: named, inLog: inLog, hush: hush,
         load: load, seriesInfo: function () { return Promise.resolve({ seasons: {}, info: {} }); }, info: function () { return null; }, resolve: resolve, fresh: fresh, whyNot: whyNot,
         subItems: subItems, autoSub: autoSub, textSubs: textSubs,
         x: { what: what, build: build, extra: extra, plainAss: plainAss, decode: decode, subsOf: subsOf } };

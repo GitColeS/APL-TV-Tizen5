@@ -32,6 +32,8 @@
             root.classList.toggle("lv-short", free - vw * 9 / 16 < 74);
             return [TV.safe.left, top, vw, Math.round(vw * 9 / 16)];
         }
+        // (3.6.2, #223) a foldable open or a tablet upright: at the right of the categories (css .is-roomy --colx)
+        if (TV.ROOMY && col) { var cx = TV.safe.left + 354, cw = TV.PW - cx - TV.safe.right - 30; return [cx, top + 8, cw, Math.round(cw * 9 / 16)]; }
         return [0, top, TV.PW, Math.round(TV.PW * 9 / 16)];
     }
     var root, back, stage, hero, wait, chipStrip, cardsBox, nextBox, hint, cards, chipEls = [], cats = [], catIndex = 0, chipScroll = 0, lens = false, lensEl = null;
@@ -61,9 +63,71 @@
         root.appendChild(nextBox);
         hint = el("div", "lv__hint", esc(T("OK: full screen · Hold OK: favorites, multiview")));
         root.appendChild(hint);
-        cards = new TV.HList({ clip: cardsBox, inner: inner, step: 336, viewW: 1728, render: renderCard, onFocus: onCardFocus,
-            onWindow: function (a, b) { for (var i = a; i < b; i++) { var c = cards.items[i]; if (c) TV.prefetchLogo(c.logo); } wantPics(); } });
+        cards = rowCards = new TV.HList({ clip: cardsBox, inner: inner, step: 336, viewW: 1728, render: renderCard, onFocus: onCardFocus,
+            onWindow: function (a, b) { for (var i = a; i < b; i++) { var c = rowCards.items[i]; if (c) TV.prefetchLogo(c.logo); } wantPics(); } });
+        rowBox = cardsBox;
         built = true;
+    }
+
+    /* (3.6.2, #239, asked by Upper2810) The channels as a wall of large pictures instead of one row under the program: Settings >
+       Playback > Channels in Live TV. Four across and three down (three across, larger, beside the column of categories), what
+       comes next on the one you are on at the foot. OK plays it full screen; nothing plays by itself while you look (the
+       pictures hide it), and a channel you come back from goes on behind them, dimmed. Not in the phone layout. The page uses
+       "cards" for either: the same names in both (js/ui.js HList and Grid) */
+    var rowCards = null, rowBox = null, grid = null, gridBox = null, gridOn = false;
+    function gridWanted() { return TV.pref("liveLook") === "grid" && !TV.PORTRAIT; }
+    function makeGrid() {
+        gridBox = el("div", "lv__cards is-grid");
+        root.insertBefore(gridBox, nextBox);
+        grid = new TV.Grid({ clip: gridBox, cols: 4, cw: 438, ch: 257, viewH: 771, make: renderCard, onFocus: onCardFocus });
+        grid.lead = 1;                        // the row you are on in the middle: the one before stays in sight
+        var draw = grid.draw, move = grid.move;
+        grid.draw = function () {
+            draw.call(grid); wantPics();
+            // Down held through hundreds of channels: the cards left far behind go at once (they went when the remote rested)
+            var c = grid.cols, a = (Math.floor(grid.scroll / grid.ch) - 2) * c, b = a + (gridRows() + 4) * c, far = Object.keys(grid.cards);
+            if (far.length > 60) far.forEach(function (k) { if (+k < a || +k >= b) { grid.inner.removeChild(grid.cards[k]); delete grid.cards[k]; } });
+        };
+        grid.focus = function (i, silent) {
+            if (!grid.items.length) return;
+            grid.index = TV.clamp(i, 0, grid.items.length - 1); grid.draw();
+            if (!silent) onCardFocus(grid.index, grid.current());
+        };
+        // "left", "down"…: the arrows; a number: CH+ and CH-, a whole screen of channels
+        grid.move = function (d) {
+            if (typeof d === "string") return move.call(grid, d);
+            var i = TV.clamp(grid.index + d * grid.cols * gridRows(), 0, grid.items.length - 1);
+            if (i === grid.index) return false;
+            grid.focus(i); TV.sound.tick();
+            return true;
+        };
+        grid.setActive = function (on) { grid.active = on; var c = grid.cards[grid.index]; if (c) c.classList.toggle("is-focused", on); };
+        grid.refresh = function () { grid.inner.innerHTML = ""; grid.cards = {}; grid.marked = -1; grid.draw(); };
+    }
+    function gridRows() { return Math.max(1, Math.round(grid.viewH / grid.ch)); }
+    // the wall or the row, and the size of its cards (css/tv2.css .is-grid); true: not as before, the channels are put in it again
+    function layGrid() {
+        var on = gridWanted(), was = gridOn, w, h, top, rows;
+        if (on && !grid) makeGrid();
+        gridOn = on;
+        root.classList.toggle("has-grid", on);
+        if (on) {
+            w = col ? 469 : 438; h = col ? 274 : 257; top = col ? 150 : 222;
+            rows = Math.max(2, Math.floor((Math.max(1080, root.clientHeight || 0) - top - 73) / h));
+            nextBox.style.top = top + rows * h - 3 + "px";       // under the last row (a tablet has room for four)
+            gridBox.style.height = rows * h + 8 + "px";          // 16 px above the first row and under the last, for the card you are on
+            if (grid.cw !== w || grid.viewH !== rows * h) {
+                grid.cols = col ? 3 : 4; grid.cw = w; grid.ch = h; grid.viewH = rows * h;
+                grid.set(grid.items, grid.index);
+            }
+        }
+        else nextBox.style.top = "";
+        if (on === was) return false;
+        var old = cards;
+        cards = on ? grid : rowCards; cardsBox = on ? gridBox : rowBox;
+        old.setActive(false); old.set([]);
+        infoFor = null; hero.classList.remove("is-out"); nextBox.classList.remove("is-out");
+        return true;
     }
     /* The picture of what is on now, on the cards on screen only and once the row is still: the row holds hundreds of
        channels, and a move must stay light. A phone held upright keeps its small logos (.is-down) */
@@ -73,12 +137,17 @@
         picJob = TV.calm(function () {
             if (!cards || cards.vert) return;
             var a = Math.floor(cards.scroll / cards.step), b = Math.ceil((cards.scroll + cards.viewW) / cards.step);
+            if (gridOn) {
+                a = Math.floor(grid.scroll / grid.ch) * grid.cols; b = Math.ceil((grid.scroll + grid.viewH) / grid.ch) * grid.cols - 1;
+                for (var i = a; i <= b + grid.cols && i < grid.items.length; i++) TV.prefetchLogo(grid.items[i].logo);
+            }
             for (var k in cards.cards) if (+k >= a && +k <= b && cards.cards[k]._pic) cards.cards[k]._pic();
         }, 340);
     }
     /* (2.0, iPhone 08/12) a phone held upright: the channels one under the other down to the tabs, as phone apps list
        them (css/tv2.css .is-portrait .lcard), the remote's Up and Down moving in them; sideways, the row of cards */
     function shapeCards() {
+        if (gridOn) return false;
         var tall = TV.PORTRAIT, h = cardsBox.clientHeight;
         var step = tall ? 128 : 336, view = tall ? Math.max(256, (h || 700) - 20) : col ? 1384 : 1728;
         if (cards.vert === tall && cards.step === step && cards.viewW === view) return false;
@@ -256,17 +325,24 @@
         var old = cardsBox.querySelector(".lv__empty");
         if (old) old.parentNode.removeChild(old);
         if (!items.length) cardsBox.appendChild(el("div", "lv__empty", esc(c.id === "fav" ? T("No favorites yet: hold OK on a channel to add it.") : c.id === "own" ? T("Your Channels are made from your movies and series.") : T("No channels here."))));
-        TV.epg.ensure(items.slice(Math.max(0, idx - 3), idx + 8));
+        TV.epg.ensure(around(idx));
         showInfo(cards.current());
         infoFor = cards.current();          // so the header follows when the guide arrives after (view.refresh)
         schedulePreview(cards.current());
+    }
+
+    // the channels whose programs are asked: those near the one you are on, or a whole screen of the wall
+    function around(i) {
+        if (!gridOn) return cards.items.slice(Math.max(0, i - 3), i + 8);
+        var a = Math.max(0, Math.floor(grid.scroll / grid.ch) * grid.cols);
+        return grid.items.slice(a, a + grid.cols * (gridRows() + 1));
     }
 
     /* ---------- channel cards ---------- */
     function renderCard(ch) {
         if (!ch) return el("div", "lcard");          // a row asked while the list was changing (a report: live.js:130)
         if (TV.mark) TV.mark("card");
-        var c = el("div", "lcard" + (playing && playing.id === ch.id ? " is-playing" : "")), art = el("div", "lcard__art"), logo = el("div", "lcard__logo" + (String(ch.name).length > 40 ? " is-xlong" : String(ch.name).length > 24 ? " is-long" : ""));
+        var c = el("div", "lcard" + (playing && playing.id === ch.id ? " is-playing" : "") + (D.isFav(ch.id) ? " is-fav" : "")), art = el("div", "lcard__art"), logo = el("div", "lcard__logo" + (String(ch.name).length > 40 ? " is-xlong" : String(ch.name).length > 24 ? " is-long" : ""));
         TV.logoBox(logo, ch);
         var pic = el("div", "lcard__pic");
         art.appendChild(pic);
@@ -279,18 +355,21 @@
         art.appendChild(b);
         if (D.isFav(ch.id)) art.appendChild(el("div", "lcard__fav", TV.icon("star", 22)));
         c.appendChild(art);
-        c.appendChild(el("div", "lcard__t", esc(ch.name)));
+        var words = gridOn ? art : c;                 // (3.6.2) the wall: its words on its picture
+        words.appendChild(el("div", "lcard__t", esc(ch.name)));
         var p = el("div", "lcard__p", cur ? esc(cur[2]) : "&nbsp;");
-        c.appendChild(p);
+        words.appendChild(p);
         // (22/12) a phone's list: the number and the quality at the end of the line, never over its small logo (css .is-down)
         c.appendChild(el("div", "lcard__side", (ch.q && ch.q !== "SD" ? "<b>" + esc(ch.q) + "</b>" : "") + (TV.chNum(ch) ? "<span>" + esc(TV.chNum(ch)) + "</span>" : "")));
         c._pt = cur ? cur[2] : "";
+        c.classList.toggle("has-prog", !!cur);
         c._item = ch;                                 // (2.5, #129) its channel, for "Select <name>" (js/voice.js)
         // New guide data or a minute later: only the programme line and its bar change, the card stays
         c._update = function () {
             var n2 = TV.epg.now(ch), cur2 = n2 && n2.cur, t = cur2 ? cur2[2] : "";
             if (t !== c._pt) { c._pt = t; p.innerHTML = t ? esc(t) : "&nbsp;"; }
             b.style.display = cur2 ? "" : "none";
+            c.classList.toggle("has-prog", !!cur2);
             if (cur2) b.firstChild.style.width = Math.round(TV.epg.progress(cur2) * 100) + "%";
         };
         /* The programme's picture (js/epg.js artOf, as on Home: TV.card.channel), the logo then small in the corner; none, or
@@ -327,7 +406,7 @@
             showInfo(ch);
             infoFor = ch;
             hero.classList.remove("is-out"); nextBox.classList.remove("is-out");
-            TV.epg.ensure(cards.items.slice(Math.max(0, i - 3), i + 8));
+            TV.epg.ensure(around(i));
         }, 260);
         schedulePreview(ch);
         // (3.0) js/instant.js: its link asked before OK
@@ -349,7 +428,7 @@
     function showInfo(ch) {
         if (TV.mark) TV.mark("info");
         var on = ch && TV.epg.now(ch);
-        back.show(ch, on && on.cur);
+        back.show(ch, !gridOn && on && on.cur);
         if (!ch) { hero.innerHTML = ""; nextBox.innerHTML = ""; return; }
         var n = TV.epg.now(ch), cur = n && n.cur, now = Date.now();
         var logo = el("div", "lv__logo");
@@ -374,11 +453,14 @@
             esc(T("{n} min left", { n: Math.max(1, Math.round((cur[1] - now) / 60000)) })) + "</span>"));
         else hero.appendChild(el("div", "lv__meta", "<span>" + esc(ch.name) + "</span>"));
         if (cur && cur[3]) hero.appendChild(el("div", "lv__desc", esc(cur[3])));
-        // What comes next on this channel
+        // What comes next on this channel (under the wall of pictures: whose it is and what is left of its program first)
         nextBox.innerHTML = "";
+        if (gridOn) nextBox.appendChild(el("div", "lv__nextitem is-who", "<b>" + esc(ch.name) + "</b>" + (cur ? "<span>" + TV.hhmm(cur[0]) + " – " + TV.hhmm(cur[1]) + " · " + esc(T("{n} min left", { n: Math.max(1, Math.round((cur[1] - now) / 60000)) })) + "</span>" : "")));
         TV.epg.range(ch, now, now + 8 * 3600000).filter(function (p) { return p[0] > now; }).slice(0, 4).forEach(function (p) {
             nextBox.appendChild(el("div", "lv__nextitem", "<b>" + TV.hhmm(p[0]) + "</b><span>" + esc(p[2]) + "</span>"));
         });
+        // no program cut by the edge
+        while (gridOn && nextBox.children.length > 2 && nextBox.scrollWidth > nextBox.clientWidth + 1) nextBox.removeChild(nextBox.lastChild);
     }
 
     /* ---------- the picture behind ---------- */
@@ -388,7 +470,7 @@
         if (!ch || !visible || !TV.pref("autoPreview") || (playing && playing.id === ch.id) || (TV.osd.pip && TV.osd.pip.on())) return;
         /* (2.1.3) a phone: nothing plays by itself. A category tapped put the focus on its first channel, and 0.8 s later
            that channel played at the top, its sound too, the page changing under the finger (12/12); a tap plays one */
-        if (TV.PHONE) return;
+        if (TV.PHONE || gridOn) return;
         previewTimer = setTimeout(function () { if (visible) playChannel(ch, rectNow()); }, 800);
     }
     function markPlaying() {
@@ -928,7 +1010,7 @@
             if (!built) build();
             visible = true;
             document.body.classList.add("in-live");
-            layCol();
+            layCol(); layGrid();
             cats = categories();
             if (!col) buildChips();
             // (#206) the category you chose to open Live TV on, while it is there and nothing plays; else the last one used
@@ -993,6 +1075,13 @@
                 }
                 if (code === K.DOWN) { if (cards.items.length) { lens = false; zone = "cards"; cards.setActive(true); paintChips(); TV.sound.tick(); } else TV.sound.edge(); return true; }
                 if (code === K.UP) return false;
+                return true;
+            }
+            if (gridOn && (code === K.UP || code === K.DOWN || code === K.LEFT || code === K.RIGHT)) {
+                if (cards.move(code === K.UP ? "up" : code === K.DOWN ? "down" : code === K.LEFT ? "left" : "right")) return true;
+                if (code === K.LEFT && col) toCol();
+                else if (code === K.UP) { if (col) return false; zone = "chips"; cards.setActive(false); paintChips(); TV.sound.tick(); }
+                else TV.sound.edge();
                 return true;
             }
             if (cards.vert && (code === K.UP || code === K.DOWN || code === K.LEFT || code === K.RIGHT)) {     // the channels one under the other
@@ -1326,8 +1415,9 @@
         recall: recall, categories: function () { if (!built || !visible) return false; if (col && zone !== "chips") toCol(); else chooseCategory(); return true; }, catFavItem: catFavItem, pinItem: pinItem, isPinned: isPinned, catList: categories };          // (2.4) the Guide's category held: all its channels in Favorites
     // a phone turned while Live TV shows: the picture at the top (upright) or behind everything (sideways)
     if (TV.turned) TV.turned(function () {
+        if (built && visible && !!col !== TV.catCol.on()) { layCol(); buildChips(); paintChips(); } else if (col && visible) col.fit();
+        if (built && visible) { var at = cards.current(); if (layGrid()) { shapeCards(); loadCategory(at && at.id); } }
         if (visible && playing && !TV.osd.isOpen() && !(TV.multiview && TV.multiview.isOpen())) TV.player.setRect(rectNow());
-        if (built && visible && !!col !== TV.catCol.on()) { layCol(); buildChips(); paintChips(); }
         if (built && shapeCards()) cards.refresh();
     });
 })(window);

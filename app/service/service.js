@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.6.1") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.7.0") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.6.1";
+var PORT = 8765, VERSION = "3.7.0";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -2596,6 +2596,243 @@ function mpaServe(req, res, q) {
     });
 }
 
+/* ---------- (3.6.2, #225) Movies and series of a USB drive, on a TV (js/folders.js) ----------
+   What desktop/folders.js is to a computer. There is no system window to choose a folder with here: the page asks which
+   drives are plugged in (/usb/drives) and what is at the top of one (/usb/dirs), and says which one it wants (/usb/use),
+   again after each start of this service, which keeps nothing. Then the same addresses as on a computer:
+     /folder/<secret>/<folder>/list, /check/<file>, /v/<file>.<ext>
+   - Only the places where a TV puts its drives, never the TV's own storage. A file is served only when it is one of our own
+     listing, still itself at that place (no link on the way), and a video or a subtitle.
+   - For this screen alone (isLocal, originOk), with the secret drawn at each start. Read only. No name of a file or a folder
+     in the log.
+   - A drive is known by the size of its part: plugged into another port, it is found again under its new name.
+   Old Node (0.12 on webOS 3 and 4, 4 on Samsung): callbacks, nothing that blocks this service for long. */
+var usb = null;
+function usbMake() {
+    var fs = require("fs"), key = crypto.randomBytes(16).toString("hex"), folders = {};           // id -> { id, at, rel, mb, book, reading, root, seen }
+    var VIDEO = { mkv: "video/x-matroska", webm: "video/webm", mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", ts: "video/mp2t", m2ts: "video/mp2t", mts: "video/mp2t", avi: "video/x-msvideo",
+        wmv: "video/x-ms-wmv", mpg: "video/mpeg", mpeg: "video/mpeg", flv: "video/x-flv", ogv: "video/ogg", "3gp": "video/3gpp" };
+    var SUBS = { srt: 1, vtt: 1, ass: 1, ssa: 1 }, MAX_FILES = 20000, MAX_DEEP = 9, SLOW = 12000;
+    // never a film: what the systems put on a disk; at its top only, a system itself, and our own recordings (they have their page)
+    var SKIP = /^(?:\.(?!\.).*|\$(?:recycle|win|sys|get|extend).*|system volume information|lost\+found|lost\.dir|found\.\d+|@eadir|#recycle|node_modules)$/i, SKIP_TOP = /^(?:windows|program files(?: \(x86\))?|programdata|appdata|apl tv recordings)$/i;
+    // files that are no folder and no video, by their name alone: not asked about one by one
+    var OTHER = /\.(?:jpe?g|png|gif|webp|bmp|tiff?|heic|raw|cr2|nef|arw|dng|nfo|txt|pdf|docx?|xlsx?|pptx?|zip|rar|7z|iso|exe|msi|dll|apk|ipa|mp3|flac|wav|aac|m4a|ogg|wma|opus|url|lnk|ini|db|xml|json|html?|css|js|sub|idx|sup|par2|sfv|md5|torrent|part|crdownload|srf|mta|inf|log|ps[dt]|dat|bin)$/i;
+    var ROUTE = /^\/folder\/([0-9a-f]{32})\/([0-9a-f]{12})\/(?:(list)|(check)\/([0-9a-f]{20})|v\/([0-9a-f]{20})\.([0-9a-z]{2,4}))$/;
+    function hash(t, n) { return crypto.createHash("sha256").update(t, "utf8").digest("hex").slice(0, n); }
+    function extOf(p) { var m = /\.([0-9a-z]{2,4})$/i.exec(p); return m ? m[1].toLowerCase() : ""; }
+    function idOf(rel) { return hash("apl folder\n" + rel, 20); }
+    function once(fn) { var done = false; return function () { if (done) return; done = true; fn.apply(null, arguments); }; }
+    function within(ms, late, start, fn) {
+        var end = once(function (v) { clearTimeout(t); fn(v); }), t = setTimeout(function () { end(late); }, ms);
+        start(end);
+    }
+    // fn(one, then) on each, eight at a time, then done. (then may come at once: a loop, not a call within a call for each)
+    function each(l, fn, done) {
+        var i = 0, on = 0, inside = false, over = false;
+        function then() { on--; if (!inside) more(); }
+        function more() {
+            inside = true;
+            while (on < 8 && i < l.length) { on++; fn(l[i++], once(then)); }
+            inside = false;
+            if (!on && i >= l.length && !over) { over = true; done(); }
+        }
+        more();
+    }
+
+    /* ---------- the drives ---------- */
+    // (tools/usb-check.js: "folder=its size in MB|...")
+    var TEST = process.env.APLTV_USB_DIRS ? process.env.APLTV_USB_DIRS.split("|").map(function (x) { return { at: x.split("=")[0], mb: +x.split("=")[1] || 0, on: "yes" }; }) : null;
+    // the drives plugged in now: [{ at, mb }]. Not a folder of the TV's own storage that only has a drive's name, nor the small
+    // hidden part some drives begin with
+    function drives() {
+        var l = recCandidates().map(function (d) { return d.slice(0, d.lastIndexOf("/")); });
+        l = TEST ? TEST.filter(function (d) { return fs.existsSync(d.at); })
+            : l.map(function (p) { var w = recOnDrive(p + "/x"); return { at: p, mb: w.mb, on: w.on }; }).filter(function (d) { return d.on !== "no"; });
+        var big = l.some(function (d) { return d.mb >= REC_SMALL; });
+        return l.filter(function (d) { return !big || !d.mb || d.mb >= REC_SMALL; }).map(function (d) { return { at: d.at, mb: d.mb }; });
+    }
+    function okAt(at) { return TEST ? TEST.some(function (d) { return d.at === at; }) : /^\/(?:opt\/media|tmp\/usb|media|mnt\/media_rw|run\/media)\/[^\/]+(?:\/sd[a-z]\d+)?$/.test(at) && !/\/\.\.?(?:\/|$)/.test(at); }
+    function okRel(rel) { return !rel || (rel.length < 1000 && !/^\/|\/$|\/\/|\\|\0/.test(rel) && !/(?:^|\/)\.\.?(?:\/|$)/.test(rel)); }
+    function sameSize(a, b) { return !a || !b || Math.abs(a - b) <= Math.max(2, a / 2000); }
+    function isDir(p) { try { return fs.lstatSync(p).isDirectory() || (fs.statSync(p).isDirectory() && okAt(p)); } catch (e) { return false; } }
+    // where a folder is now, "" when its drive is away. Asked again after 3 s (a video is read in many pieces)
+    function locate(f) {
+        if (f.root && Date.now() - f.seen < 3000) return f.root;
+        var l = drives(), first = l.filter(function (d) { return d.at === f.at && sameSize(f.mb, d.mb); }), others = f.mb ? l.filter(function (d) { return d.at !== f.at && d.mb && sameSize(f.mb, d.mb); }) : [];
+        f.root = "";
+        first.concat(others).forEach(function (d) {
+            var p = d.at + (f.rel ? "/" + f.rel : "");
+            if (f.root || !isDir(p)) return;
+            try { f.root = fs.realpathSync(p).replace(/\\/g, "/"); f.at = d.at; f.seen = Date.now(); } catch (e) {}
+        });
+        return f.root;
+    }
+    function use(at, rel, mb) {
+        if (!okAt(at) || !okRel(rel)) return null;
+        if (!mb) drives().forEach(function (d) { if (d.at === at) mb = d.mb; });
+        var id = hash("apl usb\n" + (mb ? mb + " MB" : at) + "\n" + rel, 12), f = folders[id];
+        if (!f) f = folders[id] = { id: id, at: at, rel: rel, mb: mb || 0, book: null, reading: null, root: "", seen: 0 };
+        return f;
+    }
+
+    /* ---------- what a folder holds: { sig, files: [[path inside, size, added, number]], at: number -> its place }; null: the drive is away ---------- */
+    function scan(f, cb) {
+        var root = locate(f), was = f.book, old = {}, found = [], broken = [], dirs = [["", 0]];
+        if (!root) { cb(null); return; }
+        if (was) was.files.forEach(function (x) { old["/" + x[0]] = x; });
+        function next() {
+            if (!dirs.length || found.length >= MAX_FILES) { end(); return; }
+            var d = dirs.shift(), rel = d[0], deep = d[1];
+            fs.readdir(root + (rel ? "/" + rel : ""), function (e, names) {
+                if (e) {
+                    if (!rel) { f.root = ""; cb(null); return; }
+                    if (e.code !== "EACCES" && e.code !== "EPERM" && e.code !== "ENOENT") broken.push(rel + "/");
+                    next(); return;
+                }
+                each(names, function (name, then) {
+                    var r = rel ? rel + "/" + name : name, x = extOf(name), known = old["/" + r];
+                    if (found.length >= MAX_FILES || SKIP.test(name) || (!deep && !f.rel && SKIP_TOP.test(name)) || OTHER.test(name)) { then(); return; }
+                    if (known) { found.push(known); then(); return; }
+                    fs.lstat(root + "/" + r, function (e2, st) {
+                        if (e2 || st.isSymbolicLink()) { then(); return; }                  // a link is never followed
+                        if (st.isDirectory()) { if (deep < MAX_DEEP) dirs.push([r, deep + 1]); then(); return; }
+                        // (.ts and .mts are a programmer's files too: a video weighs more; an empty file is one still being copied)
+                        if (st.isFile() && (VIDEO[x] || SUBS[x]) && st.size > 0 && !(/^m?ts$/.test(x) && st.size < 1e6) && found.length < MAX_FILES)
+                            found.push([r, st.size, Math.round(Math.max(+st.mtime || 0, +st.birthtime || 0) / 1000), idOf(r)]);
+                        then();
+                    });
+                }, next);
+            });
+        }
+        function end() {
+            if (broken.length && was) was.files.forEach(function (x) { if (broken.some(function (b) { return x[0].slice(0, b.length) === b; })) found.push(x); });
+            // pulled out while it was read: what was there before stays
+            if (!found.length || broken.length) { f.seen = 0; if (!locate(f)) { cb(null); return; } }
+            found.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+            var h = crypto.createHash("sha256"), b = { sig: "", files: found, at: {} };
+            found.forEach(function (x, i) { h.update(x[0] + "\n" + x[1] + "\n", "utf8"); b.at[x[3]] = i; });
+            b.sig = h.digest("hex").slice(0, 16);
+            log("usb: " + found.length + " videos and subtitles");
+            f.book = b;
+            cb(b);
+        }
+        next();
+    }
+    // one reading at a time for a folder
+    function read(f, cb) {
+        if (f.reading) { f.reading.push(cb); return; }
+        f.reading = [cb];
+        scan(f, function (b) { var l = f.reading; f.reading = null; l.forEach(function (fn) { fn(b); }); });
+    }
+
+    /* ---------- one file: cb({ fd, size, ext }), or a word: "away" (the drive), "gone" (the file), "no" (not ours to give) ---------- */
+    function open(f, fid, cb) {
+        if (!f.book) { read(f, function (b) { if (b) open(f, fid, cb); else cb("away"); }); return; }
+        var i = f.book.at[fid], x = f.book.files[i], root = locate(f), p, no = function () { f.seen = 0; cb(locate(f) ? "gone" : "away"); };
+        if (!root) { cb("away"); return; }
+        if (!x) { cb("gone"); return; }
+        if (!okRel(x[0]) || !(VIDEO[extOf(x[0])] || SUBS[extOf(x[0])])) { cb("no"); return; }
+        p = root + "/" + x[0];
+        fs.realpath(p, function (e, r) {
+            if (e) { no(); return; }
+            if (r.replace(/\\/g, "/") !== p) { cb("no"); return; }                          // a link on the way
+            fs.lstat(p, function (e2, l) {
+                if (e2) { no(); return; }
+                if (!l.isFile()) { cb("no"); return; }
+                fs.open(p, "r", function (e3, fd) {
+                    if (e3) { no(); return; }
+                    fs.fstat(fd, function (e4, st) {
+                        if (e4 || !st.isFile() || st.ino !== l.ino) { fs.close(fd, function () {}); cb("no"); return; }
+                        cb({ fd: fd, size: st.size, ext: extOf(p) });
+                    });
+                });
+            });
+        });
+    }
+    // the same, given up after a while: a drive that sleeps, or never answers
+    function openIn(ms, f, fid, cb) {
+        var late = false, t = setTimeout(function () { late = true; cb("away"); }, ms);
+        open(f, fid, function (r) { if (late) { if (r.fd !== undefined) fs.close(r.fd, function () {}); return; } clearTimeout(t); cb(r); });
+    }
+    // the subtitles beside a video: those that begin with its name, and those of a "Subs" folder next to it
+    function beside(f, fid) {
+        var b = f.book, x = b && b.files[b.at[fid]], out = [];
+        if (!x) return out;
+        var cut = x[0].lastIndexOf("/") + 1, dir = x[0].slice(0, cut), name = x[0].slice(cut).replace(/\.\w+$/, "").toLowerCase();
+        b.files.forEach(function (y) {
+            if (out.length >= 80 || !SUBS[extOf(y[0])] || y[0].slice(0, cut) !== dir || y[1] > 6e6) return;
+            var rest = y[0].slice(cut);
+            if (rest.indexOf("/") < 0 ? rest.toLowerCase().slice(0, name.length) === name : /^(?:subs?|subtitles?|vtt|srt)\//i.test(rest)) out.push([y[3] + "." + extOf(y[0]), rest]);
+        });
+        return out;
+    }
+
+    function video(req, res, r, ext) {
+        function close() { fs.close(r.fd, function () {}); }
+        if (r.ext !== ext) { close(); send(res, 404, { error: "none" }); return; }
+        var n = /^bytes=(\d{0,15})-(\d{0,15})$/.exec(String(req.headers.range || "")), part = !!n && (n[1] !== "" || n[2] !== ""), a = 0, z = r.size - 1;
+        if (part) { if (n[1] === "") a = Math.max(0, r.size - +n[2]); else { a = +n[1]; if (n[2] !== "") z = Math.min(z, +n[2]); } }
+        var head = { "Content-Type": VIDEO[r.ext] || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+        if (a > z || (part && n[1] === "" && !+n[2])) { close(); head["Content-Range"] = "bytes */" + r.size; head["Content-Length"] = 0; res.writeHead(416, head); res.end(); return; }
+        head["Content-Length"] = z - a + 1;
+        if (part) head["Content-Range"] = "bytes " + a + "-" + z + "/" + r.size;
+        res.writeHead(part ? 206 : 200, head);
+        if (req.method === "HEAD") { close(); res.end(); return; }
+        var s = fs.createReadStream("", { fd: r.fd, start: a, end: z, highWaterMark: 262144, autoClose: true });
+        s.on("error", function (e) { log("usb: a video stopped (" + (e.code || "error") + ")"); try { res.destroy(); } catch (x) {} });        // the drive pulled out: the page asks why (check)
+        res.on("close", function () { s.destroy(); });
+        s.pipe(res);
+    }
+
+    return function (req, res, path, q) {
+        if (req.method !== "GET" && req.method !== "HEAD") { send(res, 405, { error: "method" }); return; }
+        // under this screen's own address (some Samsungs reach their service by the one of the home network only): a website whose
+        // name points here is refused
+        var host = String(req.headers.host || "").replace(/:\d{1,5}$/, "").toLowerCase();
+        if (host !== "127.0.0.1" && host !== "localhost" && lanAddresses().indexOf(host) < 0) { send(res, 403, { error: "local only" }); return; }
+        if (path === "/usb/drives") {
+            var l = drives();
+            log("usb: " + l.length + " drive" + (l.length === 1 ? "" : "s") + (l.length ? " (" + l.map(function (d) { return d.mb ? d.mb + " MB" : "size unknown"; }).join(", ") + ")" : ""));
+            send(res, 200, { ok: 1, drives: l }); return;
+        }
+        if (path === "/usb/dirs") {
+            var at = String(q.at || ""), names;
+            if (!okAt(at) || !drives().some(function (d) { return d.at === at; })) { send(res, 200, { ok: 0, why: "away" }); return; }
+            try { names = fs.readdirSync(at); } catch (e) { send(res, 200, { ok: 0, why: "away" }); return; }
+            names = names.filter(function (n) { return !SKIP.test(n) && !SKIP_TOP.test(n) && !OTHER.test(n) && !VIDEO[extOf(n)] && !SUBS[extOf(n)] || /^\.\.\./.test(n); }).slice(0, 400).filter(function (n) { try { return fs.lstatSync(at + "/" + n).isDirectory(); } catch (e) { return false; } });
+            send(res, 200, { ok: 1, dirs: names.sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }).slice(0, 100) }); return;
+        }
+        if (path === "/usb/use") {
+            var u = use(String(q.at || ""), String(q.rel || ""), Math.max(0, parseInt(q.mb, 10) || 0));
+            if (!u) { send(res, 200, { ok: 0, why: "unknown" }); return; }
+            send(res, 200, { ok: 1, id: u.id, mb: u.mb, key: key }); return;
+        }
+        var m = ROUTE.exec(path), f;
+        if (!m || m[1] !== key) { send(res, 404, { error: "none" }); return; }
+        f = Object.prototype.hasOwnProperty.call(folders, m[2]) ? folders[m[2]] : null;
+        if (!f) { if (m[6]) send(res, 404, { error: "none" }); else send(res, 200, { ok: 0, why: "unknown" }); return; }
+        if (m[3]) {
+            within(150000, null, function (cb) { read(f, cb); }, function (b) {
+                send(res, 200, !b ? { ok: 0, why: "away" } : b.sig === q.sig ? { ok: 1, same: 1, sig: b.sig }
+                    : { ok: 1, sig: b.sig, full: b.files.length >= MAX_FILES ? 1 : 0, files: b.files.map(function (x) { return [x[3], x[0], x[1], x[2]]; }) });
+            });
+            return;
+        }
+        if (m[4]) {
+            openIn(SLOW, f, m[5], function (r) {
+                if (typeof r === "string") { send(res, 200, { ok: 0, why: r === "no" ? "gone" : r }); return; }
+                fs.close(r.fd, function () {});
+                send(res, 200, { ok: 1, size: r.size, subs: beside(f, m[5]) });
+            });
+            return;
+        }
+        openIn(SLOW * 2, f, m[6], function (r) {
+            if (typeof r === "string") { send(res, r === "away" ? 503 : 404, { error: r }); return; }
+            video(req, res, r, m[7]);
+        });
+    };
+}
+
 /* ---------- (2.0, #80) Recordings: a channel written to a USB drive (a computer: its Videos folder) ----------
    The app asks (local only): POST /rec/add { url, ch, title, start, end } records from start to end (now if start has
    passed); the list and the files stay on the drive, in "APL TV Recordings" (rec.json + one .ts file each), so another
@@ -4127,8 +4364,11 @@ function progPic(inner) {
     var cat = inner.match(/<category[^>]*>\s*([^<\s][^<]{0,59})<\/category>/), age = inner.match(/<rating[^>]*>\s*<value>\s*([^<\s][^<]{0,11})<\/value>/);
     if (cat) url += "\ncat:" + decodeXml(cat[1]).trim();
     if (age) url += "\nage:" + decodeXml(age[1]).trim();
+    if (isNew(inner)) url += "\nnew";
     return url;
 }
+// <new/>: never shown before. Always the last of progPic's lines, and sent alone for the hours without pictures (guideProgs)
+function isNew(inner) { return /<new\s*\/?>/.test(inner); }
 function decodeXml(s) {
     return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&(amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));/gi, function (m, n, d, h) {
         if (d) return String.fromCharCode(parseInt(d, 10));
@@ -4598,6 +4838,7 @@ function guideProgs(entry, id, from, to, descUntil) {
         if (sp <= from || st >= to) continue;
         var dp = st < descUntil ? guideDesc(entry, c, i) : null, p = [st, sp, c.t[i], dp && dp[0] || ""];
         if (dp && dp[1]) p.push(dp[1]);
+        else if (c.w[i]) p.push("\nnew");
         out.push(p);
     }
     return out;
@@ -4621,11 +4862,12 @@ function guidePack(tmp, ram) {
         var a = tmp[id], n = a.s.length, order = new Array(n), i;
         for (i = 0; i < n; i++) order[i] = i;
         order.sort(function (x, y) { return a.s[x] - a.s[y]; });
-        var c = { n: n, s: new Int32Array(n), e: new Int32Array(n), t: new Array(n), o: new Int32Array(n), l: new Int32Array(n), d: ram ? new Array(n) : null };
+        var c = { n: n, s: new Int32Array(n), e: new Int32Array(n), t: new Array(n), o: new Int32Array(n), l: new Int32Array(n), d: ram ? new Array(n) : null, w: {} };        // w: the new ones
         for (i = 0; i < n; i++) {
             var k = order[i];
             c.s[i] = a.s[k]; c.e[i] = a.e[k]; c.t[i] = a.t[k]; c.o[i] = a.o[k]; c.l[i] = a.l[k];
             if (ram) c.d[i] = a.d[k];
+            if (a.w[k]) c.w[i] = 1;
         }
         guideEnds(c.s, c.e, n, 3600);
         idx[id] = c;
@@ -4641,7 +4883,7 @@ function guideSave(entry, name) {
             var chans = {};
             Object.keys(entry.idx).forEach(function (id) {
                 var c = entry.idx[id];
-                chans[id] = [Array.prototype.slice.call(c.s), Array.prototype.slice.call(c.e), c.t, Array.prototype.slice.call(c.o), Array.prototype.slice.call(c.l)];
+                chans[id] = [Array.prototype.slice.call(c.s), Array.prototype.slice.call(c.e), c.t, Array.prototype.slice.call(c.o), Array.prototype.slice.call(c.l), c.w];
             });
             require("fs").writeFileSync(dir + "/" + name + ".idx", JSON.stringify({ v: 1, at: entry.at, from: entry.from, to: entry.to, count: entry.count, names: entry.names, icons: entry.icons, chans: chans }));
         } catch (e) { log("epg: index not saved: " + e.message); }
@@ -4660,7 +4902,7 @@ function guideRead(name, stale) {
         Object.keys(j.chans).forEach(function (id) {
             var a = j.chans[id];
             entry.idx[id] = { n: a[0].length, s: Int32Array.from ? Int32Array.from(a[0]) : new Int32Array(a[0]), e: Int32Array.from ? Int32Array.from(a[1]) : new Int32Array(a[1]),
-                              t: a[2], o: Int32Array.from ? Int32Array.from(a[3]) : new Int32Array(a[3]), l: Int32Array.from ? Int32Array.from(a[4]) : new Int32Array(a[4]), d: null };
+                              t: a[2], o: Int32Array.from ? Int32Array.from(a[3]) : new Int32Array(a[3]), l: Int32Array.from ? Int32Array.from(a[4]) : new Int32Array(a[4]), d: null, w: a[5] || {} };
         });
         return entry;
     } catch (e) { return null; }
@@ -4764,7 +5006,8 @@ function guideFetch(target, name, old, cb, win) {
                 var title = ownStr(decodeXml((inner.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1]));
                 var desc = withEp(inner, title, decodeXml((inner.match(/<desc[^>]*>([\s\S]*?)<\/desc>/) || [])[1]));
                 var pic = progPic(inner);                // (2.0) the programme's picture, for the channel cards (2.2: its backdrop first, and its TMDB id)
-                var a = tmp[ch] || (tmp[ch = ownStr(ch)] = { s: [], e: [], t: [], o: [], l: [], d: entry.ram ? [] : null });
+                var a = tmp[ch] || (tmp[ch = ownStr(ch)] = { s: [], e: [], t: [], o: [], l: [], d: entry.ram ? [] : null, w: {} });
+                if (isNew(inner)) a.w[a.s.length] = 1;
                 a.s.push(Math.round(st / 1000) - GUIDE_BASE); a.e.push(Math.round(sp / 1000) - GUIDE_BASE); a.t.push(title);
                 if (!desc && !pic) { a.o.push(-1); a.l.push(0); if (a.d) a.d.push(null); }
                 else if (a.d) { a.o.push(-1); a.l.push(0); a.d.push([ownStr(desc), ownStr(pic)]); }
@@ -6442,6 +6685,12 @@ function handler(req, res) {
         var base = ub ? decodeURIComponent(ub.slice(5)) : UPDATE_BASE;
         if (!/^https?:\/\//i.test(base)) base = UPDATE_BASE;
         svcUpdate(base.replace(/\/?$/, "/"), function (r) { send(res, 200, r); });
+        return;
+    }
+    // (3.6.2, #225) a TV: the videos of its USB drives (usbMake above, which checks who asks and what)
+    if ((path.indexOf("/folder/") === 0 || path.indexOf("/usb/") === 0) && !global.APLTV_FOLDERS && !/^Desktop/.test(String(global.APLTV_PLATFORM || ""))) {
+        if (!local) { send(res, 403, { error: "local only" }); return; }
+        (usb || (usb = usbMake()))(req, res, path, q);
         return;
     }
     // (3.1, #210) a computer: the videos of the folders the person chose (desktop/folders.js, which checks who asks and what)

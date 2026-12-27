@@ -209,6 +209,9 @@
         });
     }
     function tmdbId(p) { return /\ntmdb:(movie|tv)\/(\d+)/.exec(p[5] || ""); }
+    // the guide's <new/>: never shown before. The last line of p[5], alone for the later hours (service.js progPic, guideProgs)
+    var NEW = "\nnew";
+    function isNew(p) { return /\nnew$/.test(p[5] || ""); }
     /* What the guide says of a programme besides its title (the Guide's header, js/guide.js): genre, age rating, its episode
        ("S07E10 · Name", or a short line of its own) and its plot. p[3] has the episode first, then the plot (service.js withEp) */
     function factsOf(p) {
@@ -216,7 +219,7 @@
         var num = /^(?:S(\d+))?(?:E(\d+))?(?= · |$)/i.exec(one), isEp = !!(num && num[0]) || (one.length <= 80 && !/[.!?…]$/.test(one));
         var age = (/\nage:([^\n]+)/.exec(x) || [])[1] || "";
         return { genre: (/\ncat:([^\n]+)/.exec(x) || [])[1] || "", age: /^(nc|nr|n\/a|unrated|not rated|none|0)$/i.test(age) ? "" : age,
-            season: num && num[1] ? +num[1] : 0, episode: num && num[2] ? +num[2] : 0,
+            isNew: isNew(p), season: num && num[1] ? +num[1] : 0, episode: num && num[2] ? +num[2] : 0,
             name: isEp ? one.slice(num ? num[0].length : 0).replace(/^ · /, "") : "", plot: isEp ? rest : s };
     }
     /* TMDB's words on it: { plot, year, vote }, or null. By the guide's TMDB id, else by its exact title; never for the news, a
@@ -435,7 +438,7 @@
        programme's is asked here and put on it (p[5], for artOf). The cards of a row ask together: one request a guide */
     var picGot = {}, picWait = [], picTimer = null;
     function picOf(ch, p) {
-        if (!p || p[5]) return Promise.resolve(p && p[5] || "");
+        if (!p || (p[5] && p[5] !== NEW)) return Promise.resolve(p && p[5] || "");
         var k = ch && keyOf(viaOther(ch)), srcId = k ? k.slice(0, k.indexOf("|")) : "", cat = TV.data.catalog(),
             e = k && cat && (cat.epg || []).filter(function (x) { return x.src === srcId; })[0], url = win[srcId] ? win[srcId].url : e && e.url;      // (only a big guide has its win)
         if (!url || !TV.helper || !TV.helper.epg) return Promise.resolve("");
@@ -504,6 +507,7 @@
             if (p[3] && p[0] < plotUntil) { d = d || new Array(n); d[i] = plotCut(unq(p[3])); }
             // (2.2, #105) an address, and/or after line breaks the guide's TMDB id, genre and age rating ("\ntmdb:movie/603", service.js progPic)
             if (p[4] && p[0] < plotUntil && /^(https?:\/\/|\n(tmdb|cat|age):)/i.test(p[4])) { im = im || new Array(n); im[i] = p[4]; }
+            else if (/\nnew$/.test(p[4] || "")) { im = im || new Array(n); im[i] = NEW; }
         }
         return { s: s, e: e, t: t, d: d, im: im, n: n };
     }
@@ -559,8 +563,8 @@
        it. Kept compact, as in memory (times as numbers, plots of the near hours only), up to 8 MB a playlist (2 MB on a
        screen with little memory): past that, your favorites, recent channels and last channel first. Refreshed every
        3 hours while APL TV stays open too, when no video plays. */
-    // KEEP_V: 3, with the genres and age ratings (factsOf). A copy of before is shown meanwhile and read again at once
-    var KEEP_V = 3, KEEP_MAX = 24 * 3600 * 1000, warmed = {}, staleAt = 0, againT = null;
+    // KEEP_V: 4, with the new programmes (isNew). A copy of before is shown meanwhile and read again at once
+    var KEEP_V = 4, KEEP_MAX = 24 * 3600 * 1000, warmed = {}, staleAt = 0, againT = null;
     function keepBudget() { return TV.SMALL || TV.LOW_RAM ? 2000000 : backH() || aheadH() ? 16000000 : 8000000; }
     function packed(c) { return { s: c.s, e: c.e, t: c.t, d: c.d || null, im: c.im || null, n: c.n }; }
     function weight(c) {
@@ -1648,7 +1652,7 @@
         });
     }
 
-    TV.epg = { backMs: backMs, aheadMs: aheadMs, touch: fire, warm: warm, guideLogo: guideLogo, otherLogo: otherLogo, plotOf: plotOf, aboutOf: aboutOf, factsOf: factsOf, picOf: picOf, searchProgrammes: searchProgrammes, searchReplay: searchReplay, busy: function () { return extraBusy || !!loading; }, prune: prune, now: now, at: at, range: range, artOf: artOf, list: list, has: has, wantPast: wantPast, lighten: lighten, reExtra: reExtra, mineAgain: mineAgain, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices, ahead: ahead,
+    TV.epg = { backMs: backMs, aheadMs: aheadMs, touch: fire, warm: warm, guideLogo: guideLogo, otherLogo: otherLogo, plotOf: plotOf, aboutOf: aboutOf, factsOf: factsOf, isNew: isNew, picOf: picOf, searchProgrammes: searchProgrammes, searchReplay: searchReplay, busy: function () { return extraBusy || !!loading; }, prune: prune, now: now, at: at, range: range, artOf: artOf, list: list, has: has, wantPast: wantPast, lighten: lighten, reExtra: reExtra, mineAgain: mineAgain, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices, ahead: ahead,
                chosen: chosen, setChannelGuide: setChannelGuide, guideShift: guideShift, setGuideShift: setGuideShift, guideSearch: guideSearch, hasGuideList: function () { return Object.keys(guideNames).length > 0; },
                findLogos: findLogos, countryName: countryName, guideFrom: guideFrom };          // (2.4.2, #151)
     // (2.4.2) a channel's countries (its tag, its category's name), for Sports' likely channels

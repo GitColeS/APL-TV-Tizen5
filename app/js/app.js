@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.6.1";
+    TV.VERSION = "3.7.0";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -514,6 +514,7 @@
     TV.shell = {
         screen: screen, go: go, toTabs: toTabs, toView: toView, step: step,
         focusOn: function () { return focusOn; },
+        pages: function () { return TABS.filter(function (t) { return t.id !== "search" && t.id !== "settings"; }).map(function (t) { return { id: t.id, label: t.label }; }); },
         // (2.3) Home from the phone's remote (js/remote.js): APL TV's Home as the remote's Home key, never out to the launcher
         home: function () { if (!atRest()) homeKey(); },
         // (2.3) the page can take the keys without a question first (Settings locked by a code, a kid's profile): js/touch.js
@@ -1017,7 +1018,8 @@
         D.start(function (m) { bootMsg.textContent = m; global.TV_BOOT_OK = true; }).then(warmGuide).then(function () {
             D.loadKidTitles();
             var hasData = D.sources().length && D.catalog() && (D.catalog().live.chans.length || D.catalog().movies.items.length);
-            var tab = TV.pref("startTab") || "home";
+            var tab = TV.pref("startTab") || "home", always = /^tab:(.+)$/.exec(TV.pref("startPlay") || "");
+            if (always) tab = always[1];                  // (3.6.2, #223) Settings > Playback > When APL TV Opens: always this page
             if (tab === "settings" || tab === "search" || !TV.views[tab] || !TABS.some(function (t) { return t.id === tab; })) tab = "home";
             go(hasData ? tab : "home", true);
             // (2.3) Simple TV: its channels full screen, nothing else offered (js/simpletv.js)

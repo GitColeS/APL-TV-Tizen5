@@ -2710,6 +2710,10 @@ final class Helper {
         GENRE = Pattern.compile("<category[^>]*>\\s*([^<\\s][^<]{0,59})</category>"), AGE = Pattern.compile("<rating[^>]*>\\s*<value>\\s*([^<\\s][^<]{0,11})</value>"),
         CDATA = Pattern.compile("<!\\[CDATA\\[(.*?)\\]\\]>", Pattern.DOTALL), ENT = Pattern.compile("&(amp|lt|gt|quot|apos|#(\\d+)|#x([0-9a-fA-F]+));");
 
+    // <new/>: never shown before. Always the last of progPic's lines, and sent alone for the hours without pictures (progs)
+    private static final Pattern NEW = Pattern.compile("<new\\s*/?>");
+    private static final String IS_NEW = "\nnew";
+
     private static String grab(Pattern p, String s) { Matcher m = p.matcher(s); return m.find() ? m.group(1) : null; }
     private static String progPic(String inner) {
         String url = null;
@@ -2724,6 +2728,7 @@ final class Helper {
         String cat = decodeXml(grab(GENRE, inner)).trim(), age = decodeXml(grab(AGE, inner)).trim();
         if (!cat.isEmpty()) url += "\ncat:" + cat;
         if (!age.isEmpty()) url += "\nage:" + age;
+        if (NEW.matcher(inner).find()) url += IS_NEW;
         return url.isEmpty() ? null : url;
     }
     /* A programme's episode, put before its plot (#67), as in service.js: <episode-num system="onscreen"> ("S13E06"),
@@ -2919,7 +2924,7 @@ final class Helper {
                 if (ch.isEmpty()) return;
                 Prog p = new Prog();
                 p.st = st; p.sp = sp; p.title = decodeXml(grab(TITLE, inner));
-                if (room.light) p.desc = "";
+                if (room.light) { p.desc = ""; if (NEW.matcher(inner).find()) p.pic = IS_NEW; }
                 else { p.desc = withEp(inner, p.title, decodeXml(grab(DESC, inner))); p.pic = progPic(inner); }
                 List<Prog> l = mine.chans.get(ch);
                 if (l == null) { l = new ArrayList<>(); mine.chans.put(ch, l); }
@@ -2975,6 +2980,7 @@ final class Helper {
             boolean full = p.st < descUntil;
             sb.append('[').append(p.st).append(',').append(p.sp).append(',').append(JSONObject.quote(p.title)).append(',').append(JSONObject.quote(full ? p.desc : ""));
             if (full && p.pic != null) sb.append(',').append(JSONObject.quote(p.pic));        // (2.0) the programme's picture, for the channel cards
+            else if (p.pic != null && p.pic.endsWith(IS_NEW)) sb.append(',').append(JSONObject.quote(IS_NEW));
             sb.append(']');
         }
         sb.append(']');
@@ -3025,7 +3031,7 @@ final class Helper {
             if (st == 0 || skip(st, sp, from, to) || room.full) return;
             Prog p = new Prog();
             p.st = st; p.sp = sp; p.title = decodeXml(grab(TITLE, inner));
-            if (room.light) p.desc = "";
+            if (room.light) { p.desc = ""; if (NEW.matcher(inner).find()) p.pic = IS_NEW; }
             else { p.desc = withEp(inner, p.title, decodeXml(grab(DESC, inner))); p.pic = progPic(inner); }
             for (String n : who) { List<Prog> l = out.get(n); if (l == null) { l = new ArrayList<>(); out.put(n, l); } l.add(p); }
             if ((++count[0] & 2047) == 0) room(room, null);

@@ -126,7 +126,7 @@
         return { title: g.label, icon: g.icon, desc: g.desc, rows: mainPage().rows.filter(function (r) { return !r.section && inGroup(g, r); }), rebuild: function () { return groupPageOf(id); } };
     }
     function typeLabel(s) {
-        return s.type === "debrid" ? T("Debrid Service") : s.type === "folder" ? T("On this device") : s.type === "xtream" ? T("Xtream account") : s.type === "stalker" ? T("Stalker Portal (MAG)") : s.type === "plex" ? T("Plex server") :
+        return s.type === "debrid" ? T("Debrid Service") : s.type === "folder" ? (s.usb ? T("USB Drive") : T("On this device")) : s.type === "xtream" ? T("Xtream account") : s.type === "stalker" ? T("Stalker Portal (MAG)") : s.type === "plex" ? T("Plex server") :
                s.type === "stremio" ? (s.local && !s.authKey ? T("Stremio addons, no account") : T("Stremio account")) : s.type === "free" ? T("Free of rights, from Wikidata") :
                s.type === "jellyfin" ? (s.kind === "emby" ? T("Emby server") : T("Jellyfin server")) : T("M3U playlist");
     }
@@ -251,9 +251,12 @@
             desc: TV.WEBOS ? T("What the color keys of your remote do: a tab, Search, the previous channel, the categories.") : T("What the color keys and the other free keys of your remote do: a tab, Search, the previous channel, the categories."),
             run: function () { push(TV.remoteKeys.page(redraw)); } });
         rows.push(toggleRow(T("Keep the Channel in the Guide"), "guideKeep", T("In the TV Guide, the channel you were watching keeps playing behind it while you look at the others. OK changes the channel.")));
-        // (3.6, #222 #223) js/catcol.js; a phone has no room for the column
-        if (!TV.PORTRAIT) rows.push(choiceRow(T("Categories in Live TV"), "catsPlace", [["top", T("Row at the Top")], ["left", T("Column on the Left")]],
+        // (3.6, #222 #223) js/catcol.js; a phone has no room for the column (3.6.2: a foldable open or a tablet has)
+        if (TV.catCol.can()) rows.push(choiceRow(T("Categories in Live TV"), "catsPlace", [["top", T("Row at the Top")], ["left", T("Column on the Left")]],
             T("In Live TV and the TV Guide. Column on the left: every category in sight beside the channels; Left or Back goes to it.")));
+        // (3.6.2, #239) js/live.js layGrid
+        if (!TV.PORTRAIT) rows.push(choiceRow(T("Channels in Live TV"), "liveLook", [["row", T("One Row")], ["grid", T("Large Pictures")]],
+            T("Large Pictures: a wall of channels, each with the picture of what is on now. OK plays one.")));
         // (3.6, #223)
         rows.push({ label: T("Channel Numbers"), value: TV.pref("chanNums") === false ? T("Off") : T("On"), desc: T("Off: a channel's logo and name only. The digits of your remote still go to it."),
             run: function () { TV.setPref("chanNums", TV.pref("chanNums") === false); redraw(); } });
@@ -285,14 +288,15 @@
         rows.push(toggleRow(T("Two Subtitles at Once"), "subDual", T("For two people watching together: the video's own subtitles stay on when you choose OpenSubtitles', and show above them. In the player: Subtitles, choose both.")));
         rows.push({ label: T("Subtitle Style"), acc: "chevron", icon: "cc", desc: ownDesc(T("Size, color, background and position of the subtitles.")), run: function () { push(subStylePage()); } });
         // (2.0) a channel when APL TV opens
-        var lastCh = D.channel(TV.pref("lastChannel")), sp = TV.pref("startPlay"), spCh = sp && sp !== "last" ? D.channel(sp) : null;
-        rows.push({ label: T("When APL TV Opens"), value: !sp ? T("The Last Page") : sp === "last" ? T("The Last Channel") : (spCh ? spCh.name : T("The Last Page")), acc: "chevron",
-            desc: T("The page you left, or a channel playing at once: the last one you watched, or always the same."),
+        var lastCh = D.channel(TV.pref("lastChannel")), sp = TV.pref("startPlay"), spCh = sp && sp !== "last" ? D.channel(sp) : null,
+            pages = TV.shell.pages(), spTab = /^tab:/.test(sp || "") ? pages.filter(function (t) { return "tab:" + t.id === sp; })[0] : null;          // (3.6.2, #223)
+        rows.push({ label: T("When APL TV Opens"), value: !sp ? T("The Last Page") : sp === "last" ? T("The Last Channel") : spTab ? spTab.label : (spCh ? spCh.name : T("The Last Page")), acc: "chevron",
+            desc: T("The page you left or always the same one, or a channel playing at once: the last one you watched, or always the same."),
             run: function () {
                 var l = [["", T("The Last Page")], ["last", T("The Last Channel")]];
                 if (lastCh) l.push([lastCh.id, T("Always {name}", { name: lastCh.name })]);
                 if (spCh && (!lastCh || spCh.id !== lastCh.id)) l.push([spCh.id, T("Always {name}", { name: spCh.name })]);
-                choose(T("When APL TV Opens"), "startPlay", l);
+                choose(T("When APL TV Opens"), "startPlay", l.concat(pages.map(function (t) { return ["tab:" + t.id, T("Always {name}", { name: t.label })]; })));
             } });
         rows.push(toggleRow(T("Pick Up Where You Left Off"), "resumePrompt", T("When APL TV opens, it offers the movie or episode you were watching at the minute you stopped, or the last channel.")));
         rows.push({ label: T("Skip Intros"), value: { button: T("Show a Button"), auto: T("Automatic"), off: T("Off") }[TV.pref("skipIntro")] || T("Show a Button"), acc: "chevron",
@@ -534,6 +538,10 @@
             function () { if (TV.pref("tvGuide")) { TV.setPref("guideTab", true); TV.epg.loadAll(true); } else TV.epg.clear(); if (TV.shell && TV.shell.retab) TV.shell.retab(); }));
         // (3.6, #223)
         if (TV.pref("tvGuide")) rows.push(choiceRow(T("Row Height in the Guide"), "guideRows", [["normal", T("Normal")], ["compact", T("Compact")]], T("Compact: smaller rows, more channels at once.")));
+        // a phone held upright has no room for the names: its guide shows the logos only (css/tv2.css .is-portrait .grow__txt)
+        if (TV.pref("tvGuide") && !TV.PORTRAIT) rows.push(toggleRow(T("Channel Names in the Guide"), "guideNames", T("The channel's name next to its logo in the TV Guide. Off: a larger logo and the number only; a channel without a logo keeps its name.")));
+        // (3.6.2, #223) channels named after their match
+        if (TV.pref("tvGuide") && !TV.PORTRAIT && TV.pref("guideNames")) rows.push(choiceRow(T("Channel Column in the Guide"), "guideCol", [["normal", T("Normal")], ["wide", T("Wide")]], T("Wide: more room for long channel names, and a little less for the programs.")));
         // (2.4, #84) a channel without a logo of its own: one of the public lists' (js/epg.js guideLogo), by its name
         rows.push({ label: T("Logos for Channels Without One"), value: TV.pref("logoLibrary") === false ? T("Off") : T("On"),
             desc: T("A channel your provider gives no logo gets the one of the public TV guides or of iptv-org's list of channels, found by its name and its country. Off: its name is shown instead."),
@@ -572,6 +580,8 @@
                     });
                 } });
         }
+        if (TV.canFineBackdrops()) rows.push(choiceRow(T("Backdrop Quality"), "backdropQuality", [["standard", T("Standard")], ["high", T("High")]],
+            T("The large pictures behind Home, the lists and a title's page. High: 1920 x 1080 instead of 1280 x 720, sharper on a big screen, with more memory and data used.")));
         var src = TV.meta.keySource();
         rows.push({ label: T("TMDB Key"), value: src === "setup" ? T("From APL Launcher Setup") : src === "server" ? T("Not Needed") : (src ? "••••••••" : T("Not set")), acc: src === "setup" ? undefined : "chevron",
             // (2.0) APL TV's server has its own key: nobody needs one; a key typed here is used first
@@ -2099,7 +2109,7 @@
             { label: T("Your Media Server"), icon: "film", acc: "chevron", desc: T("Jellyfin, Emby, Plex or Stremio: the movies and series of your own server or account."), run: function () { push(mediaPage()); } }
         ], TV.folders.can() ? [
             // (3.1) js/folders.js
-            { label: T("A Folder or a USB Drive"), icon: "folder", acc: "chevron", desc: T("Movies and series kept on this device or a USB drive, with their posters."), run: addFolder }
+            { label: TV.folders.row().label, icon: "folder", acc: "chevron", desc: TV.folders.row().desc, run: addFolder }
         ] : [], [
             { label: T("Stremio and Nuvio Addons"), icon: "film", acc: "chevron", desc: T("Catalogs, streams and subtitles from the same addons as Stremio and Nuvio. No account needed."), run: addLocalStremio }
         ], TV.NO_TORRENTS ? [] : [

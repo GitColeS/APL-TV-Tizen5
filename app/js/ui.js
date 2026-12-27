@@ -548,7 +548,7 @@
         this.draw();
     };
     Grid.prototype.draw = function () {
-        var row = Math.floor(this.index / this.cols), y = row * this.ch;
+        var row = Math.floor(this.index / this.cols), y = (row - (this.lead || 0)) * this.ch;          // (3.6.2) lead: whole rows kept above the one you are on (js/live.js)
         if (!this.nat && !this.free) {                     // (a phone: where the finger left it; the mouse: below)
             // (2.6) whole rows: the one you are on at the top, the last ones together at the end (the row above was cut in two)
             this.scroll = Math.max(0, Math.min(y, (Math.ceil(this.items.length / this.cols) - Math.max(1, Math.floor(this.viewH / this.ch))) * this.ch));
@@ -673,13 +673,21 @@
                 var row = TV.clamp(Math.floor(self.index / cols), lo, Math.max(lo, hi));
                 if (!keep) self.index = Math.min(n - 1, row * cols + self.index % cols);
                 self.scroll = s;
-                self.free = !!keep; self.draw(); self.free = false;
+                self.free = !!keep || !!self.lead; self.draw(); self.free = false;          // (3.6.2) lead: it follows the wheel, whole rows once it stops (settle)
             },
             prepare: function (a, b) {
                 var lo = Math.min(a, b), hi = Math.max(a, b), ch = self.ch;
                 self.fill(Math.floor(lo / ch) - 1, Math.ceil((hi + self.viewH) / ch) + 1, false);
             },
-            settle: function () { if (self.active) self.onFocus(self.index, self.items[self.index], self.cards[self.index]); } };
+            settle: function () {
+                if (self.lead && !self.nat && self.items.length) {
+                    var ch = self.ch, see = Math.max(1, Math.round(self.viewH / ch)), rows = Math.ceil(self.items.length / self.cols), r = TV.clamp(Math.round(self.scroll / ch), 0, Math.max(0, rows - see));
+                    self.scroll = r * ch;
+                    self.index = Math.min(self.items.length - 1, TV.clamp(Math.floor(self.index / self.cols), r, r + see - 1) * self.cols + self.index % self.cols);
+                    self.free = true; self.draw(); self.free = false;
+                }
+                if (self.active) self.onFocus(self.index, self.items[self.index], self.cards[self.index]);
+            } };
     };
     TV.Grid = Grid;
 

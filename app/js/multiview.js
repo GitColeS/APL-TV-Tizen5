@@ -36,6 +36,9 @@
     var OVER = 6;
     function overOk() { return !TV.TIZEN && !TV.WEBOS && (TV.ANDROID && !TV.IOS ? !!(B && typeof B.mvTop === "function") : true) && !!(TV.player.canMute && TV.player.canMute()); }
     function overFits() { return pairFits() && overOk(); }
+    /* (3.6.2, asked on Reddit: "3.6 on my Fire TV, no small one on top") the pages are up to date, the app itself not yet: the
+       layout is in the list all the same, and says how to install the new app */
+    function overOld() { return TV.ANDROID && !TV.IOS && !overOk() && !!(B && typeof B.mvTop !== "function") && !!(TV.updater && TV.updater.newerApp && TV.updater.newerApp()); }
     // the page's size: 1920 x 1080 on a TV, the whole window on a computer of another shape (TV.player.FULL)
     function rects() {
         var F = TV.player.FULL || [0, 0, 1920, 1080], W = F[2], H = F[3], w = Math.round(W / 2), h = Math.round(H / 2);
@@ -191,15 +194,26 @@
     /* (3.6) the list of channels open over the tiles stays: drawn again 6 s after Multiview opened (its hint goes), or
        when a tile failed, the tiles took the list away with them, and its keys stayed there for nothing to see */
     var listBox = null;
+    /* (3.6.2, asked on r/APLSuite) Names on the Videos off (the menu's): a few seconds after a choice, then the videos alone.
+       A drawing that changes nothing (the hint gone) does not bring them back. */
+    var namesTimer = null, namesOf = "";
+    function showNames() {
+        clearTimeout(namesTimer);
+        if (!root) return;
+        root.classList.remove("is-bare");
+        if (TV.pref("mvNames") === false) namesTimer = setTimeout(function () { if (root) root.classList.add("is-bare"); }, 4000);
+    }
     function draw() {
         if (!root) return;
+        var what = [layout, focus, audio].concat(slots.map(function (s) { return s ? nameOf(s) : ""; })).join("|");
+        if (what !== namesOf) { namesOf = what; showNames(); }
         for (var n = root.lastChild, p; n; n = p) { p = n.previousSibling; if (n !== listBox) root.removeChild(n); }
         if (listBox && listBox.parentNode !== root) listBox = null;
         tiles = [];
         var rs = rects();
         rs.forEach(function (r, i) {
             var s = slots[i];
-            var t = el("div", "mvt" + (s && i === audio ? " is-audio" : "") + (layout === OVER && i ? " is-top" : ""));
+            var t = el("div", "mvt" + (s && i === audio ? " is-audio" : "") + (layout === OVER && i ? " is-top" : "") + (s && s.err ? " is-err" : ""));
             t.style.left = r[0] + "px"; t.style.top = r[1] + "px"; t.style.width = r[2] + "px"; t.style.height = r[3] + "px";
             t.setAttribute("data-i", String(i));
             if (!s) t.innerHTML = "<div class='mvt__empty'><div class='mvt__plus'>" + TV.icon("plus", 44) + "</div><span>" + esc(T("Add a channel or a video")) + "</span></div>";
@@ -341,7 +355,7 @@
         D.resumeChanged();
         open = false;
         if (picker) picker.close();                // (3.6) closed with its list open (another page asked for): the list too
-        clearTimeout(followTimer);
+        clearTimeout(followTimer); clearTimeout(namesTimer); namesOf = "";
         if (!toFull && TV.PHONE && TV.videoTurn) TV.videoTurn(false);
         for (var i = 0; i < 4; i++) if (players[i]) players[i].stop();
         if (TV.player.setMuted) TV.player.setMuted(false);
@@ -577,6 +591,7 @@
         focus: function (i) { if (i >= 0 && i < rects().length && i !== focus) { focus = i; draw(); } },
         key: function (code) {
             var n = rects().length, cols = 2;
+            showNames();
             // (2.3) one big, two small: Right from the big one to the top small one, Left back to the big one
             if (layout === 3 && (code === K.LEFT || code === K.RIGHT || code === K.UP || code === K.DOWN)) {
                 var to = code === K.RIGHT ? (focus === 0 ? 1 : -1) : code === K.LEFT ? (focus ? 0 : -1) : code === K.DOWN ? (focus === 1 ? 2 : -1) : (focus === 2 ? 1 : -1);
@@ -622,6 +637,12 @@
                 TV.toast(on ? T("The sound follows the tile you choose") : T("OK gives the sound to a tile"));
                 if (on && slots[focus]) giveSound(focus);
             } });
+            menu.push({ label: T("Names on the Videos"), icon: "eye", check: TV.pref("mvNames") !== false, run: function () {
+                var on = TV.pref("mvNames") === false;
+                TV.setPref("mvNames", on);
+                TV.toast(on ? T("The names stay on the videos") : T("The names show for a few seconds when you choose a video"));
+                showNames();
+            } });
             if (cur) menu.push(
                 { label: T("Update “{name}”", { name: cur.name }), icon: "check", run: update },
                 { label: T("Rename “{name}”", { name: cur.name }), icon: "pencil", run: rename },
@@ -650,8 +671,8 @@
     }
     function layoutMenu() {
         var full = slots.filter(Boolean).length;
-        TV.menu(T("Layout"), [[2, T("Two Side by Side")], [PAIR, T("One Big, One Small")], [OVER, T("A Small One on Top")], [3, T("One Big, Two Small")], [4, T("Four Squares")]].filter(function (l) { return l[0] === OVER ? full <= 2 && overOk() : full <= (l[0] === PAIR ? 2 : l[0]); }).map(function (l) {
-            return { label: l[1], icon: "grid", check: layout === l[0], focus: layout === l[0], run: function () { if (layout !== l[0]) arrange(l[0], l[0] === 3 || l[0] === PAIR || l[0] === OVER ? audio : -1); } };
+        TV.menu(T("Layout"), [[2, T("Two Side by Side")], [PAIR, T("One Big, One Small")], [OVER, T("A Small One on Top")], [3, T("One Big, Two Small")], [4, T("Four Squares")]].filter(function (l) { return l[0] === OVER ? full <= 2 && (overOk() || overOld()) : full <= (l[0] === PAIR ? 2 : l[0]); }).map(function (l) {
+            return { label: l[1], icon: "grid", check: layout === l[0], focus: layout === l[0], run: function () { if (l[0] === OVER && !overOk()) TV.updater.tellApp(true); else if (layout !== l[0]) arrange(l[0], l[0] === 3 || l[0] === PAIR || l[0] === OVER ? audio : -1); } };
         }));
     }
 

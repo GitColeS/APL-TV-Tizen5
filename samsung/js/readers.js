@@ -222,8 +222,10 @@
             var cat = inner.match(/<category[^>]*>\s*([^<\s][^<]{0,59})<\/category>/), age = inner.match(/<rating[^>]*>\s*<value>\s*([^<\s][^<]{0,11})<\/value>/);
             if (cat) url += "\ncat:" + decodeXml(cat[1]).trim();
             if (age) url += "\nage:" + decodeXml(age[1]).trim();
+            if (isNew(inner)) url += "\nnew";
             return url;
         }
+        function isNew(inner) { return /<new\s*\/?>/.test(inner); }
         function xmltvTime(s) {
             var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/.exec(s || "");
             if (!m) return 0;
@@ -322,7 +324,7 @@
                             row[3] = withEp(inner, ti, decodeXml((inner.match(/<desc[^>]*>([\s\S]*?)<\/desc>/) || [])[1]));
                             var pic = progPic(inner);
                             if (pic) row[4] = pic;
-                        }
+                        } else if (isNew(inner)) row[4] = "\nnew";
                         count++;
                         if (match) { who.forEach(function (n) { (held[n] = held[n] || []).push(row); }); continue; }
                         (held[id] = held[id] || []).push(row);

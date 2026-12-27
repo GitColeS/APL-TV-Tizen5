@@ -106,6 +106,34 @@
 .lv__nextitem b { flex: none; font-weight: 700; color: #fff; }
 .lv__nextitem span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }      /* (2.5.7) a long title ends with dots, not cut through a letter */
 .lv__hint { position: absolute; right: 96px; top: 588px; font-size: 20px; color: rgba(255,255,255,0.72); }
+/* (3.6.2, #239) the channels as a wall of large pictures (js/live.js layGrid): what is said of each inside its picture, at the foot */
+.has-grid .lv__cards { display: none; }
+.has-grid .lv__cards.is-grid { display: block; left: 0; right: 0; top: 206px; overflow: hidden; }
+.has-grid .vod__gridin { position: absolute; left: 96px; right: 0; top: 16px; margin: 0; padding: 0; }
+.has-grid .lv__hero, .has-grid .lv__art, .has-grid .lv__hint, .has-grid .lv__wait { display: none; }
+.has-grid .lv__chips { top: 126px; }
+.has-grid .lv__scrim { background: rgba(0,0,0,0); }
+.has-video .has-grid .lv__scrim { background: rgba(7,9,14,0.84); }
+.has-grid .lv__nextitem.is-who { background: none; padding: 0 12px 0 0; }
+.has-grid .lcard { top: 0; width: 414px; }
+.has-grid .lcard__art { width: 414px; height: 233px; }
+.has-grid .lcard__logo { left: 90px; right: 90px; top: 34px; bottom: 98px; }
+.has-grid .lcard__logo.is-long, .has-grid .lcard__logo.is-xlong { left: 30px; right: 30px; top: 34px; bottom: 90px; font-size: 26px; }
+.has-grid .lv__cards .has-pic .lcard__logo { width: 116px; height: 58px; right: 16px; top: 14px; font-size: 0; }
+.has-grid .lcard__num { left: 18px; top: 14px; font-size: 19px; }
+.has-grid .lcard__q, .has-grid .lv__cards .has-pic .lcard__q { left: 18px; right: auto; top: 44px; }
+.has-grid .lcard__pic::after { background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.62) 30%, rgba(0,0,0,0.08) 60%, rgba(0,0,0,0.56) 100%); }
+.has-grid .lcard__bar { left: 18px; right: 18px; bottom: 14px; }
+.has-grid .lcard__t, .has-grid .lcard__p { position: absolute; left: 18px; right: 18px; margin: 0; line-height: 1.25; }
+.has-grid .is-fav .lcard__t, .has-grid .is-fav .lcard__p { right: 54px; }
+.has-grid .lcard__fav { right: 18px; bottom: 30px; }
+.has-grid .lcard__t { bottom: 26px; font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.8); }
+.has-grid .lcard__p { display: none; bottom: 50px; bottom: calc(27px + 23px * var(--tx, 1)); font-size: 23px; font-weight: 700; color: #fff; }
+.has-grid .has-prog .lcard__p { display: block; }
+.has-grid .lcard:not(.has-prog) .lcard__t { bottom: 20px; font-size: 22px; font-weight: 700; color: #fff; }
+.has-grid .lcard.is-focused { transform: scale(1.07); }
+.has-grid .lcard.is-playing .lcard__art { box-shadow: inset 0 0 0 3px #4cc2ff; }
+.has-grid .lcard.is-playing .lcard__pic { box-shadow: inset 0 0 0 3px #4cc2ff; }
 .lv__empty { position: absolute; left: 96px; right: 96px; top: 50px; font-size: 26px; line-height: 1.35; color: rgba(255,255,255,0.85); }      /* (2.5.1) under the buttons, not on the screen's edge */
 
 /* ---------- the guide over the picture: the channel plays behind, the grid sits on clear glass ---------- */
@@ -125,6 +153,9 @@ html:not(.is-phone):not(.is-portrait) .guide__meta { margin-bottom: 8px; }
                 linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0.55) 38%, rgba(5,7,12,0.86) 48%, rgba(5,7,12,0.92) 100%); }
 .grow__ch { background: rgba(255,255,255,0.14); }
 .grow__ch.is-current { background: rgba(255,255,255,0.26); }
+/* Settings > TV Guide > Channel Names in the Guide, off: the logo takes the name's room (a channel without a logo has its name there) */
+.is-nameless .grow__logo { flex: 1; min-width: 0; height: 60px; font-size: 20px; }
+.is-nameless .grow__txt { flex: none; }
 .gcell { background: rgba(255,255,255,0.13); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); transition: none; }
 .gcell.is-now { background: rgba(255,255,255,0.24); }
 .gcell.is-past { opacity: 0.6; }
@@ -149,9 +180,27 @@ html:not(.is-phone):not(.is-portrait) .guide__meta { margin-bottom: 8px; }
 .has-col .lv__cards { left: 420px; top: 636px; height: 336px; overflow: hidden; }
 .has-col .lv__cardin { left: 24px; top: 24px; }
 .has-col .lv__empty { left: 24px; top: 74px; }
+.has-grid.has-col .lv__cards.is-grid { left: 420px; top: 134px; }
+.has-grid.has-col .vod__gridin { left: 24px; }
+.has-grid.has-col .lcard { width: 445px; }
+.has-grid.has-col .lcard__art { width: 445px; height: 250px; }
+.has-grid .lv__empty { top: 60px; }
 .has-col .lv__next { left: 444px; }
 .has-col .guide__top { left: 440px; }
 .has-col .guide__grid { left: 420px; width: 1450px; }
+/* (3.6.2, #223) a foldable open or a tablet held upright: the categories down the left side, from under the page's top to the
+   tabs; at their right the video (js/live.js rectNow), what is said of it, then the channels. --colx: where that side starts */
+.is-roomy { --colw: 300px; --colx: calc(var(--pad) + var(--colw) + 24px); }
+.is-roomy .view--live.has-col { --lvh: calc((var(--pw) - var(--colx) - var(--pad-r)) * 0.5625); }
+.is-roomy .catcol { left: var(--pad); width: var(--colw); top: 104px; height: calc(100vh - 136px - var(--safe-top, 0px) - var(--bar-room)); border-radius: 26px; }
+.is-roomy .has-col .lv__stage { left: var(--colx); right: var(--pad-r); top: 104px; border-radius: 26px; }
+.is-roomy .has-col .lv__wait { left: var(--colx); right: var(--pad-r); top: calc(60px + var(--lvh) / 2); }
+.is-roomy .has-col .lv__hero { left: var(--colx); top: calc(128px + var(--lvh)); width: calc(var(--pw) - var(--colx) - var(--pad-r)); }
+.is-roomy .has-col .lv__cards.is-down { left: calc(var(--colx) - 18px); right: calc(var(--pad-r) - 18px); top: calc(384px + var(--lvh)); height: auto; }
+.is-roomy .has-col .lv__cards.is-down .lv__cardin { top: 0; }
+.is-roomy .has-col .lv__empty { left: 18px; width: auto; right: 18px; }
+.is-roomy .has-col .guide__top { left: var(--colx); width: calc(var(--pw) - var(--colx) - var(--pad-r)); }
+.is-roomy .has-col .guide__grid { left: calc(var(--colx) - 4px); width: calc(var(--pw) - var(--colx) - 16px - var(--safe-right, 0px)); }
 /* the red line of the time: under the hours, and behind the programs' names (it ran through both) */
 .guide__now { opacity: 1; z-index: 0; top: 44px; }
 .guide__body { z-index: 1; }
@@ -490,6 +539,8 @@ html.is-web.is-desktop .status__fs:hover { background: rgba(255, 255, 255, 0.16)
 .pz__end { font-size: 24px; font-weight: 600; color: rgba(255,255,255,0.7); }
 
 /* a programme you asked to be reminded of (guide.js reminders) */
+.gcell__new { display: inline-block; margin-right: 8px; padding: 0 5px; border: 1.5px solid currentColor; border-radius: 5px; font-size: 0.76em; line-height: 1.3; font-weight: 700; letter-spacing: 0.4px; vertical-align: 1px; color: rgba(255,255,255,0.86); }
+.gcell.is-focused .gcell__new { color: inherit; }
 .gcell__bell { display: inline-block; vertical-align: -3px; margin-right: 6px; color: #ffd54a; }
 
 /* a menu line's second line (Search the Guide: the channel and when) */
@@ -3634,6 +3685,9 @@ html.has-tx.is-portrait .osd:not(.osd--vod) .osd__next { font-size: calc(20px * 
 .is-portrait .alert__box.is-soon .alert__buttons { flex-direction: column; } .is-portrait .alert__box.is-soon .alert__btn { width: 100%; margin: 0; } .is-portrait .alert__box.is-soon .alert__buttons > * + * { margin-top: 14px; } .is-portrait .alert__box.is-soon .alert__title { font-size: 42px; margin-bottom: 24px; }
 /* (3.6, #223) the Guide with compact rows (js/guide.js ROW_H 64) */
 .view--guide.is-compact .grow { height: 56px; }
+/* (3.6.2, #223) a wide channel column (js/guide.js sizeGrid) */
+.view--guide.is-widech .guide__ruler, .view--guide.is-widech .grow__progs { left: 500px; }
+.view--guide.is-widech .grow__ch { width: 484px; }
 .view--guide.is-compact .grow__ch, .view--guide.is-compact .grow__progs, .view--guide.is-compact .gcell { height: 56px; }
 .view--guide.is-compact .grow__ch, .view--guide.is-compact .gcell { border-radius: 12px; }
 .view--guide.is-compact .grow__logo { width: 72px; height: 40px; font-size: 15px; }
@@ -3652,6 +3706,8 @@ html.has-tx .view--guide.is-compact .gcell__h { display: none; }
 .mvt.is-top .mvt__label { left: 12px; bottom: 10px; padding: 6px 12px; font-size: 18px; border-radius: 12px; max-width: calc(100% - 24px); box-sizing: border-box; }
 /* a phone held upright (a browser): the keys' hint beside Back, on two lines if it must, never under it */
 html.is-portrait:not(.is-wide) .mvui__hint.is-top { left: 122px; right: 18px; top: calc(var(--safe-top, 0px) + 18px); transform: none; white-space: normal; line-height: 1.3; box-sizing: border-box; }
+.mvt__label { transition: opacity 260ms ease; }
+.mvui.is-bare .mvt:not(.is-err) .mvt__label { opacity: 0; }
 .mvt.is-top .mvt__plus { width: 64px; height: 64px; border-radius: 32px; }
 .mvt.is-top .mvt__empty { font-size: 22px; gap: 12px; text-align: center; padding: 0 14px; box-sizing: border-box; }
 /* (3.6) Supporter in China: Alipay and WeChat Pay, their logos (js/ui.js cnPay) */

@@ -140,8 +140,10 @@
     /* (iPhone 08/12) TV.PORTRAIT is the phone layout: a phone held upright, or (iOS) a phone held sideways (TV.WIDE, its short
        side under 600 points) and a bigger screen upright (an iPad, a foldable open). On iOS its width follows the screen at
        PX_PT page pixels a point (760 on a 402-point iPhone): the words keep their size whatever the shape, the rows and
-       grids take what is there. Android keeps 760 upright and the TV's 1920 sideways. */
-    TV.WIDE = false;
+       grids take what is there. Android keeps 760 upright and the TV's 1920 sideways.
+       (3.6.2, #223) Android too on a bigger screen upright (a foldable open, a tablet: its short side 600 dp or more): at 760
+       everything was twice too big there. TV.ROOMY: upright, with room for two columns (css .is-roomy, js/catcol.js) */
+    TV.WIDE = false; TV.ROOMY = false;
     var PX_PT = 760 / 402;
     /* (2.0, iPhone) TV.safe: the status bar's and the home bar's room in page pixels (js/core.js fitPhone); TV.barRoom():
        what the tabs take at the bottom of a phone held upright (css/tv2.css --bar-room) */
@@ -175,7 +177,8 @@
             try { if (!TV.IOS && A && typeof A.videoStage === "function" && typeof A.density === "function") dens = +A.density() || 0; } catch (e) {}
             var side = IOSLIKE || (!tall && dens > 0), pt = IOSLIKE || !dens ? sz : [sz[0] / dens, sz[1] / dens];
             var compact = (tall && !(TV.WEB && webVideo)) || (side && !box && pt[0] > 0 && pt[1] > 0 && Math.min(pt[0], pt[1]) < 600);
-            var w = !compact ? 1920 : (IOSLIKE || !tall) && pt[0] > 0 ? Math.max(700, Math.round(pt[0] * PX_PT)) : 760;
+            var bigUp = tall && dens > 0 && Math.min(pt[0], pt[1]) >= 600;
+            var w = !compact ? 1920 : (IOSLIKE || !tall || bigUp) && pt[0] > 0 ? Math.max(700, Math.round(pt[0] * PX_PT)) : 760;
             var h = compact && sz[0] > 0 ? Math.round(w * sz[1] / sz[0]) : 1080;
             /* (iPad 09/12) an iPad held sideways keeps the TV's layout, but its screen is not 16:9 (an iPad mini is 1133 x 744
                points). Told width=1920 and height=1080, iOS kept the 1080 and made the page 1645 wide: the top bar sat off
@@ -210,7 +213,7 @@
             var shape = (compact ? "c" : "t") + w + "x" + h + (TV.IOS ? "" : " " + ins.join());
             if (fitDone && shape === lastShape) return;
             var was = fitDone; fitDone = true; lastShape = shape;
-            TV.PORTRAIT = compact; TV.WIDE = compact && w > h;
+            TV.PORTRAIT = compact; TV.WIDE = compact && w > h; TV.ROOMY = compact && !TV.WIDE && w >= 1100;
             if (compact) TV.PW = w;
             rs.setProperty("--pw", w + "px");
             /* (2.1.2) iOS: the page's scale held where it is (what the screen's width makes it). iOS zooms in on a field
@@ -222,6 +225,7 @@
                 : compact ? "width=" + w + lock + ", user-scalable=no" : TV.IOS ? "width=1920" + lock + ", user-scalable=no" : "width=1920, height=1080, user-scalable=no");
             document.documentElement.classList.toggle("is-portrait", compact);
             document.documentElement.classList.toggle("is-wide", TV.WIDE);
+            document.documentElement.classList.toggle("is-roomy", TV.ROOMY);
             try { A.pageWidth(w); } catch (e) {}
             if (was) setTimeout(function () {
                 if (TV.player && TV.player.current && TV.player.current() && TV.player.setRect && TV.player.current().opts) TV.player.setRect(TV.player.current().opts.rect || F);
@@ -342,7 +346,16 @@
         hiYes = h > 1500;
         return hiYes;
     };
-    TV.sized = function (u, w) { if (TV.SMALL && SMALLER[w]) w = SMALLER[w]; else if (!TV.SMALL && BIGGER[w] && !TV.PHONE && TV.hires()) w = BIGGER[w]; else if (TV.PHONE && !TV.SMALL && BIGGER[w] && (w !== "w342" || sharp())) w = BIGGER[w]; return u ? String(u).replace(/(image\.tmdb\.org\/t\/p\/)[^\/]+\//, "$1" + w + "/") : u; };
+    /* Backdrop Quality (Settings > Movie and Series Information): a backdrop that fills the screen in 1920 x 1080 instead of 1280 x 720.
+       Jellyfin, Emby and Plex write the size in the picture's address, kept with the library: changed here, without loading
+       the library again. Not in Light Mode (memory), nor on a phone (its own sizes, above) */
+    TV.canFineBackdrops = function () { return !TV.SMALL && !TV.PHONE; };
+    function fullHd(u) {
+        return u.replace(/(image\.tmdb\.org\/t\/p\/)[^\/]+\//, "$1w1920/")
+            .replace(/\/Images\/Backdrop\?maxWidth=1280&/, "/Images/Backdrop?maxWidth=1920&")
+            .replace("/photo/:/transcode?width=1280&height=720&", "/photo/:/transcode?width=1920&height=1080&");
+    }
+    TV.sized = function (u, w) { if (u && w === "w1280" && TV.canFineBackdrops() && TV.pref("backdropQuality") === "high") return fullHd(String(u)); if (TV.SMALL && SMALLER[w]) w = SMALLER[w]; else if (!TV.SMALL && BIGGER[w] && !TV.PHONE && TV.hires()) w = BIGGER[w]; else if (TV.PHONE && !TV.SMALL && BIGGER[w] && (w !== "w342" || sharp())) w = BIGGER[w]; return u ? String(u).replace(/(image\.tmdb\.org\/t\/p\/)[^\/]+\//, "$1" + w + "/") : u; };
     /* Apple's activity indicator: eight rounded bars around a centre, the brightest one going round (the whole turns
        in eight steps on a layer of its own: nothing is painted again while it turns) */
     TV.spinner = function (size) { return "<span class='aspin' style='width:" + (size || 64) + "px;height:" + (size || 64) + "px'><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>"; };
@@ -552,7 +565,7 @@
     TV.fullKey = sk;
     TV.forget = function (fullKey) { delete memo[fullKey]; if (/^prefs(@|$)/.test(fullKey)) prefsReload(); };
 
-    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideBack: 0, guideAhead: 0, guideKeep: false, tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
+    var DEFAULTS = { skipSec: 10, whoAtStart: true, kidLeaveCode: true, kidsCodeOnly: false, guideEvery: 0, guideBack: 0, guideAhead: 0, guideKeep: false, guideNames: true, guideCol: "normal", tvGuide: true, sportsTab: true, guideTab: true, audioDelay: 0, nightMode: "off", pictureMode: "fit", language: "auto", titleArt: "auto", backdropQuality: "standard", sounds: true, searchSuggest: false, showAdult: false, mergeQuality: true, chanOrder: "list", autoPreview: false, motion: true, startTab: "home", lastChannel: null, timeFormat: "24",
                      audioLang: "auto", audioLang2: "orig", subLang: "auto", subLang2: "off", subSize: "m", subColor: "white", subBg: "outline", subPos: "low", autoNext: false, backToCorner: false, leavePip: true, skipIntro: "button", resumePrompt: true, autoUpdate: true, screenSaver: "auto", oledMode: "auto", tidyCats: true, tidyNames: true, kbLayout: "auto", timeshift: true, crashReports: "ask", lightMode: "auto",
                      phoneRemote: true };                           // (2.3) js/remote.js: a phone of the account can control this screen
     /* a store's package: the services' logos are for those who ask for them (Settings > Streaming Services). Shown first to someone
@@ -568,6 +581,7 @@
     DEFAULTS.subNeat = false; DEFAULTS.subBack = true; DEFAULTS.subSync = true;                   // (2.6) js/subtools.js, js/osd.js sayAgain
     DEFAULTS.qualityMarks = true;                    // (2.5) js/quality.js: what really plays, under the title in the player's bar
     DEFAULTS.catsPlace = "top";                     // (3.6, #223) js/catcol.js: the categories of Live TV and the Guide, a row at the top or a column on the left
+    DEFAULTS.liveLook = "row";                      // (3.6.2, #239) js/live.js: its channels in one row under the program, or a wall of large pictures ("grid")
     DEFAULTS.liveKeep = true;                       // (2.4.9, #177) the channel goes on behind the list of channels
     DEFAULTS.opinions = "on";                       // (3.0) js/opinions.js: on, "react" (only the reactions) or "off"
     DEFAULTS.watchLog = true;                       // (2.5) js/watchlog.js: the minutes watched, noted on the screen
@@ -594,7 +608,7 @@
                      timeFormat: 1, bannerMine: 2,                  // (3.1, #119) 12 or 24 hours, #196 My List in Home's banner
                      showTrailers: 1,                               // (3.1) js/beforemovie.js
                      cardShape: 1, cwCards: 1, cardEdge: 1, coverMarks: 1, openCards: 1, watchLog: 1,
-                     catsPlace: 1,                                  // (3.6) js/catcol.js
+                     catsPlace: 1, liveLook: 1,                     // (3.6) js/catcol.js, (3.6.2) js/live.js
                      sportsChannels: 1, sportsLang: 1, sportsCcs: 1 };            // (#119) its own sports channels                    // (2.4.9, #172) its cards: a child's choice stays on its profile
     var pprefs = profileId !== "main" ? (TV.load("prefs@" + profileId, {}) || {}) : null, kidNow = false;
     function prefsReload() { prefs = TV.load("prefs", {}) || {}; pprefs = profileId !== "main" ? (TV.load("prefs@" + profileId, {}) || {}) : null; }

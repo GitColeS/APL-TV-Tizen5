@@ -7,7 +7,8 @@
    - up and down: the category you stay on shows its channels;
    - right or OK: to its channels; left or Back from them: here again;
    - OK held: its menu, as on a button of the row.
-   Not on a phone, which has no room for it. ES5 only.
+   Not on a phone, which has no room for it; on a foldable open or a tablet
+   held upright (TV.ROOMY), beside the channels, under the video. ES5 only.
    ============================================================ */
 (function (global) {
     "use strict";
@@ -17,7 +18,8 @@
     function big() { return { l: 1.15, xl: 1.3 }[TV.pref("textSize")] || 1; }          // (js/settings.js Text Size)
     var pen = null;
     function wide(t, font) { if (!pen) pen = document.createElement("canvas").getContext("2d"); if (!pen) return 0; pen.font = font; return pen.measureText(t).width; }
-    function on() { return TV.pref("catsPlace") === "left" && !TV.PORTRAIT; }
+    function can() { return !TV.PORTRAIT || !!TV.ROOMY; }
+    function on() { return TV.pref("catsPlace") === "left" && can(); }
 
     /* host: the view; o: pick(category) shows its channels, leave() goes to them (false: there is none), act(id) opens a
        line that is not a category (Search, the list by country) */
@@ -44,14 +46,21 @@
         if (x.head) return el("div", "catcol__head", "<span>" + esc(x.name) + "</span>");
         // a name too long for its line: on two lines, whole ("General Entertain…")
         var fam = this.fam || (this.fam = global.getComputedStyle(this.el).fontFamily || "sans-serif"),
-            room = 286 - (x.icon ? 34 : 0) - (x.tag ? 26 + wide(x.tag, "700 16px " + fam) : 0) - (x.count ? 14 + wide(String(x.count), "500 18px " + fam) : 0),
+            room = (this.room || 286) - (x.icon ? 34 : 0) - (x.tag ? 26 + wide(x.tag, "700 16px " + fam) : 0) - (x.count ? 14 + wide(String(x.count), "500 18px " + fam) : 0),
             long = wide(x.name, "600 23px " + fam) * big() > room;
         return el("div", "lrow" + (long ? " is-long" : ""), (x.icon ? "<span class='lrow__ico'>" + TV.icon(x.icon, 22) + "</span>" : "") + (x.tag ? "<span class='lrow__flag'>" + esc(x.tag) + "</span>" : "") +
             "<span class='lrow__label catcol__t'>" + esc(x.name) + "</span>" + (x.act ? "" : x.count ? "<span class='lrow__n'>" + x.count + "</span>" : ""));
     };
     CatCol.prototype.show = function (yes) {
         this.shown = yes; this.el.style.display = yes ? "" : "none";
-        if (!yes) clearTimeout(this.timer);
+        if (!yes) clearTimeout(this.timer); else this.fit();
+    };
+    // (3.6.2) as many lines as its place holds: 13 on a TV, fewer upright on a foldable, down to the tabs (css .is-roomy)
+    CatCol.prototype.fit = function () {
+        var h = this.el.offsetHeight, n = h ? Math.max(3, Math.floor((h - 24) / ROW)) : SEEN;
+        var room = (this.el.offsetWidth || 350) - 64, other = this.room && (room !== this.room || n !== this.seen);
+        this.room = room; this.seen = n; this.list.viewH = TV.ROOMY && h ? h - 24 : ROW * n;
+        if (other && this.list.items.length) { this.list.set(this.list.items, this.list.index); if (!this.list.nat) this.go(this.list.index); }
     };
     CatCol.prototype.where = function (id) { for (var i = 0; i < this.list.items.length; i++) if (!this.list.items[i].head && this.list.items[i].id === id) return i; return -1; };
     /* The rows made again only when they changed; id: the category whose channels show */
@@ -68,9 +77,9 @@
     /* The line in use, with one more in sight above and below it; whole lines only, and a list that fits never moves (a finger or
        the wheel leaves it where it stops) */
     CatCol.prototype.go = function (i) {
-        var l = this.list, f = Math.round(l.scroll / ROW), n = l.items.length;
+        var l = this.list, f = Math.round(l.scroll / ROW), n = l.items.length, see = this.seen || SEEN;
         l.index = i;
-        if (!l.nat) l.scroll = Math.max(0, Math.min(Math.max(i - SEEN + 2, Math.min(f, i - 1)), n - SEEN)) * ROW;
+        if (!l.nat) l.scroll = Math.max(0, Math.min(Math.max(i - see + 2, Math.min(f, i - 1)), n - see)) * ROW;
         l.free = true; l.draw(); l.free = false;
     };
     // the category in use says so; back on it, unless you are moving in the column
@@ -139,5 +148,5 @@
         });
         return out;
     }
-    TV.catCol = { on: on, lines: lines, make: function (host, o) { return new CatCol(host, o); } };
+    TV.catCol = { on: on, can: can, lines: lines, make: function (host, o) { return new CatCol(host, o); } };
 })(window);

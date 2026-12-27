@@ -9,7 +9,7 @@ const R = win.TV.readers;
 // the helper's own functions, by name
 const svc = fs.readFileSync(path.join(ROOT, "app/service/service.js"), "utf8");
 const fnOf = (n) => { const m = new RegExp("^function " + n + "\\([\\s\\S]*?\\n\\}|^function " + n + "\\(.*\\}$", "m").exec(svc); if (!m) throw new Error("service.js: no " + n); return m[0]; };
-const S = new Function(["pad2", "epLine", "withEp", "progPic", "decodeXml", "xmltvTime", "compact"].map(fnOf).join("\n") + "\nreturn { withEp, progPic, decodeXml, xmltvTime, compact };")();
+const S = new Function(["pad2", "epLine", "withEp", "progPic", "isNew", "decodeXml", "xmltvTime", "compact"].map(fnOf).join("\n") + "\nreturn { withEp, progPic, isNew, decodeXml, xmltvTime, compact };")();
 
 const cutUp = (b, sizes) => { const l = []; let i = 0, k = 0; while (i < b.length) { const n = sizes[k++ % sizes.length]; l.push(new Uint8Array(b.subarray(i, i + n))); i += n; } return l; };
 const text = (buf, sizes) => R.run(R.pieces(cutUp(buf, sizes || [70000])), { t: "start", mode: "raw" }).then((m) => m.s);
@@ -24,7 +24,7 @@ function xmltv(nCh, hours, extra) {
         const st = NOW - 12 * H + h * H;
         l.push(`<programme start="${stamp(st, 60)}" stop="${stamp(st + H, 60)}" channel="ch${c}.fr"><title lang="fr">Film ${h} l&apos;\u00e9t\u00e9 ${c % 7 ? "" : "<![CDATA[<b>]]>"}</title>` +
             (h % 4 === 0 ? `<sub-title>Partie ${h}</sub-title><episode-num system="xmltv_ns">1.${h}.0/1</episode-num>` : "") + (h % 5 === 0 ? `<episode-num system="themoviedb.org">movie/${h}</episode-num><icon src="http://p.example/${h}.jpg"/>` : "") +
-            `<desc>R\u00e9sum\u00e9 ${"x".repeat(h * 9)} &#233;</desc></programme>\n`);
+            `<desc>R\u00e9sum\u00e9 ${"x".repeat(h * 9)} &#233;</desc>${h % 6 ? "" : h % 12 ? "<new/>" : "<new />"}</programme>\n`);
     }
     return Buffer.from(l.join("") + (extra || "") + "</tv>\n", "utf8");
 }
@@ -37,6 +37,7 @@ function reference(buf, want, from, to, plotTo) {
         if (!want[ch] || !st || sp < from || st > to) continue;
         const t = S.decodeXml((m[3].match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1]), row = [st, sp, t, ""];
         if (st < plotTo) { row[3] = S.withEp(m[3], t, S.decodeXml((m[3].match(/<desc[^>]*>([\s\S]*?)<\/desc>/) || [])[1])); const p = S.progPic(m[3]); if (p) row.push(p); }
+        else if (S.isNew(m[3])) row.push("\nnew");
         (out[ch] = out[ch] || []).push(row);
     }
     return out;
