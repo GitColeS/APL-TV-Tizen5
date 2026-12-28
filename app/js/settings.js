@@ -44,9 +44,6 @@
         if (c.live) bits.push(c.live === 1 ? T("1 channel") : T("{n} channels", { n: c.live.toLocaleString(TV.locale) }));
         if (c.movies) bits.push(c.movies === 1 ? T("1 movie") : T("{n} movies", { n: c.movies.toLocaleString(TV.locale) }));
         if (c.series) bits.push(c.series === 1 ? T("1 series") : T("{n} series", { n: c.series.toLocaleString(TV.locale) }));
-        // (2.4.2) more than this device holds: the newest in memory, the others read when a category or Search asks (js/data.js)
-        var cap = D.cappedOf && D.cappedOf(src.id);
-        if (cap) bits.push(T("{n} in memory, the rest on demand", { n: cap.kept.toLocaleString(TV.locale) }));
         return bits.join(" · ") || T("Empty");
     }
     function toggleRow(label, key, desc, after) {
@@ -2011,6 +2008,20 @@
                 TV.menu(T("Guide Time Shift"), list);
             } });
         rows.push({ label: fmtCount(s), desc: s.error || "" });
+        var cap = !s.off && D.cappedOf(id);
+        if (cap) rows.push({ label: T("Titles in Memory"), value: cap.kept.toLocaleString(TV.locale) + " / " + cap.all.toLocaleString(TV.locale) });
+        if (s.type === "xtream" && !s.off) {
+            var catalog = D.catalogOf(id);
+            if (catalog && (catalog.movies || catalog.series)) {
+                var movieFile = !!(catalog.movies && catalog.movies.capped && catalog.movies.capped.helper);
+                var seriesFile = !!(catalog.series && catalog.series.capped && catalog.series.capped.helper);
+                if (movieFile === seriesFile) rows.push({ label: T("Catalog Storage"), value: movieFile ? T("TV Files") : T("App Database") });
+                else {
+                    rows.push({ label: T("Movies Storage"), value: movieFile ? T("TV Files") : T("App Database") });
+                    rows.push({ label: T("Series Storage"), value: seriesFile ? T("TV Files") : T("App Database") });
+                }
+            }
+        }
         if (TV.TIZEN && s.type === "stalker" && !s.off) {
             if (D.stalkerOnDisk(id)) rows.push({ label: T("Catalog Storage"), value: T("TV Files") });
             else if (D.catalogOf(id)) rows.push({ label: T("Move Saved Catalog to TV Storage"), icon: "download",
