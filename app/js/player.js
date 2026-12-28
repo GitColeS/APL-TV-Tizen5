@@ -448,8 +448,9 @@
         if (useAv) {
             // (2.3) the screen's own picture in a window (Live TV, the Guide, the corner) inside the margins (js/margins.js)
             var at = shaped(TV.margins ? TV.margins.rect(rect, FULL) : rect);
+            // Apply the display method first. Older Samsung AVPlay can reset the output rectangle when it changes.
+            if (TV.TIZEN) applyPicture();
             try { av.setDisplayRect(at[0], at[1], at[2], at[3]); } catch (e) { TV.log("setDisplayRect: " + e.message); }
-            if (wide169 && TV.TIZEN) applyPicture();                // (2.4) the window may not be 16:9 any more
         } else if (video) {
             var on = shaped(rect);
             video.style.left = on[0] + "px"; video.style.top = on[1] + "px";
@@ -472,15 +473,16 @@
     var wide169 = false;
     function is169(w, h) { return w > 0 && h > 0 && Math.abs(w / h - 16 / 9) < 0.03; }
     function displayMethod(mode) {
-        if (shape) return METHODS.fill;
         var at = TV.margins && rect ? TV.margins.rect(rect, FULL) : rect || FULL;
+        if (TV.TIZEN && TV.TIZEN_MAJOR < 6 && (at[2] < FULL[2] || at[3] < FULL[3])) return METHODS.fit;
+        if (shape) return METHODS.fill;
         return mode === "fit" && TV.TIZEN && wide169 && is169(at[2], at[3]) ? METHODS.fill : METHODS[mode];
     }
     // Samsung: how the picture is shown, said once in the log at its first picture (a report then says it)
     function samsungPicture(si) {
         if (!TV.TIZEN || !cur) return;
         wide169 = !!(si && is169(si.w, si.h));
-        applyPicture();
+        place(rect);
         var mode = METHODS[TV.pref("pictureMode")] ? TV.pref("pictureMode") : "fit", at = TV.margins && rect ? TV.margins.rect(rect, FULL) : rect || FULL;
         var full = at[0] <= 0 && at[1] <= 0 && at[2] >= FULL[2] && at[3] >= FULL[3];
         TV.log("Samsung picture: " + displayMethod(mode).replace("PLAYER_DISPLAY_MODE_", "") + " (Picture Size " + (shape || mode) + ")" + ", " + (full ? "full screen" : "window " + at.join(",")) +
@@ -783,12 +785,28 @@
     TV.uhdOn = function () { TV.save("uhdOff", 2); TV.save("no4k", 0); uhdPanel = null; uhdJava(); };
     function uhdJava() { if (TV.ANDROID) { try { global.APLAndroid.uhdOff(TV.load("uhdOff", 0) === 1); } catch (e) {} } }
     if (TV.ANDROID && TV.load("uhdOff", 0) === 1) uhdJava();
+    function trackInfo(raw) {
+        if (raw && typeof raw === "object") return raw;
+        try { return JSON.parse(raw || "{}") || {}; } catch (e) {}
+        var x = {}, re = /"?([A-Za-z_]+)"?\s*[:=]\s*"?([^",}]*)"?/g, m;
+        while ((m = re.exec(String(raw || "")))) x[m[1]] = m[2].trim();
+        return x;
+    }
+    function infoValue(x, names) {
+        var keys = Object.keys(x || {}), i, j;
+        for (i = 0; i < names.length; i++) if (x && x[names[i]] !== undefined && x[names[i]] !== null) return x[names[i]];
+        for (i = 0; i < keys.length; i++) for (j = 0; j < names.length; j++) if (keys[i].toLowerCase() === names[j].toLowerCase()) return x[keys[i]];
+        return "";
+    }
+    function infoNumber(x, names) { var n = parseFloat(infoValue(x, names)); return isFinite(n) ? n : 0; }
     function streamInfo() {
         try {
             var info = av.getCurrentStreamInfo() || [];
             for (var i = 0; i < info.length; i++) if (info[i].type === "VIDEO") {
-                var x = JSON.parse(info[i].extra_info || "{}");
-                return { w: +x.Width || 0, h: +x.Height || 0, fps: x.FrameRate || "", codec: x.fourCC || "", bitrate: x.Bit_rate || "" };
+                var x = trackInfo(info[i].extra_info);
+                return { w: infoNumber(x, ["Width", "VideoWidth", "Video_Width"]), h: infoNumber(x, ["Height", "VideoHeight", "Video_Height"]),
+                         fps: infoNumber(x, ["FrameRate", "Frame_Rate", "fps"]), codec: infoValue(x, ["fourCC", "codec", "VideoCodec"]),
+                         bitrate: infoNumber(x, ["Bit_rate", "Bitrate", "VideoBitrate"]) };
             }
         } catch (e) {}
         return null;
@@ -1223,15 +1241,25 @@
                 },
                 // (2.5) PLAYER_SPARSE_TRACK_DETECT (a stream with timed notes): said once a video, it came every 5 s and filled the reports (#310)
                 onevent: function (type, data) {
-                    if (type === "PLAYER_MSG_RESOLUTION_CHANGED" || (type === "PLAYER_SPARSE_TRACK_DETECT" && cur && cur._sparse)) return;
+                    if (!cur || cur.token !== my) return;
+                    if (type === "PLAYER_MSG_BITRATE_CHANGE") {
+                        var rate = /BITRATE\s*:\s*(\d+)/i.exec(String(data || ""));
+                        if (rate) cur.streamRate = Number(rate[1]);
+                    }
+                    if (type === "PLAYER_MSG_RESOLUTION_CHANGED") {
+                        var dimensions = /(\d{2,5})\s*[xX×]\s*(\d{2,5})/.exec(String(data || ""));
+                        if (dimensions) cur.pictureSize = [Number(dimensions[1]), Number(dimensions[2])];
+                        return;
+                    }
+                    if (type === "PLAYER_SPARSE_TRACK_DETECT" && cur._sparse) return;
                     if (type === "PLAYER_SPARSE_TRACK_DETECT") { if (cur) cur._sparse = 1; data = "(timed notes in the stream)"; }
                     TV.log("avplay event " + type + " " + (data || ""));
                 },
                 onsubtitlechange: function (dur, text) { if (cur && cur.token === my) emit("onSubtitle", { text: text, dur: +dur || 0 }); },
                 ondrmevent: function () {}
             });
+            if (!TV.TIZEN) applyPicture();
             place(opts.rect);
-            applyPicture();
             if (opts.uhd && canUhd()) { try { av.setStreamingProperty("SET_MODE_4K", "TRUE"); } catch (e) { TV.log("4K mode: " + e.message); } }
             // A stream with several qualities (HLS, DASH): the best one from the start, never the lowest
             // (by default the TV starts low and can stay there: the picture looked compressed)
@@ -1513,13 +1541,29 @@
         if (useAv) {
             try {
                 (av.getCurrentStreamInfo() || []).forEach(function (t) {
-                    var x = {}; try { x = JSON.parse(t.extra_info || "{}"); } catch (e) {}
-                    if (t.type === "VIDEO") { s.w = +x.Width || 0; s.h = +x.Height || 0; s.fps = +x.FrameRate || 0; s.vcodec = x.fourCC || ""; s.vbitrate = +x.Bit_rate || 0; }
-                    if (t.type === "AUDIO") { s.acodec = x.fourCC || ""; s.channels = +x.channels || 0; s.rate = +x.sample_rate || 0; s.abitrate = +x.bit_rate || 0; }
+                    var x = trackInfo(t.extra_info);
+                    if (t.type === "VIDEO") {
+                        s.w = infoNumber(x, ["Width", "VideoWidth", "Video_Width"]);
+                        s.h = infoNumber(x, ["Height", "VideoHeight", "Video_Height"]);
+                        s.fps = infoNumber(x, ["FrameRate", "Frame_Rate", "fps"]);
+                        s.vcodec = infoValue(x, ["fourCC", "codec", "VideoCodec"]);
+                        s.vbitrate = infoNumber(x, ["Bit_rate", "Bitrate", "VideoBitrate"]);
+                    }
+                    if (t.type === "AUDIO") {
+                        s.acodec = infoValue(x, ["fourCC", "codec", "AudioCodec"]);
+                        s.channels = infoNumber(x, ["channels", "ChannelCount"]);
+                        s.rate = infoNumber(x, ["sample_rate", "SampleRate"]);
+                        s.abitrate = infoNumber(x, ["bit_rate", "Bitrate", "AudioBitrate"]);
+                    }
                 });
             } catch (e) {}
+            if ((!s.w || !s.h) && cur.pictureSize) {
+                s.w = cur.pictureSize[0];
+                s.h = cur.pictureSize[1];
+            }
             if (s.fps > 1000) s.fps = s.fps / 1000;
             try { s.bandwidth = +av.getStreamingProperty("CURRENT_BANDWIDTH") || 0; } catch (e) {}
+            s.streamRate = cur.streamRate;
             return s;
         }
         if (video) {

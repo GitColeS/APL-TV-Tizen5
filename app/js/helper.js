@@ -877,7 +877,7 @@
         close: function () { return call("/session/close", { timeout: 5000 }).catch(function () {}); },
         phoneItem: phoneItem,                                  // (2.5.9) the same checks for what comes through our site (samsung/js/nohelper.js)
         shelf: function (data) { return call("/shelf", { method: "POST", timeout: 8000, body: JSON.stringify(data) }).catch(function () {}); },
-        sendLog: function (lines, dev) { return call("/log", { method: "POST", timeout: 8000, body: JSON.stringify({ lines: lines, dev: !!dev }) }).catch(function () {}); }
+        sendLog: function (lines, dev, diagnostics) { return call("/log", { method: "POST", timeout: 8000, body: JSON.stringify({ lines: lines, dev: !!dev, diagnostics: !!diagnostics }) }).catch(function () {}); }
     };
 
     /* Development builds: the test remote. Each key is [keyCode, holdMs]; a keydown (and its repeats while
@@ -933,12 +933,15 @@
     }, 400);
 
     /* Development builds (js/dev.local.js sets TV.DEV): the app's log goes to the service, which shows it to the PC */
-    var sent = 0;
+    var sent = 0, wasDiagnosing = false;
     setInterval(function () {
-        if (!TV.DEV) return;
+        var diagnosing = TV.TIZEN && !!TV.pref("t5debug");
+        var changed = diagnosing !== wasDiagnosing;
+        wasDiagnosing = diagnosing;
+        if (!TV.DEV && !diagnosing && !changed) return;
         // counted over the app's life: the list keeps its last 300 lines, its length stops moving
         var fresh = (TV.logTotal || 0) - sent, lines = fresh > 0 ? TV.logs.slice(-Math.min(fresh, TV.logs.length)) : [];
         sent = TV.logTotal || 0;
-        if (lines.length) TV.helper.sendLog(lines, true);
+        if (lines.length || changed) TV.helper.sendLog(lines, TV.DEV, diagnosing);
     }, 3000);
 })(window);

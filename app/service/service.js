@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.1") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.2") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,13 +121,13 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.8.1";
+var PORT = 8765, VERSION = "3.8.2";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
 var session = null;           // { token, at }
 var pending = [];             // what the phone sent, waiting for the app
-var logs = [], devLog = false;
+var logs = [], devLog = false, diagnosticsLog = false;
 var seenOrigins = {};
 var epgCache = {};            // url -> { at, idx: { id: compact programmes (guidePack) }, names: { id: name }, icons, fd: the plots' file }
 var server = null, idle = null;
@@ -7117,7 +7117,18 @@ function handler(req, res) {
     }
     if (path === "/log" && req.method === "POST") {
         readBody(req, 200000, function (body) {
-            try { var b = JSON.parse(body); devLog = !!b.dev; (b.lines || []).forEach(function (l) { logs.push(String(l)); }); while (logs.length > 500) logs.shift(); } catch (e) {}
+            try {
+                var b = JSON.parse(body);
+                devLog = !!b.dev;
+                if (local) {
+                    if (diagnosticsLog && !b.diagnostics && !devLog) logs.length = 0;
+                    diagnosticsLog = !!b.diagnostics;
+                }
+                if (devLog || diagnosticsLog) {
+                    (b.lines || []).forEach(function (l) { logs.push(String(l)); });
+                    while (logs.length > 500) logs.shift();
+                }
+            } catch (e) {}
             send(res, 200, { ok: 1 });
         });
         return;
@@ -7130,6 +7141,9 @@ function devHandler(req, res) {
     var path = (req.url || "/").split("?")[0];
     // the page's own origin gets the CORS answer here too (a page served by the PC: iPhone APLiOS.devPage)
     if (req.headers.origin && originOk(req)) res._origin = req.headers.origin;
+    if (path === "/hls-debug" && req.method === "GET" && diagnosticsLog && originOk(req)) {
+        send(res, 200, logs.map(redact).join("\n") + "\n", "text/plain; charset=utf-8"); return true;
+    }
     if (path === "/dev/log" && devLog) { send(res, 200, logs.map(redact).join("\n"), "text/plain; charset=utf-8"); return true; }
     // Test remote (development builds only): keys go to the app itself, not through the screen's input devices
     if (path === "/dev/key" && devLog && req.method === "POST") {

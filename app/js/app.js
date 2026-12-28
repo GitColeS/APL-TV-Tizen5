@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.8.1";
+    TV.VERSION = "3.8.2";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -545,7 +545,7 @@
         // a tab by its name, and the one the bar shows (js/glass.js: an iPhone's bar drawn by iOS)
         tapId: function (id) { var i = TABS.map(function (t) { return t.id; }).indexOf(id); return i >= 0 && !!tabEls[i] && TV.shell.tapTab(tabEls[i]); },
         barSel: function () { return barTab(current); },
-        lensGrab: lensGrab, lensMove: lensMove, lensDrop: lensDrop, barMini: barMini, supportNote: supportNote,
+        lensGrab: lensGrab, lensMove: lensMove, lensDrop: lensDrop, barMini: barMini,
         // (2.1) a phone's top: the switch Channels | Guide | Sports, and your picture (Settings)
         openTab: function (id) {
             if (TV.topNav() !== screen || TABS.map(function (t) { return t.id; }).indexOf(id) < 0) return false;
@@ -859,22 +859,6 @@
     /* (2.2.1) Now and then (one start after about 7 days of use), a word on what keeps APL TV going and the Supporter
        page as a code to scan. Only Close: on purpose, nothing switches it off. Never for a Supporter or Lifetime account,
        never on a kid's profile, during the first setup, over a picture or over another question (it waits, then gives up). */
-    var usedAt = 0;
-    ["pointerdown", "pointermove", "touchmove", "wheel", "keydown"].forEach(function (k) { document.addEventListener(k, function () { usedAt = Date.now(); }, true); });
-    function supportNote(tries) {
-        tries = tries || 0;
-        if (!TV.DONATE || !TV.qr || (TV.supporter && TV.supporter()) || (TV.profiles && TV.profiles.isKid && TV.profiles.isKid())) return;
-        if (TV.pref("setupDone") !== 1 || !D.sources().length) return;
-        var st = TV.load("supportNote", null) || { day: "", days: 0 }, today = new Date().toDateString();
-        if (st.day !== today) { st.day = today; st.days = (st.days || 0) + 1; TV.save("supportNote", st); }
-        if (st.days < 7) return;
-        if (busy() || TV.topNav() !== screen || TV.$("alert").classList.contains("is-open")) { if (tries < 30) setTimeout(function () { supportNote(tries + 1); }, 60000); return; }
-        // (3.7.1) never under the finger or between two presses: it came up in the middle of a scroll
-        if (Date.now() - usedAt < 6000) { setTimeout(function () { supportNote(tries); }, 3000); return; }
-        st.days = 0; TV.save("supportNote", st);
-        TV.log("support note shown");
-        dropIfBusy(TV.supportCard());
-    }
     function dropIfBusy(close) {
         var root = TV.$("alert"), box = root.firstChild, slow = Date.now() + 30000;
         // for as long as it is open (a channel started 36 s later stayed under it on a Samsung M8), slower after 30 s
@@ -1077,7 +1061,6 @@
             TV.heap("catalog loaded");
             setTimeout(function () { TV.epg.loadAll(); }, 1500);
             setTimeout(warnExpiry, 20000);
-            setTimeout(supportNote, 45000);
         }, function (e) {
             TV.log("start failed: " + e.message);
             global.TV_BOOT_OK = true;

@@ -728,6 +728,7 @@
                 desc: TV.TIZEN ? T("Runs the version installed with APL Launcher Setup again, until the next update.") : T("Runs the installed version again, until the next update."), run: function () { TV.updater.reset(); } });
         }
         rows.push({ section: T("About") });
+        if (TV.TIZEN) rows.push(toggleRow(T("Tizen 5 Diagnostics"), "t5debug", T("Share recent app logs on your home network.")));
         rows.push({ label: T("Refresh All Playlists"), icon: "refresh", run: function () { refreshAll(); } });
         // js/crash.js: after a stop without warning, a report for the developer
         var CRASH = [["ask", T("Ask")], ["always", T("Always Send")], ["never", T("Never")]];
@@ -737,17 +738,6 @@
         if (TV.crash) rows.push({ label: T("Send a Report"), acc: "chevron",
             desc: T("Something doesn't work? Right after the problem, send the developer what APL TV did: the last lines of its log, your TV's model and the app's version, with a code to give on GitHub."),
             run: function () { TV.crash.manual(); } });
-        // (2.2.1) the Supporter page on aplsuite.com (was Ko-fi)
-        var fan = !!(TV.supporter && TV.supporter());
-        // (2.4) a phone or a computer: no code to scan with itself, the page opens in its browser (js/ui.js TV.openSite)
-        if (TV.DONATE && TV.TOUCH) rows.push({ label: T("Support APL TV"), acc: "chevron", icon: "star",
-            desc: fan ? T("You're a Supporter: thank you! The Supporter page on aplsuite.com is where you manage it.")
-                      : T("APL TV is free and made by one person. Becoming a Supporter keeps its servers running and new versions coming: the Supporter page is on aplsuite.com."),
-            run: function () { if (!(TV.openSite && TV.openSite(TV.DONATE))) TV.toast(TV.DONATE.replace(/^https?:\/\//, "")); } });
-        else if (TV.DONATE) rows.push({ label: T("Support APL TV"), acc: "chevron", icon: "star",
-            desc: fan ? T("You're a Supporter: thank you! OK shows the Supporter page, to manage it from your phone.")
-                      : T("APL TV is free and made by one person. Becoming a Supporter keeps its servers running and new versions coming: OK shows a code to scan with your phone."),
-            run: function () { TV.supportCard(); } });
         rows.push({ label: "APL TV", value: T("Version {v}", { v: TV.VERSION }) + (TV.updater && TV.updater.runsBeta() ? " " + T("Beta") : "") + (TV.ANDROID ? (phoneLook() ? "\n" : " · ") + T("Package {v}", { v: apkVersion() || T("older than 1.0.15") }) : ""), two: true,   // (3.4) a phone: on two lines, the package's number was cut
                     desc: T("Created by Knikt (Gero Corp.)") + "\n" + T("A player for your own playlists. APL TV comes with no channels.") });
         // (2.5.8) asked by the TV stores: the policy reached from the app itself
@@ -1176,17 +1166,6 @@
                 desc: T("One account for all your screens: TVs, phone, tablet, computer. Encrypted on your screen before it leaves: nobody else can read it, not even APL TV.") };
         }
         rows.push({ label: T("E-mail"), value: A.email() });
-        // (2.0) Supporter: the plan of the account (js/account.js), asked again with OK
-        var pl = A.plan();
-        rows.push({ label: T("Supporter"), icon: "star", acc: pl.plan === "free" ? "chevron" : undefined,
-            value: pl.plan === "lifetime" ? T("Lifetime") : pl.plan === "supporter" ? T("Until {d}", { d: new Date(pl.until).toLocaleDateString(TV.locale) }) : T("Not Yet"),
-            desc: pl.plan === "free" ? T("The Showtime curtain, your own channels, Family Mode, the passport, the video store and more. What is free stays free.")
-                : T("Thank you! Everything is on, on every screen of this account. OK: check again."),
-            run: function () {
-                if (pl.plan === "free") { TV.becomeSupporter("", function () { redraw(); }); return; }
-                busyToast(T("Checking…"));
-                A.refreshPlan(true).then(function () { TV.toast(T("Checked")); redraw(); }, function (e) { TV.toast(A.why(e), true); });
-            } });
         rows.push({ label: T("Sync Now"), value: syncedLabel(), icon: "refresh", desc: A.lastError() || T("Your screens sync by themselves: as soon as a video stops and when APL TV opens. Stop on the TV, go on on your phone."),
             run: function () { busyToast(T("Syncing…")); A.syncNow().then(function () { TV.toast(T("Synced")); redraw(); }, function (e) { TV.toast(A.why(e), true); redraw(); }); } });
         // (2.1.1) your playlists and accounts on your other screens too, when you ask (js/account.js syncs)

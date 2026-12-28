@@ -1459,52 +1459,8 @@
         return TV.alert({ title: "", cls: "is-give" + (here ? " is-here" : ""), soft: true, node: node, buttons: buttons });
     };
     // what it adds, by the names these things have in the app; the ones this screen cannot do are left out
-    function supports() {
-        return [["film", T("Showtime")], ["grid", T("Video Store"), !TV.store3d], ["tv", T("Your Channels"), !TV.own], ["thumbUp", T("Choose Together")], ["mic", T("Talk While You Watch")], ["phone", T("Subtitles on Your Phone")],
-                ["findline", T("Find the Scene")], ["person", T("Who Is That?")], ["ask", T("Ask APL TV")], ["words", T("Learn with Your Series")], ["bell", T("Stadium Mode")], ["matchview", T("Match View"), !TV.matchview], ["radio", T("Radio Commentary"), TV.NO_HELPER], ["cup", "Couch Cup"],
-                ["globe", T("Cinema Passport")], ["moon", T("Family Mode")], ["ticket", T("Lobby Poster")], ["quality", T("Sharper Picture"), !TV.sharper], ["friends", T("Six Profiles, Kids Profiles")], ["starLine", T("Map of Episode Ratings")], ["cc", T("Automatic Subtitle Timing")], ["speaker", T("Theme Music"), !TV.themeMusic || TV.PHONE], ["star", T("3D Themes"), !(TV.worlds && TV.worlds.can)]
-        ].filter(function (x) { return !x[2]; });
-    }
-    // the six shown first (those this screen has, then the next ones of the list)
-    var FIRST = ["star", "film", "bell", "mic", "friends", "ask"];
-    function few(all) { return FIRST.map(function (k) { return all.filter(function (x) { return x[0] === k; })[0]; }).filter(Boolean).concat(all.filter(function (x) { return FIRST.indexOf(x[0]) < 0; })).slice(0, 6); }
     TV.becomeSupporter = function (what, after) {
-        var A = TV.account, inn = !!(A && A.signedIn()), here = TV.DESKTOP || TV.TOUCH;
-        /* a store's package (Google Play, Amazon, the App Store): what it is, and that an account which has it turns it on
-           here. No price, no address: the stores forbid sending people to buy elsewhere */
-        if (TV.STORE) {
-            TV.alert({ title: T("Supporter"), message: (what ? T("{what} comes with Supporter.", { what: what }) + "\n\n" : "") + T("Signed in with an APL TV account that has Supporter, it turns on here by itself."),
-                buttons: [inn ? { label: T("Check Again"), run: function () { A.refreshPlan(true).then(function (p) { TV.toast(p.plan === "free" ? T("This account is not a Supporter yet.") : T("Thank you! Supporter is on.")); if (after) after(); }, function (e) { TV.toast(A.why(e), true); if (after) after(); }); } }
-                              : { label: T("Sign In"), run: function () { if (TV.setup && TV.setup.account) TV.setup.account(); else if (after) after(); } },
-                          { label: T("Later"), run: function () { if (after) after(); } }], onCancel: function () { if (after) after(); } });
-            return;
-        }
-        /* (3.0) few words: six of the things it adds, the prices in large, the code to scan. The whole list is one press away */
-        var all = supports(), node = el("div", "supn", "<div class='supn__l is-few'>" + few(all).map(line).join("") + "</div>"), side = el("div", "supn__r");
-        function line(x) { return "<span>" + TV.icon(x[0], 30) + "<b>" + esc(x[1]) + "</b></span>"; }
-        function price(n, l) { return "<span><b dir='ltr'>" + esc(String(n).replace(/[\u200e\u200f]/g, "")) + "</b><i>" + esc(l) + "</i></span>"; }
-        if (!here) side.appendChild(TV.qr.canvas(supportLink(), 176));
-        side.appendChild(el("div", "supn__t", "<div class='supn__p'>" + (yuan() ? price("¥100", T("a year")) + price("¥200", T("for life")) : price(usd(2.49), T("a month")) + price(usd(14.99), T("a year")) + price(usd(29.99), T("for life"))) + "</div>" + (yuan() ? cnPay() : "") + "<p class='is-soft'>" +
-            esc(SUPPORT_URL.replace(/^https:\/\//, "")) + (yuan() ? "" : " <span class='dot'></span> " + esc(T("VAT not included"))) + "</p>" + (inn ? "<p class='is-soft'>" + esc(T("Sign in there with {email}.", { email: A.email() })) + "</p>" : "")));
-        node.appendChild(side);
-        var msg = what ? T("{what} comes with Supporter.", { what: what }) : T("APL TV stays free. Supporter adds more.");
-        function back() { if (after) after(); }
-        var buttons = [];
-        if (inn) buttons.push({ label: T("Check Again"), run: function () {
-            TV.toast(T("Checking…"));
-            A.refreshPlan(true).then(function (p) {
-                TV.toast(p.plan === "free" ? T("This account is not a Supporter yet.") : T("Thank you! Supporter is on."));
-                back();
-            }, function (e) { TV.toast(A.why(e), true); back(); });
-        } });
-        else buttons.push({ label: T("Sign In"), run: function () { if (TV.setup && TV.setup.account) TV.setup.account(); else back(); } });
-        if (here) buttons.push({ label: T("Open the Site"), run: function () { if (!openSite(supportLink())) TV.toast(SUPPORT_URL.replace(/^https:\/\//, "")); back(); } });
-        function again() { TV.becomeSupporter(what, after); }
-        if (all.length > 6) buttons.push({ label: T("See Everything"), run: function () {
-            TV.alert({ title: T("Supporter"), cls: "is-sup", node: el("div", "supn", "<div class='supn__l'>" + all.map(line).join("") + "</div>"), buttons: [{ label: T("Back"), run: again }], onCancel: again });
-        } });
-        buttons.push({ label: T("Later"), run: back });
-        TV.alert({ title: T("Become a Supporter"), cls: "is-sup", message: msg, node: node, buttons: buttons, onCancel: back });
+        if (after) after();
     };
     // a kids profile's ages, each one asking for Supporter when it isn't on (Off always works)
     TV.kidChoices = function (cur, set, back) {

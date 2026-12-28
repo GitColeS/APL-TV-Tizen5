@@ -1023,6 +1023,7 @@
         row(T("Picture"), s.w ? s.w + " × " + s.h + (fps ? " · " + T("{n} fps", { n: fps }) : "") : "");
         row(T("Video Format"), [codecName(s.vcodec), s.hdr || ""].filter(Boolean).join(" · "));
         row(T("Video Bitrate"), +s.vbitrate > 0 ? mbps(s.vbitrate) : "");
+        if (!(+s.vbitrate > 0) && s.streamRate > 0) row(T("Stream Bitrate"), mbps(s.streamRate));
         row(T("Sound"), [codecName(s.acodec), chName(s.channels), +s.rate ? (s.rate >= 1000 ? Math.round(s.rate / 100) / 10 : s.rate) + " kHz" : "", +s.abitrate > 0 ? mbps(s.abitrate) : ""].filter(Boolean).join(" · "));
         // (3.4, #152) Android (SoundLevel.java): no sound in the room, is it the stream or what comes after?
         row(T("Sound Level"), s.level === undefined ? "" : s.level < -900 ? T("Silent: this stream sends no sound") : s.level + " dB");
@@ -2622,6 +2623,10 @@
         pipEl.querySelector(".pip__state").innerHTML = st === "PAUSED" ? TV.icon("pause", 54) : "";
         pipEl.classList.toggle("is-paused", st === "PAUSED");
     }
+    function placePip() {
+        TV.player.setRect(PIP);
+        if (TV.TIZEN) TV.player.hold(PIP);
+    }
     function pipStart() {
         if (!pipCan()) return;
         if (TV.matchview) TV.matchview.left();
@@ -2637,7 +2642,7 @@
         document.body.classList.add("has-pip");
         pipHole(true);
         pipFrame(true);
-        TV.player.setRect(PIP);
+        placePip();
         TV.popNav(screen);                                // the page under the player has the remote again
         if (TV.shell && TV.shell.pipChanged) TV.shell.pipChanged();
         TV.log("pip: " + (mode === "vod" ? "movie" : "channel") + " in the corner");
@@ -2645,6 +2650,10 @@
     // the corner's look goes (the player itself stays as it is: full screen again, or closed by finish)
     function pipOff() {
         pip = false;
+        if (TV.TIZEN) {
+            TV.player.setRect(TV.player.FULL);
+            TV.player.hold(null);
+        }
         clearTimeout(pipShown);
         if (root) root.classList.remove("is-pip");
         document.body.classList.remove("has-pip");
@@ -2696,7 +2705,7 @@
     function cornerOnBack() { return TV.pref("backToCorner") === true && pipCan(); }
     // a computer's window made bigger or smaller: the corner follows its new bottom right
     global.addEventListener("resize", function () {
-        if (pip) setTimeout(function () { if (!pip) return; pipRect(); pipHole(true); pipFrame(true); TV.player.setRect(PIP); }, 80);
+        if (pip) setTimeout(function () { if (!pip) return; pipRect(); pipHole(true); pipFrame(true); placePip(); }, 80);
         // a phone turned sideways for the film: the bar's width is measured again (the dot stayed at a third of it,
         // measured on the upright page before the turn); again once the new layout has settled
         if (vb) { vb.w = 0; setTimeout(function () { if (vb) { vb.w = 0; drawVod(); } }, 300); }

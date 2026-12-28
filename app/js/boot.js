@@ -24,6 +24,7 @@
     var RAW = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/app/";
     var BETA = RAW;      // Both update choices stay on the preview branch in this package.
     var KEY = "apltv.bundle";
+    global.TV_UPDATE_RAW = RAW;      // The Samsung helper update check follows this branch too.
 
     function cmp(a, b) {
         a = String(a || "0").split("."); b = String(b || "0").split(".");
