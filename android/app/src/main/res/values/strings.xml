@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- (2.3) the phone widget before APL TV has sent its first lists (then the page's words, in the screen's language) -->
+    <string name="widget_empty">Open APL TV once: your channels and what you\'re watching show up here.</string>
+    <string name="widget_about">Your favorite channels with what\'s on now, and Continue Watching.</string>
+</resources>

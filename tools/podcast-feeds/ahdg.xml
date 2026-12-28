@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>A hombros de gigantes</title>
+    <link>https://www.rtve.es/play/audios/a-hombros-de-gigantes/</link>
+    <description>Programa de divulgación científica y actualidad con los hallazgos más recientes.</description>
+    <language>es</language>
+    <pubDate>Fri, 25 Dec 2026 18:20:20 GMT</pubDate>
+    <itunes:owner>
+      <itunes:email>show@example.com</itunes:email>
+      <itunes:name>RTVE</itunes:name>
+    </itunes:owner>
+    <itunes:image href="https://img.rtve.es/imagenes/a-hombros-de-gigantes/01756714534585.jpg"></itunes:image>
+    <itunes:category text="Science"></itunes:category>
+    <itunes:author>Radio 5</itunes:author>
+    <itunes:explicit>no</itunes:explicit>
+    <itunes:keywords></itunes:keywords>
+    <itunes:summary>Programa de divulgación científica y actualidad con los hallazgos más recientes.</itunes:summary>
+    <image>
+      <title>A hombros de gigantes</title>
+      <url>https://img.rtve.es/imagenes/a-hombros-de-gigantes/01756714534585.jpg</url>
+      <link>https://www.rtve.es/play/audios/a-hombros-de-gigantes/</link>
+    </image>
+    <item>
+      <title>A hombros de gigantes - La geología terrestre, la clave para descifrar la historia de otros mundos - 20/12/2026</title>
+      <link>https://www.rtve.es/play/audios/a-hombros-de-gigantes/hombros-gigantes-geologia-terrestre-clave-para-descifrar-historia-otros-mundos-20-12-2026/17364112/</link>
+      <description>&lt;p&gt;Los minerales, las rocas y los paisajes son aut&amp;eacute;nticos libros de historia natural que cuentan la evoluci&amp;oacute;n geol&amp;oacute;gica del planeta. Esa misma &amp;laquo;lectura&amp;raquo; resulta esencial para explorar otros mundos.</description>
+      <enclosure url="https://ztnr.rtve.es/ztnr/17364112.mp3" length="95904149" type="audio/mpeg"></enclosure>
+      <category>Radio/Programas de RNE/Ciencia y Tecnología/A hombros de gigantes</category>
+      <category>Noticias/Ciencia y tecnología</category>
+      <category>/iRTVE/Temáticas/Espacio</category>
+      <category>/iRTVE/Temáticas/Geología</category>
+      <category>/iRTVE/Temáticas/Ciencia y futuro</category>
+      <pubDate>Sat, 19 Dec 2026 03:00:17 GMT</pubDate>
+      <guid>https://www.rtve.es/a/17364112/</guid>
+      <itunes:duration>00:49:56</itunes:duration>
+      <itunes:explicit>no</itunes:explicit>
+      <itunes:keywords>Radio, Programas de RNE, Ciencia y Tecnología, A hombros de gigantes</itunes:keywords>
+      <itunes:subtitle>La geología terrestre, la clave para descifrar la historia de otros mundos</itunes:subtitle>
+      <itunes:image href="https://img.rtve.es/imagenes/hombros-gigantes-geologia-terrestre-clave-para-descifrar-historia-otros-mundos-20-12-2026/01797509227260.jpg"></itunes:image>
+      <itunes:summary>Los minerales, las rocas y los paisajes son auténticos libros de historia natural que cuentan la evolución geológica del planeta. Esa misma «lectura» resulta esencial para explorar otros mundos. Los meteoritos son restos de la formación del Sistema Solar. Y</itunes:summary>
+    </item>
+    <item>
+      <title>Más cerca - Los premios Nobel detrás de un teléfono móvil - 16/12/2026</title>
+      <link>https://www.rtve.es/play/audios/a-hombros-de-gigantes/mas-cerca-premios-nobel-detras-telefono-movil-16-12-2026/17360089/</link>
+      <description>&lt;p&gt;Cuando miramos un tel&amp;eacute;fono m&amp;oacute;vil, solemos pensar en software, aplicaciones, inteligencia artificial o cobertura de red. Sin embargo, detr&amp;aacute;s de cada pantalla t&amp;aacute;ctil, de cada chip ultrarr&amp;aacute;pido y de</description>
+      <enclosure url="https://ztnr.rtve.es/ztnr/17360089.mp3" length="15975279" type="audio/mpeg"></enclosure>
+      <category>Radio/Programas de RNE/Ciencia y Tecnología/A hombros de gigantes</category>
+      <category>Noticias/Ciencia y tecnología</category>
+      <category>/iRTVE/Temáticas/Ingeniería</category>
+      <category>/iRTVE/Temáticas/Electrónica</category>
+      <category>/iRTVE/Temáticas/Ciencia y futuro</category>
+      <pubDate>Wed, 16 Dec 2026 11:17:32 GMT</pubDate>
+      <guid>https://www.rtve.es/a/17360089/</guid>
+      <itunes:duration>00:08:19</itunes:duration>
+      <itunes:explicit>no</itunes:explicit>
+      <itunes:keywords>Radio, Programas de RNE, Ciencia y Tecnología, A hombros de gigantes</itunes:keywords>
+      <itunes:subtitle>Los premios Nobel detrás de un teléfono móvil</itunes:subtitle>
+      <itunes:image href="https://img.rtve.es/imagenes/mas-cerca-premios-nobel-detras-telefono-movil-16-12-2026/01797419674975.jpg"></itunes:image>
+      <itunes:summary>Cuando miramos un teléfono móvil, solemos pensar en software, aplicaciones, inteligencia artificial o cobertura de red. Sin embargo, detrás de cada pantalla táctil, de cada chip ultrarrápido y de cada conexión inalámbrica hay décadas de investigación en</itunes:summary>
+    </item>
+  </channel>
+</rss>

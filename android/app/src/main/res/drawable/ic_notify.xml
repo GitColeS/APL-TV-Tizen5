@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- (2.4.3) the small icon of APL TV's notifications (Notify.java): its logo's arrow, white on nothing, as Android wants -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M4.53,3.20 L9.52,6.00 L4.53,6.00z M4.53,6.89 L11.09,6.89 L16.13,9.72 L4.53,9.72z M4.53,10.58 L17.64,10.58 L20.17,12.00 L17.64,13.42 L4.53,13.42z M4.53,14.28 L16.13,14.28 L11.09,17.11 L4.53,17.11z M4.53,18.00 L9.52,18.00 L4.53,20.80z" />
+</vector>

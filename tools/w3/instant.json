@@ -1,0 +1,24 @@
+{
+ "Opening Cards": {
+  "ar": "بطاقات تنفتح",
+  "de": "Aufklappende Karten",
+  "es": "Tarjetas que se abren",
+  "fr": "Cartes qui s'ouvrent",
+  "it": "Schede che si aprono",
+  "pl": "Rozwijane karty",
+  "pt": "Cartões que se abrem",
+  "tr": "Açılan Kartlar",
+  "zh": "展开卡片"
+ },
+ "A poster you stay on opens into a wide picture and plays its trailer.": {
+  "ar": "الملصق الذي تتوقف عنده ينفتح إلى صورة عريضة ويعرض إعلانه الترويجي.",
+  "de": "Ein Poster, auf dem du bleibst, klappt zu einem breiten Bild auf und spielt seinen Trailer.",
+  "es": "El póster en el que te detienes se abre en una imagen ancha y reproduce su tráiler.",
+  "fr": "L'affiche sur laquelle tu restes s'ouvre en grande image et lance sa bande-annonce.",
+  "it": "La locandina su cui ti fermi si apre in un'immagine larga e riproduce il suo trailer.",
+  "pl": "Plakat, na którym się zatrzymasz, rozwija się w szeroki obraz i odtwarza zwiastun.",
+  "pt": "O cartaz em que você para se abre em uma imagem larga e mostra o trailer.",
+  "tr": "Üzerinde durduğun afiş geniş bir resme açılır ve fragmanını oynatır.",
+  "zh": "停留在某张海报上时，它会展开成宽幅图片并播放预告片。"
+ }
+}

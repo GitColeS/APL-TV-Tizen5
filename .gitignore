@@ -20,7 +20,10 @@ android/build/
 android/app/build/
 android/app/src/main/assets/
 android/app/src/main/res/mipmap-*/
+android/app/src/main/res/drawable-*dpi/
 android/app/src/main/res/drawable/banner.png
 *.apk
 *.jks
 *.keystore
+tools/guides/out/
+__pycache__/

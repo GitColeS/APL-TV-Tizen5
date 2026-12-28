@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xml-stylesheet href="https://rss.buzzsprout.com/styles.xsl" type="text/xsl"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:psc="http://podlove.org/simple-chapters" xmlns:atom="http://www.w3.org/2005/Atom">
+<script xmlns="http://www.w3.org/1999/xhtml" src="https://www.buzzsprout.com/vendor/xslt-polyfill/xslt-polyfill-1.0.33.min.js" charset="utf-8"></script>
+<channel>
+  <atom:link href="https://rss.buzzsprout.com/231452.rss" rel="self" type="application/rss+xml" />
+  <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" xmlns="http://www.w3.org/2005/Atom" />
+  <title>Buzzcast</title>
+
+  <lastBuildDate>Fri, 25 Dec 2026 08:00:02 -0500</lastBuildDate>
+  <link>https://buzzcast.buzzsprout.com/</link>
+  <language>en-us</language>
+  <copyright>© 2026 Buzzsprout</copyright>
+  <podcast:locked>yes</podcast:locked>
+    <podcast:guid>29cdca4a-32d8-56ba-b48b-09a011c5daa9</podcast:guid>
+<podcast:podroll>
+    <podcast:remoteItem feedGuid="7f070883-c06a-5a63-94bd-a12f168f0576" feedUrl="https://feeds.buzzsprout.com/2208836.rss" />
+    <podcast:remoteItem feedGuid="c562cd80-014a-5f04-a6a0-6c76a00f208d" feedUrl="https://feeds.buzzsprout.com/2366845.rss" />
+    <podcast:remoteItem feedGuid="396d9ae0-da7e-5557-b894-b606231fa3ea" feedUrl="https://feeds.buzzsprout.com/1538779.rss" />
+    <podcast:remoteItem feedGuid="917393e3-1b1e-5cef-ace4-edaa54e1f810" feedUrl="http://mp3s.nashownotes.com/pc20rss.xml" />
+    <podcast:remoteItem feedGuid="b3a4c44f-73cf-5d38-82b8-e4475190fd97" feedUrl="https://feeds.buzzsprout.com/328919.rss" />
+    <podcast:remoteItem feedGuid="7d1a25c1-c5d2-540b-95eb-ba83ec2521de" feedUrl="https://feeds.buzzsprout.com/1.rss" />
+    <podcast:remoteItem feedGuid="e4b357cd-e380-5b7a-bab7-02ca01f3b12c" feedUrl="https://feeds.buzzsprout.com/328913.rss" />
+    <podcast:remoteItem feedGuid="9b024349-ccf0-5f69-a609-6b82873eab3c" feedUrl="https://podnews.net/rss" />
+    <podcast:remoteItem feedGuid="01c8728f-c3dc-57d2-a47a-a57bc9ea4b2b" feedUrl="https://rss.buzzsprout.com/406843.rss" />
+    <podcast:remoteItem feedGuid="9a1acca3-3dca-5dbc-9bcd-a01ba68dd799" feedUrl="https://rss.buzzsprout.com/367916.rss" />
+    <podcast:remoteItem feedGuid="82a28382-782b-5198-91aa-52557919e294" feedUrl="https://feeds.buzzsprout.com/186317.rss" />
+  </podcast:podroll>
+  <itunes:author>Buzzsprout</itunes:author>
+  <itunes:type>episodic</itunes:type>
+  <itunes:explicit>false</itunes:explicit>
+  <description><![CDATA[<p>Buzzcast helps podcasters stay informed, inspired, and excited to keep podcasting.<br><br>Each week, Jordan, Kevin, and Alban break down the podcasting news, trends, tools, and creator debates that actually matter. We share what we’re seeing at Buzzsprout,]]></description>
+  <generator>Buzzsprout (https://www.buzzsprout.com)</generator>
+  <itunes:keywords>podcasting, how to podcast, podcast strategies, podcast tutorial</itunes:keywords>
+  <itunes:owner>
+    <itunes:name>Buzzsprout</itunes:name>
+  </itunes:owner>
+  <image>
+     <url>https://storage.buzzsprout.com/a7454kuyoenv8ca8n86kbvgam73u?.jpg</url>
+     <title>Buzzcast</title>
+     <link>https://buzzcast.buzzsprout.com/</link>
+  </image>
+  <itunes:image href="https://storage.buzzsprout.com/a7454kuyoenv8ca8n86kbvgam73u?.jpg" />
+  <itunes:category text="News">
+    <itunes:category text="Tech News" />
+  </itunes:category>
+  <itunes:category text="Technology" />
+  <itunes:category text="Business">
+    <itunes:category text="Marketing" />
+  </itunes:category>
+  <podcast:person role="host" href="https://twitter.com/albanbrooke" img="https://storage.buzzsprout.com/u74fhxi1dftpajwx0t4kfebsgw5e">Alban Brooke</podcast:person>
+  <podcast:person role="host" href="https://twitter.com/JordanPods" img="https://storage.buzzsprout.com/nogzlp48m9zqmg2szsh5e8g7khfy">Jordan Blair</podcast:person>
+  <podcast:person role="host" href="https://twitter.com/kfinn" img="https://storage.buzzsprout.com/78wda3dz42dmegt8m8g31hcpm671">Kevin Finn</podcast:person>
+  <item>
+    <itunes:title>How To Get A Job In Podcasting</itunes:title>
+    <title>How To Get A Job In Podcasting</title>
+    <itunes:summary><![CDATA[ If you've ever wanted to work in the podcast industry, your podcast can be your résumé. A few episodes give you something concrete to show an employer or a client and help you figure out which parts of podcasting you’d like to do for a living. In this]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>If you&apos;ve ever wanted to work in the podcast industry, your podcast can be your résumé. A few episodes give you something concrete to show an employer or a client and]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>If you&apos;ve ever wanted to work in the podcast industry, your podcast can be your résumé. A few episodes give you something concrete to show an employer or a client and]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20291256-how-to-get-a-job-in-podcasting.mp3" length="8858074" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/677mr3fjwdd71ntzvpkmj8udxyll" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20291256.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20291256</guid>
+    <pubDate>Fri, 25 Dec 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20291256/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20291256/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20291256/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20291256/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20291256/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="How to Get a Job in Podcasting" />
+  <psc:chapter start="1:00" title="What Podcast Producers Do" />
+  <psc:chapter start="1:14" title="Freelancing and Editorial Work" />
+  <psc:chapter start="2:33" title="Marketing, Industry Jobs, and Pitching Local Businesses" />
+  <psc:chapter start="5:00" title="Use Your Podcast as a Portfolio" />
+  <psc:chapter start="5:49" title="Make a Sample Episode Before You Have a Client" />
+  <psc:chapter start="7:00" title="What Buzzsprout Looks For When Hiring" />
+  <psc:chapter start="8:15" title="Meet People at Conferences and Online" />
+  <psc:chapter start="10:22" title="Where to Find Podcast Job Listings" />
+  <psc:chapter start="11:53" title="Fan Mail: Did Your Podcast Lead to a Job?" />
+</psc:chapters>
+    <itunes:duration>734</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>260</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+    <item>
+    <itunes:title>5 Ways To Celebrate Your Year In Podcasting</itunes:title>
+    <title>5 Ways To Celebrate Your Year In Podcasting</title>
+    <itunes:summary><![CDATA[ You can turn your podcast's year in review into an opportunity to engage listeners, celebrate milestones, and build a stronger community, regardless of your audience size. Inspired by Buzzsprout's 2026 Podcast Playback, we're sharing creative ways to bring]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>You can turn your podcast&apos;s year in review into an opportunity to engage listeners, celebrate milestones, and build a stronger community, regardless of your audience]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>You can turn your podcast&apos;s year in review into an opportunity to engage listeners, celebrate milestones, and build a stronger community, regardless of your audience]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20284750-5-ways-to-celebrate-your-year-in-podcasting.mp3" length="32292790" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/kodn6jvow05b0ugm7pdjtpuz6nlg" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20284750.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20284750</guid>
+    <pubDate>Fri, 18 Dec 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20284750/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="A Little Year-In-Review Trivia" />
+  <psc:chapter start="4:34" title="What’s new in Buzzsprout’s 2026 Podcast Playback?" />
+  <psc:chapter start="7:57" title="Why we love sharing a year in review" />
+  <psc:chapter start="11:27" title="How we designed this year’s Playback cards" />
+  <psc:chapter start="14:35" title="What your back catalog tells you about your show" />
+  <psc:chapter start="16:09" title="Giveaway — use #BuzzsproutPlayback by Dec. 27 at 9 a.m. EST" />
+  <psc:chapter start="16:52" title="Connecting with listeners all over the world" />
+  <psc:chapter start="21:06" title="Give new listeners a place to start" />
+  <psc:chapter start="23:45" title="Turn your top five episodes into trivia" />
+  <psc:chapter start="24:53" title="The Buzzcast Fan Mail Awards" />
+  <psc:chapter start="29:29" title="Behind-the-scenes stories your biggest fans will love" />
+  <psc:chapter start="34:45" title="Fan Mail" />
+  <psc:chapter start="36:06" title="Can you swap ads in a video podcast?" />
+  <psc:chapter start="37:30" title="Why do podcast ads sound so loud?" />
+  <psc:chapter start="39:02" title="Post Show: Hyp-NO-sis" />
+</psc:chapters>
+    <itunes:duration>2686</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>259</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+  </channel>
+</rss>

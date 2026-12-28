@@ -87,6 +87,32 @@
     TV.later = function (fn) { laterQ.push(fn); laterKick(); };
 
     var lifted = [], liftGen = 0, liftDrop = null, LIFT_MAX = 24;
+    /* A focused button grows by 8 %, but never more than the space it really has: half of the gap to its nearest neighbour,
+       beside it or above and below it (2.5: that gap is measured. (2.4.3) took it for granted at 24 px, and on a phone,
+       where buttons sit closer, "Season 1: 0 of 3 downloaded" covered the end of "Play S1 E1"). A wide one grows by
+       11 px on each side at most (css: scale(var(--grow, 1.08))). Measured again when its text or its row changes */
+    var GROWS = /(^| )(btn|chip|tab|pv__tab|alert__btn|osd__btn|menu__item|fban__btn|rpanel__m)( |$)/;
+    TV.grow = function (e) {
+        if (!e || !e.style || !e.classList || !GROWS.test(e.className)) return;
+        var up = e.parentNode, w = e.offsetWidth, h = e.offsetHeight;
+        if (!up || !w || !h) return;
+        var n = (e.textContent || "").length + "." + w + "." + up.children.length + "." + up.offsetWidth;
+        if (e._growN === n) return;
+        e._growN = n;
+        var x = e.offsetLeft, y = e.offsetTop, sideX = 11, sideY = 8, l = up.children, me = -1, i;
+        for (i = 0; i < l.length; i++) if (l[i] === e) { me = i; break; }
+        // a long row: the ones around it are enough
+        for (i = Math.max(0, me - 12); i < Math.min(l.length, me + 13); i++) {
+            var o = l[i];
+            if (o === e || !o.offsetWidth || o.offsetParent !== e.offsetParent) continue;
+            var ox = o.offsetLeft, oy = o.offsetTop, ow = o.offsetWidth, oh = o.offsetHeight;
+            var dx = ox >= x ? ox - x - w : x - ox - ow, dy = oy >= y ? oy - y - h : y - oy - oh;
+            if (dy < 0 && dx >= 0) sideX = Math.min(sideX, dx / 2 - 0.5);
+            else if (dx < 0 && dy >= 0) sideY = Math.min(sideY, dy / 2 - 0.5);
+        }
+        var g = Math.max(1, Math.min(1.08, 1 + 2 * Math.max(0, sideX) / w, 1 + 2 * Math.max(0, sideY) / h));
+        if (g < 1.0799) e.style.setProperty("--grow", g.toFixed(4)); else e.style.removeProperty("--grow");
+    };
     TV.lift = function () {
         liftGen++;
         for (var i = 0; i < arguments.length; i++) {
@@ -175,10 +201,13 @@
         var ae = document.activeElement;
         if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return;   // typing: the field has the keys
         var code = e.keyCode;
+        // Arabic: Left goes forward, Right goes back (js/rtl.js)
+        if ((code === KEY.LEFT || code === KEY.RIGHT) && TV.mirrored && TV.mirrored()) code = code === KEY.LEFT ? KEY.RIGHT : KEY.LEFT;
         if (code !== KEY.ENTER && !counts(e)) { e.preventDefault(); return; }
-        TV.keyAt = Date.now();
+        TV.keyAt = Date.now(); TV.keyCode = code;       // (2.5) the last key: js/core.js blackbox
         if (code === KEY.ENTER && swallowEnter) {
-            if (Date.now() - swallowEnter < 450) { swallowEnter = Date.now(); e.preventDefault(); return; }
+            // (3.4) a new click or tap (js/touch.js) is no rest of the Enter that closed a text: the next line, clicked at once, opened nothing
+            if (!(e._aplTouch && !e.repeat) && Date.now() - swallowEnter < 450) { swallowEnter = Date.now(); e.preventDefault(); return; }
             swallowEnter = 0;
         }
         if (TV.onAnyKey) TV.onAnyKey(e);
@@ -187,6 +216,9 @@
         if (!s) return;
         e.preventDefault();
         if (code === KEY.ENTER) {
+            // (2.4) the repeats of an OK whose press a menu took (and closed it): nothing for the page now on top. OK held
+            // on a category of Live TV's list picked it, then its first channel played full screen.
+            if (e.repeat && !hold) return;
             if (s.longOk && (!s.canHold || s.canHold())) { holdStart(s); return; }
             if (!e.repeat) { TV.sound.select(); pressed(); okShort(s); }
             return;
@@ -245,16 +277,19 @@
         if (prev) prev.classList.remove("is-focused");
         this.index = i;
         TV.lift(this.tiles[i]);
+        TV.grow(this.tiles[i]);
         this.tiles[i].classList.add("is-focused");
         this.onFocus(i, this.tiles[i]);
     };
     Nav.prototype.blur = function () { var c = this.current(); if (c) c.classList.remove("is-focused"); };
-    Nav.prototype.refocus = function () { var c = this.current(); if (c) { c.classList.add("is-focused"); this.onFocus(this.index, c); } };
+    Nav.prototype.refocus = function () { var c = this.current(); if (c) { TV.grow(c); c.classList.add("is-focused"); this.onFocus(this.index, c); } };
     function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
     function gap(p, a, b) { return p < a ? a - p : (p > b ? p - b : 0); }
     Nav.prototype.neighbour = function (dir) {
         var from = this.current();
         if (!from) return -1;
+        // the places are the screen's own: forward is toward its left in Arabic
+        if ((dir === "left" || dir === "right") && TV.mirrored && TV.mirrored()) dir = dir === "left" ? "right" : "left";
         var a = box(from), best = -1, bestScore = Infinity;
         for (var i = 0; i < this.tiles.length; i++) {
             if (i === this.index) continue;
@@ -266,7 +301,9 @@
                 case "down":  ok = dy > 4;  primary = dy;  cross = gap(a.x, c.l, c.r) * this.cross + Math.abs(dx) * 0.3; break;
             }
             if (!ok) continue;
-            var score = primary + cross;
+            /* (2.1.3) to the side, a button on the same line first: buttons on two lines (a title's page on a phone),
+               Right from Play went down to Trailer, just below and a little to the right, before Versions beside it */
+            var score = primary + cross + ((dir === "left" || dir === "right") && gap(a.y, c.t, c.b) > 0 ? 100000 : 0);
             if (score < bestScore) { bestScore = score; best = i; }
         }
         return best;
@@ -290,8 +327,11 @@
     };
     TV.Nav = Nav;
 
-    // Mouse (PC preview): click = focus + OK on a Nav's tile
+    // Mouse (PC preview): click = focus + OK on a Nav's tile. Not where js/touch.js answers the finger and the mouse
+    // (phones, tablets, computers): the click the browser adds after a tap came on what was under the finger AFTER the
+    // tap, and chose a second time (a menu line that opens a menu: its line under the finger was chosen too)
     global.addEventListener("click", function (e) {
+        if (TV.TOUCH) return;
         var s = top();
         if (!s || !s.tiles) return;
         for (var el = e.target; el && el !== document; el = el.parentNode) {

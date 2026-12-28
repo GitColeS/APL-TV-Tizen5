@@ -1,4 +1,4 @@
-# Pull requests get the label of the TVs their files concern (.github/workflows/pr-labels.yml)
+# Pull requests get the label of the screens their files concern (.github/workflows/pr-labels.yml)
 samsung:
   - changed-files:
       - any-glob-to-any-file: ["app/config.xml", "app/service/**", "tools/make-package.sh", "tools/build.ps1"]
@@ -8,6 +8,18 @@ lg-webos:
 android-tv:
   - changed-files:
       - any-glob-to-any-file: ["android/**", "tools/make-android.py", "app/js/android.js"]
-all-tvs:
+android-phone:
+  - changed-files:
+      - any-glob-to-any-file: ["android/**", "tools/make-android.py", "app/js/android.js"]
+windows:
+  - changed-files:
+      - any-glob-to-any-file: ["desktop/**"]
+macos:
+  - changed-files:
+      - any-glob-to-any-file: ["desktop/**"]
+linux:
+  - changed-files:
+      - any-glob-to-any-file: ["desktop/**", "tools/make-appimage.sh", "tools/make-flatpak.sh", "packaging/flatpak/**"]
+all-screens:
   - changed-files:
       - any-glob-to-any-file: ["app/js/**", "app/css/**", "app/index.html"]

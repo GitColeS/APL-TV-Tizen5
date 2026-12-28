@@ -1,0 +1,24 @@
+{
+ "Your provider refuses the web version (error {code}). Many providers do: use the APL TV app on your TV, phone or computer. If it fails there too, check your subscription.": {
+  "fr": "Ton fournisseur refuse la version web (erreur {code}). Beaucoup le font : utilise l'appli APL TV sur ta TV, ton téléphone ou ton ordinateur. Si ça échoue là aussi, vérifie ton abonnement.",
+  "es": "Tu proveedor rechaza la versión web (error {code}). Muchos lo hacen: usa la app APL TV en tu TV, tu teléfono o tu ordenador. Si ahí también falla, revisa tu suscripción.",
+  "de": "Dein Anbieter lehnt die Webversion ab (Fehler {code}). Das tun viele: Nutze die APL TV App auf deinem Fernseher, Handy oder Computer. Klappt es dort auch nicht, prüfe dein Abo.",
+  "it": "Il tuo provider rifiuta la versione web (errore {code}). Molti lo fanno: usa l'app APL TV su TV, telefono o computer. Se non funziona neanche lì, controlla il tuo abbonamento.",
+  "pl": "Twój dostawca odrzuca wersję internetową (błąd {code}). Wielu tak robi: użyj aplikacji APL TV na telewizorze, telefonie lub komputerze. Jeśli tam też nie działa, sprawdź swoją subskrypcję.",
+  "pt": "Seu provedor recusa a versão web (erro {code}). Muitos fazem isso: use o app APL TV na sua TV, no celular ou no computador. Se lá também falhar, verifique sua assinatura.",
+  "tr": "Sağlayıcınız web sürümünü reddediyor (hata {code}). Birçoğu bunu yapar: TV'nizde, telefonunuzda veya bilgisayarınızda APL TV uygulamasını kullanın. Orada da olmazsa aboneliğinizi kontrol edin.",
+  "ar": "مزوّدك يرفض نسخة الويب (خطأ {code}). كثير من المزوّدين يفعلون ذلك: استخدم تطبيق APL TV على تلفازك أو هاتفك أو حاسوبك. وإن فشل هناك أيضًا فتحقّق من اشتراكك.",
+  "zh": "你的服务商拒绝了网页版（错误 {code}）。很多服务商都这样：请在电视、手机或电脑上使用 APL TV 应用。如果在那里也失败，请检查你的订阅。"
+ },
+ "Your provider doesn't answer the web version. Many providers block it: use the APL TV app on your TV, phone or computer. If it fails there too, the server may be down.": {
+  "fr": "Ton fournisseur ne répond pas à la version web. Beaucoup la bloquent : utilise l'appli APL TV sur ta TV, ton téléphone ou ton ordinateur. Si ça échoue là aussi, son serveur est peut-être en panne.",
+  "es": "Tu proveedor no responde a la versión web. Muchos la bloquean: usa la app APL TV en tu TV, tu teléfono o tu ordenador. Si ahí también falla, puede que el servidor esté caído.",
+  "de": "Dein Anbieter antwortet der Webversion nicht. Viele blockieren sie: Nutze die APL TV App auf deinem Fernseher, Handy oder Computer. Klappt es dort auch nicht, ist der Server vielleicht ausgefallen.",
+  "it": "Il tuo provider non risponde alla versione web. Molti la bloccano: usa l'app APL TV su TV, telefono o computer. Se non funziona neanche lì, il server potrebbe essere fuori servizio.",
+  "pl": "Twój dostawca nie odpowiada wersji internetowej. Wielu ją blokuje: użyj aplikacji APL TV na telewizorze, telefonie lub komputerze. Jeśli tam też nie działa, serwer może mieć awarię.",
+  "pt": "Seu provedor não responde à versão web. Muitos a bloqueiam: use o app APL TV na sua TV, no celular ou no computador. Se lá também falhar, o servidor pode estar fora do ar.",
+  "tr": "Sağlayıcınız web sürümüne yanıt vermiyor. Birçoğu onu engeller: TV'nizde, telefonunuzda veya bilgisayarınızda APL TV uygulamasını kullanın. Orada da olmazsa sunucu kapalı olabilir.",
+  "ar": "مزوّدك لا يستجيب لنسخة الويب. كثير من المزوّدين يحظرونها: استخدم تطبيق APL TV على تلفازك أو هاتفك أو حاسوبك. وإن فشل هناك أيضًا فقد يكون الخادم متوقفًا.",
+  "zh": "你的服务商没有响应网页版。很多服务商会屏蔽它：请在电视、手机或电脑上使用 APL TV 应用。如果在那里也失败，服务器可能已停机。"
+ }
+}

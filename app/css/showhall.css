@@ -1,0 +1,383 @@
+/* (3.1, #197) The opening of Showtime (js/showhall.js) and its trailers (js/beforemovie.js): only transform and opacity move.
+   The hall is 1920 x 1080 whatever the screen; the opening of its stage is a hole in its picture, at 340, 196, 1240 x 540 */
+.hall__world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+/* (the black behind the curtain goes 8 px under the frame, all around what moves in it: a line of the paused film came through) */
+.hall__stage { position: absolute; left: 340px; top: 188px; width: 1240px; height: 556px; overflow: hidden; }
+.hall__stage i, .hall__pic { position: absolute; background-repeat: no-repeat; background-size: 100% 100%; }
+.hall__num, .hall__lamps { left: 0; top: 0; width: 1240px; height: 540px; }
+.hall__stage .hall__dark { left: 0; top: 0; width: 1240px; height: 556px; background: #000; will-change: opacity; }
+.hall__stage .hall__num { opacity: 0; will-change: opacity; }
+.hall__stage .hall__lamps { top: 8px; will-change: opacity; }
+.hall__cloth, .hall__nums { position: absolute; left: 0; top: 8px; width: 1240px; height: 540px; }
+.hall__half { position: absolute; left: 0; top: 0; width: 620px; height: 540px; }
+.hall__half--r { left: 620px; transform: scaleX(-1); }
+.hall__half .hall__piece { left: 0; top: 0; height: 540px; background-size: 620px 540px; transform-origin: 0 0; will-change: transform; }
+.hall__pic { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; will-change: opacity; }
+.hall__pic[data-n="base"], .hall__seats { opacity: 1; }
+.hall__pic.hall__seats { will-change: transform; }
+/* the title, projected on the curtain: its folds are seen in it (a mask) */
+.hall__card { position: absolute; left: 0; top: 8px; width: 1240px; height: 540px; padding: 0 130px 14px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%; will-change: opacity; }
+.hall__over { unicode-bidi: plaintext; font-size: 22px; font-weight: 600; letter-spacing: 0.5px; color: rgba(255,228,196,0.86); margin-bottom: 26px; }
+.hall__name { font-size: 76px; font-weight: 700; line-height: 1.08; letter-spacing: -1px; color: #fff4e6; max-height: 166px; overflow: hidden; unicode-bidi: plaintext; }
+.hall__logo { max-width: 600px; max-height: 190px; }
+.hall__sub { margin-top: 28px; font-size: 22px; font-weight: 500; color: rgba(255,228,196,0.86); max-width: 980px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.is-rtl .hall__name, .is-rtl .hall__over { letter-spacing: 0; }
+.hall__wait { position: absolute; left: 50%; top: 50%; margin: -35px 0 0 -35px; }
+/* a phone held upright: the hall across it, lost in the dark over and under; its words bigger */
+.hall__edge { position: absolute; left: -2px; top: -2px; width: 1924px; height: 3400px; background: linear-gradient(180deg, #000 0, rgba(0,0,0,0.7) 65px, rgba(0,0,0,0) 196px, rgba(0,0,0,0) 880px, #000 1060px, #000 3400px); }
+/* and black over the hall as under it: the player is behind */
+.hall--tall .hall__world::before { content: ""; position: absolute; left: -2px; top: -1700px; width: 1924px; height: 1712px; background: #000; }
+.hall--tall .hall__over, .hall--tall .hall__sub { font-size: 36px; }
+.hall--tall .hall__sub { white-space: normal; line-height: 1.4; max-width: 1000px; }
+.hall--tall .hall__name { font-size: 92px; max-height: 200px; }
+.hall--tall .hall__logo { max-width: 780px; max-height: 220px; }
+.is-wide .hall__over, .is-wide .hall__sub { font-size: 30px; }
+.is-wide .hall__name { font-size: 88px; max-height: 190px; }
+
+/* the trailers */
+.bm { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; overflow: hidden; }
+.bm__in { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #000; opacity: 0; transition: opacity 360ms ease; will-change: opacity; }
+.bm__in.is-on { opacity: 1; transition: opacity 900ms ease; }
+.bm__in iframe { position: absolute; left: 50%; top: 50%; border: 0; pointer-events: none; }
+.bm__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 260px; padding: 0 80px 62px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: space-between;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.34) 42%, rgba(0,0,0,0.82) 100%); opacity: 0; transition: opacity 400ms ease; will-change: opacity; }
+.bm__bar.is-on { opacity: 1; }
+.bm__what { min-width: 0; margin-right: 60px; font-size: 32px; line-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.bm__what b { font-weight: 700; }
+.bm__what span { margin: 0 18px; font-weight: 500; color: rgba(255,255,255,0.66); }
+.bm__keys { display: flex; flex: none; }
+.bm__key { display: flex; align-items: center; margin-left: 40px; font-size: 26px; font-weight: 500; line-height: 44px; color: rgba(255,255,255,0.92); cursor: pointer; white-space: nowrap; }
+.bm__key i { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; margin-right: 14px; padding: 0 10px; box-sizing: border-box; border-radius: 12px; background: rgba(255,255,255,0.2); font-style: normal; font-size: 21px; font-weight: 700; }
+/* a message ("APL TV tells you when…") over the trailer's name and keys, not on them */
+html.bm-on .toast { bottom: 150px; }
+.is-rtl .bm__bar { direction: rtl; }
+.is-rtl .bm__what { margin-right: 0; margin-left: 60px; }
+.is-rtl .bm__key { margin-left: 0; margin-right: 40px; }
+.is-rtl .bm__key i { margin-right: 0; margin-left: 14px; }
+
+/* ---- GENERATED by tools/make-build.py from the gaps above: do not edit ---- */
+.no-gap * { row-gap: 0 !important; column-gap: 0 !important; }
+.no-gap .tabs > * + * { margin-left: 4px; }
+.no-gap .tabs > .dot { margin-left: calc(14px + 4px); }
+.no-gap .btn > * + * { margin-left: 14px; }
+.no-gap .btn > .dot { margin-left: calc(14px + 14px); }
+.no-gap .osd__bar > * + * { margin-left: 34px; }
+.no-gap .osd__bar > .dot { margin-left: calc(14px + 34px); }
+.no-gap .tab > * + * { margin-left: 10px; }
+.no-gap .tab > .dot { margin-left: calc(14px + 10px); }
+.no-gap .imdb > * + * { margin-left: 8px; }
+.no-gap .imdb > .dot { margin-left: calc(14px + 8px); }
+.no-gap .hero__btns > * + * { margin-left: 22px; }
+.no-gap .hero__btns > .dot { margin-left: calc(14px + 22px); }
+.no-gap .hero__dots > * + * { margin-left: 10px; }
+.no-gap .hero__dots > .dot { margin-left: calc(14px + 10px); }
+.no-gap .row__title > * + * { margin-left: 14px; }
+.no-gap .row__title > .dot { margin-left: calc(14px + 14px); }
+.no-gap .row__strip > * + * { margin-left: 36px; }
+.no-gap .row__strip > .dot { margin-left: calc(14px + 36px); }
+.no-gap .card__sub > * + * { margin-left: 10px; }
+.no-gap .card__sub > .dot { margin-left: calc(14px + 10px); }
+.no-gap .live__holemsg > * + * { margin-top: 14px; }
+.no-gap .crow__name > * + * { margin-left: 10px; }
+.no-gap .crow__name > .dot { margin-left: calc(14px + 10px); }
+.no-gap .live__chan > * + * { margin-left: 16px; }
+.no-gap .live__chan > .dot { margin-left: calc(14px + 16px); }
+.no-gap .live__time > * + * { margin-left: 18px; }
+.no-gap .live__time > .dot { margin-left: calc(14px + 18px); }
+.no-gap .guide__cat > * + * { margin-left: 14px; }
+.no-gap .guide__cat > .dot { margin-left: calc(14px + 14px); }
+.no-gap .guide__meta > * + * { margin-left: 14px; }
+.no-gap .guide__meta > .dot { margin-left: calc(14px + 14px); }
+.no-gap .grow__ch > * + * { margin-left: 10px; }
+.no-gap .grow__ch > .dot { margin-left: calc(14px + 10px); }
+.no-gap .vod__chipstrip > * + * { margin-left: 16px; }
+.no-gap .vod__chipstrip > .dot { margin-left: calc(14px + 16px); }
+.no-gap .detail__btns > * + * { margin-left: 22px; }
+.no-gap .detail__btns > .dot { margin-left: calc(14px + 22px); }
+.no-gap .detail__progress > * + * { margin-left: 16px; }
+.no-gap .detail__progress > .dot { margin-left: calc(14px + 16px); }
+.no-gap .detail__seasons > * + * { margin-left: 14px; }
+.no-gap .detail__seasons > .dot { margin-left: calc(14px + 14px); }
+.no-gap .detail__epstrip > * + * { margin-left: 32px; }
+.no-gap .detail__epstrip > .dot { margin-left: calc(14px + 32px); }
+.no-gap .person__head > * + * { margin-left: 64px; }
+.no-gap .person__head > .dot { margin-left: calc(14px + 64px); }
+.no-gap .osd__ch > * + * { margin-left: 14px; }
+.no-gap .osd__ch > .dot { margin-left: calc(14px + 14px); }
+.no-gap .osd__time > * + * { margin-left: 20px; }
+.no-gap .osd__time > .dot { margin-left: calc(14px + 20px); }
+.no-gap .osd__seek > * + * { margin-left: 22px; }
+.no-gap .osd__seek > .dot { margin-left: calc(14px + 22px); }
+.no-gap .mvt__label > * + * { margin-left: 10px; }
+.no-gap .mvt__label > .dot { margin-left: calc(14px + 10px); }
+.no-gap .mvt__empty > * + * { margin-top: 18px; }
+.no-gap .srow__label > * + * { margin-left: 14px; }
+.no-gap .srow__label > .dot { margin-left: calc(14px + 14px); }
+.no-gap .qr__state > * + * { margin-left: 14px; }
+.no-gap .qr__state > .dot { margin-left: calc(14px + 14px); }
+.no-gap .step > * + * { margin-left: 26px; }
+.no-gap .step > .dot { margin-left: calc(14px + 26px); }
+.no-gap .steps__btns > * + * { margin-left: 24px; }
+.no-gap .steps__btns > .dot { margin-left: calc(14px + 24px); }
+.no-gap .search__field > * + * { margin-left: 20px; }
+.no-gap .search__field > .dot { margin-left: calc(14px + 20px); }
+.no-gap .menu__item > * + * { margin-left: 40px; }
+.no-gap .menu__item > .dot { margin-left: calc(14px + 40px); }
+.no-gap .alert__buttons > * + * { margin-top: 18px; }
+.no-gap .boot > * + * { margin-top: 40px; }
+.no-gap .setup__row > * + * { margin-left: 24px; }
+.no-gap .setup__row > .dot { margin-left: calc(14px + 24px); }
+.no-gap .sports__bar > * + * { margin-left: 14px; }
+.no-gap .sports__bar > .dot { margin-left: calc(14px + 14px); }
+.no-gap .match__kicker > * + * { margin-left: 14px; }
+.no-gap .match__kicker > .dot { margin-left: calc(14px + 14px); }
+.no-gap .match__board > * + * { margin-left: 60px; }
+.no-gap .match__board > .dot { margin-left: calc(14px + 60px); }
+.no-gap .match__score > * + * { margin-left: 28px; }
+.no-gap .match__score > .dot { margin-left: calc(14px + 28px); }
+.no-gap .match__st > * + * { margin-left: 12px; }
+.no-gap .match__st > .dot { margin-left: calc(14px + 12px); }
+.no-gap .match__btns > * + * { margin-left: 28px; }
+.no-gap .match__btns > .dot { margin-left: calc(14px + 28px); }
+.no-gap .sfav__steps > * + * { margin-left: 34px; }
+.no-gap .sfav__steps > .dot { margin-left: calc(14px + 34px); }
+.no-gap .sfav__step > * + * { margin-left: 12px; }
+.no-gap .sfav__step > .dot { margin-left: calc(14px + 12px); }
+.no-gap .sfav__chips > * + * { margin-left: 14px; }
+.no-gap .sfav__chips > .dot { margin-left: calc(14px + 14px); }
+.no-gap .sfav__find > * + * { margin-left: 10px; }
+.no-gap .sfav__find > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sfav__tiles > * + * { margin-left: 22px; }
+.no-gap .sfav__tiles > .dot { margin-left: calc(14px + 22px); }
+.no-gap .sfav__field > * + * { margin-left: 18px; }
+.no-gap .sfav__field > .dot { margin-left: calc(14px + 18px); }
+.no-gap .sfav__tile > * + * { margin-top: 14px; }
+.no-gap .sfav__foot > * + * { margin-left: 22px; }
+.no-gap .sfav__foot > .dot { margin-left: calc(14px + 22px); }
+.no-gap .mc__badge > * + * { margin-left: 8px; }
+.no-gap .mc__badge > .dot { margin-left: calc(14px + 8px); }
+.no-gap .mc__sub > * + * { margin-left: 10px; }
+.no-gap .mc__sub > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sh__cap > * + * { margin-left: 14px; }
+.no-gap .sh__cap > .dot { margin-left: calc(14px + 14px); }
+.no-gap .sh__ours > * + * { margin-left: 8px; }
+.no-gap .sh__ours > .dot { margin-left: calc(14px + 8px); }
+.no-gap .sh__team > * + * { margin-left: 22px; }
+.no-gap .sh__team > .dot { margin-left: calc(14px + 22px); }
+.no-gap .sh__kicker > * + * { margin-left: 12px; }
+.no-gap .sh__kicker > .dot { margin-left: calc(14px + 12px); }
+.no-gap .sh__tv > * + * { margin-left: 10px; }
+.no-gap .sh__tv > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sh__btns > * + * { margin-left: 20px; }
+.no-gap .sh__btns > .dot { margin-left: calc(14px + 20px); }
+.no-gap .sh__dots > * + * { margin-left: 10px; }
+.no-gap .sh__dots > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sh__score > * + * { margin-left: 16px; }
+.no-gap .sh__score > .dot { margin-left: calc(14px + 16px); }
+.no-gap .match__tabs > * + * { margin-left: 14px; }
+.no-gap .match__tabs > .dot { margin-left: calc(14px + 14px); }
+.no-gap .mev__l > * + * { margin-left: 12px; }
+.no-gap .mev__l > .dot { margin-left: calc(14px + 12px); }
+.no-gap .mev__r > * + * { margin-left: 12px; }
+.no-gap .mev__r > .dot { margin-left: calc(14px + 12px); }
+.no-gap .mst__row > * + * { margin-left: 24px; }
+.no-gap .mst__row > .dot { margin-left: calc(14px + 24px); }
+.no-gap .mst__bar > * + * { margin-left: 6px; }
+.no-gap .mst__bar > .dot { margin-left: calc(14px + 6px); }
+.no-gap .mlu > * + * { margin-left: 60px; }
+.no-gap .mlu > .dot { margin-left: calc(14px + 60px); }
+.no-gap .mlu__head > * + * { margin-left: 14px; }
+.no-gap .mlu__head > .dot { margin-left: calc(14px + 14px); }
+.no-gap .mlu__p > * + * { margin-left: 16px; }
+.no-gap .mlu__p > .dot { margin-left: calc(14px + 16px); }
+.no-gap .lv__brand > * + * { margin-left: 22px; }
+.no-gap .lv__brand > .dot { margin-left: calc(14px + 22px); }
+.no-gap .lv__meta > * + * { margin-left: 18px; }
+.no-gap .lv__meta > .dot { margin-left: calc(14px + 18px); }
+.no-gap .lv__chipstrip > * + * { margin-left: 14px; }
+.no-gap .lv__chipstrip > .dot { margin-left: calc(14px + 14px); }
+.no-gap .lv__next > * + * { margin-left: 14px; }
+.no-gap .lv__next > .dot { margin-left: calc(14px + 14px); }
+.no-gap .lv__nextitem > * + * { margin-left: 12px; }
+.no-gap .lv__nextitem > .dot { margin-left: calc(14px + 12px); }
+.no-gap .detail__seen > * + * { margin-left: 6px; }
+.no-gap .detail__seen > .dot { margin-left: calc(14px + 6px); }
+.no-gap .ep__seen > * + * { margin-left: 6px; }
+.no-gap .ep__seen > .dot { margin-left: calc(14px + 6px); }
+.no-gap .card__seen > * + * { margin-left: 5px; }
+.no-gap .card__seen > .dot { margin-left: calc(14px + 5px); }
+.no-gap .pv__top > * + * { margin-left: 40px; }
+.no-gap .pv__top > .dot { margin-left: calc(14px + 40px); }
+.no-gap .pv__icons > * + * { margin-left: 22px; }
+.no-gap .pv__icons > .dot { margin-left: calc(14px + 22px); }
+.no-gap .pv__times > * + * { margin-left: 14px; }
+.no-gap .pv__times > .dot { margin-left: calc(14px + 14px); }
+.no-gap .pv__tabs > * + * { margin-left: 16px; }
+.no-gap .pv__tabs > .dot { margin-left: calc(14px + 16px); }
+.no-gap .osd__popitem > * + * { margin-left: 12px; }
+.no-gap .osd__popitem > .dot { margin-left: calc(14px + 12px); }
+.no-gap .osd__ts > * + * { margin-left: 16px; }
+.no-gap .osd__ts > .dot { margin-left: calc(14px + 16px); }
+.no-gap .osd__sync > * + * { margin-left: 34px; }
+.no-gap .osd__sync > .dot { margin-left: calc(14px + 34px); }
+.no-gap .osd__line > * + * { margin-left: 24px; }
+.no-gap .osd__line > .dot { margin-left: calc(14px + 24px); }
+.no-gap .osd__nextbtn > * + * { margin-left: 10px; }
+.no-gap .osd__nextbtn > .dot { margin-left: calc(14px + 10px); }
+.no-gap .age > * + * { margin-left: 6px; }
+.no-gap .age > .dot { margin-left: calc(14px + 6px); }
+.no-gap .pv__subline > * + * { margin-left: 14px; }
+.no-gap .pv__subline > .dot { margin-left: calc(14px + 14px); }
+.no-gap .card__line > * + * { margin-left: 14px; }
+.no-gap .card__line > .dot { margin-left: calc(14px + 14px); }
+.no-gap .mc__ev > * + * { margin-top: 6px; }
+.no-gap .evl__row > * + * { margin-left: 22px; }
+.no-gap .evl__row > .dot { margin-left: calc(14px + 22px); }
+.no-gap .evm__p > * + * { margin-left: 18px; }
+.no-gap .evm__p > .dot { margin-left: calc(14px + 18px); }
+.no-gap .scores > * + * { margin-top: 14px; }
+.no-gap .scores__row > * + * { margin-left: 10px; }
+.no-gap .scores__row > .dot { margin-left: calc(14px + 10px); }
+.no-gap .scores__line > * + * { margin-left: 14px; }
+.no-gap .scores__line > .dot { margin-left: calc(14px + 14px); }
+.no-gap .scores__btns > * + * { margin-left: 16px; }
+.no-gap .scores__btns > .dot { margin-left: calc(14px + 16px); }
+.no-gap .pin > * + * { margin-left: 26px; }
+.no-gap .pin > .dot { margin-left: calc(14px + 26px); }
+.no-gap .rate__row > * + * { margin-left: 64px; }
+.no-gap .rate__row > .dot { margin-left: calc(14px + 64px); }
+.no-gap .rmap__row > * + * { margin-left: 4px; }
+.no-gap .rmap__row > .dot { margin-left: calc(14px + 4px); }
+.no-gap .rmap__legend > * + * { margin-left: 26px; }
+.no-gap .rmap__legend > .dot { margin-left: calc(14px + 26px); }
+.no-gap .detail__formats > * + * { margin-left: 10px; }
+.no-gap .detail__formats > .dot { margin-left: calc(14px + 10px); }
+.no-gap .who__row > * + * { margin-left: 70px; }
+.no-gap .who__row > .dot { margin-left: calc(14px + 70px); }
+.no-gap .who__p > * + * { margin-top: 22px; }
+.no-gap .osd__ripin > * + * { margin-top: 14px; }
+.no-gap .osd[data-own-touch] .osd__tc > * + * { margin-left: 150px; }
+.no-gap .osd[data-own-touch] .osd__tc > .dot { margin-left: calc(14px + 150px); }
+.no-gap .catalog__seg > * + * { margin-left: 4px; }
+.no-gap .catalog__seg > .dot { margin-left: calc(14px + 4px); }
+.no-gap .lv__cards.is-down .lcard__side > * + * { margin-left: 12px; }
+.no-gap .lv__cards.is-down .lcard__side > .dot { margin-left: calc(14px + 12px); }
+.no-gap .is-portrait .lv__stage > * + * { margin-top: 24px; }
+.no-gap .pip__keys > * + * { margin-left: 7px; }
+.no-gap .pip__keys > .dot { margin-left: calc(14px + 7px); }
+.no-gap .lookprev__bar > * + * { margin-left: 12px; }
+.no-gap .lookprev__bar > .dot { margin-left: calc(14px + 12px); }
+.no-gap .lookprev__cards > * + * { margin-left: 14px; }
+.no-gap .lookprev__cards > .dot { margin-left: calc(14px + 14px); }
+.no-gap .who__sup > * + * { margin-left: 6px; }
+.no-gap .who__sup > .dot { margin-left: calc(14px + 6px); }
+.no-gap .alert.has-field .alert__buttons > * + * { margin-left: 18px; }
+.no-gap .alert.has-field .alert__buttons > .dot { margin-left: calc(14px + 18px); }
+.no-gap .typesheet__line > * + * { margin-left: 14px; }
+.no-gap .typesheet__line > .dot { margin-left: calc(14px + 14px); }
+.no-gap html.is-portrait .phead.is-on > * + * { margin-left: 22px; }
+.no-gap html.is-portrait .phead.is-on > .dot { margin-left: calc(14px + 22px); }
+.no-gap .schips > * + * { margin-left: 12px; }
+.no-gap .schips > .dot { margin-left: calc(14px + 12px); }
+.no-gap .schip > * + * { margin-left: 10px; }
+.no-gap .schip > .dot { margin-left: calc(14px + 10px); }
+.no-gap .who__acts > * + * { margin-left: 20px; }
+.no-gap .who__acts > .dot { margin-left: calc(14px + 20px); }
+.no-gap .who__gear > * + * { margin-left: 12px; }
+.no-gap .who__gear > .dot { margin-left: calc(14px + 12px); }
+.no-gap .rmt__tv > * + * { margin-left: 8px; }
+.no-gap .rmt__tv > .dot { margin-left: calc(14px + 8px); }
+.no-gap .rmt__keys > * + * { margin-left: 16px; }
+.no-gap .rmt__keys > .dot { margin-left: calc(14px + 16px); }
+.no-gap .rmt__btn > * + * { margin-top: 6px; }
+.no-gap .fban > * + * { margin-left: 22px; }
+.no-gap .fban > .dot { margin-left: calc(14px + 22px); }
+.no-gap .fban__btns > * + * { margin-left: 14px; }
+.no-gap .fban__btns > .dot { margin-left: calc(14px + 14px); }
+.no-gap .fadd > * + * { margin-top: 18px; }
+.no-gap .rfeed > * + * { margin-top: 12px; }
+.no-gap .rbub > * + * { margin-left: 14px; }
+.no-gap .rbub > .dot { margin-left: calc(14px + 14px); }
+.no-gap .rpanel__row > * + * { margin-left: 26px; }
+.no-gap .rpanel__row > .dot { margin-left: calc(14px + 26px); }
+.no-gap .rpanel__msgs > * + * { margin-left: 14px; }
+.no-gap .rpanel__msgs > .dot { margin-left: calc(14px + 14px); }
+.no-gap .rpanel__m > * + * { margin-left: 10px; }
+.no-gap .rpanel__m > .dot { margin-left: calc(14px + 10px); }
+.no-gap .ask__heard > * + * { margin-top: 22px; }
+.no-gap .dlp__chips > * + * { margin-left: 16px; }
+.no-gap .dlp__chips > .dot { margin-left: calc(14px + 16px); }
+.no-gap .sfav__count, .no-gap .pv__end, .no-gap .osd__liveicons, .no-gap .scores__st, .no-gap .phead__me, .no-gap .scal__next { margin-left: auto !important; }
+html.has-tx .hero__meta { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .hero__desc { font-size: calc(27px * var(--tx, 1)); }
+html.has-tx .card__cap { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .card__sub { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .crow__name { font-size: calc(27px * var(--tx, 1)); }
+html.has-tx .crow__prog { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .live__now { font-size: calc(38px * var(--tx, 1)); }
+html.has-tx .live__desc { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .live__next { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .guide__meta { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .guide__desc { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .grow__name { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .gcell__t { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .gcell__h { font-size: calc(18px * var(--tx, 1)); }
+html.has-tx .detail__meta { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .detail__tagline { font-size: calc(26px * var(--tx, 1)); }
+html.has-tx .detail__desc { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx .detail__people { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .ep__n { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .ep__t { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .ep__d { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .person__bio { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .osd__next { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .sheet__desc { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .menu__item { font-size: calc(30px * var(--tx, 1)); }
+html.has-tx .alert__msg { font-size: calc(29px * var(--tx, 1)); }
+html.has-tx .lv__desc { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx .lcard__t { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .lcard__p { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .has-grid .lcard__t { font-size: calc(18px * var(--tx, 1)); }
+html.has-tx .has-grid .lcard__p { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .has-grid .lcard:not(.has-prog) .lcard__t { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .catcol__t { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .catcol .is-long .catcol__t { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .has-list .lv__cards.is-down .lcard__t { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx .has-list .lv__cards.is-down .lcard__p { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .has-list .lv__desc { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .pv__sub { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx .pz__plot { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .srow.is-long .srow__label { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .srow.is-long .srow__value { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .hero__meta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait .hero__desc { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx.is-portrait:not(.is-wide) .hero__meta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait:not(.is-wide) .hero__desc { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx.is-portrait .lv__desc { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .lv__cards.is-down .lcard__t { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx .lv__cards.is-down .lcard__p { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait .guide__meta { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .guide__desc { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .gcell__t { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .gcell__h { font-size: calc(17px * var(--tx, 1)); }
+html.has-tx.is-portrait .sheet__desc { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__meta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__tagline { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__desc { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__people { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .person__bio { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx.is-portrait .alert__box.is-sup .alert__msg { font-size: calc(26px * var(--tx, 1)); }
+html.has-tx .is-ph .srow__label { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx .is-ph .srow__desc { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .is-ph .srow__value { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .frow__label { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .frow__desc { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .vod__imeta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .vod__iplot { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .osd:not(.osd--vod) .osd__next { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .give__m { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx.is-portrait .give__m { font-size: calc(30px * var(--tx, 1)); }
+html.has-tx.is-wide .give__m { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .view--guide.is-gxl.is-compact.is-compact .grow__name { font-size: calc(22px * var(--tx, 1)); }
+/* ---- end of the generated spacing ---- */

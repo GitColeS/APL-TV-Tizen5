@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- (2.5) the words of a download's notification (DownloadService.java) -->
+<resources>
+    <string name="dl_channel">التنزيلات</string>
+    <string name="dl_one">جارٍ التنزيل · %1$d%%</string>
+    <string name="dl_many" formatted="false">جارٍ تنزيل %1$d ملفات · %2$d%%</string>
+</resources>

@@ -1,0 +1,222 @@
+{
+ "A Folder or a USB Drive": {
+  "ar": "مجلد أو قرص USB",
+  "de": "Ordner oder USB-Laufwerk",
+  "es": "Una carpeta o una unidad USB",
+  "fr": "Un dossier ou une clé USB",
+  "it": "Una cartella o un'unità USB",
+  "pl": "Folder lub dysk USB",
+  "pt": "Uma pasta ou um disco USB",
+  "tr": "Klasör veya USB Sürücü",
+  "zh": "文件夹或 USB 驱动器"
+ },
+ "Movies and series kept on this device or a USB drive, with their posters.": {
+  "ar": "أفلام ومسلسلات محفوظة على هذا الجهاز أو على قرص USB، مع ملصقاتها.",
+  "de": "Filme und Serien auf diesem Gerät oder einem USB-Laufwerk, mit ihren Postern.",
+  "es": "Películas y series guardadas en este dispositivo o en una unidad USB, con sus carteles.",
+  "fr": "Les films et séries gardés sur cet appareil, une clé ou un disque USB, avec leurs affiches.",
+  "it": "Film e serie conservati su questo dispositivo o su un'unità USB, con le loro locandine.",
+  "pl": "Filmy i seriale zapisane na tym urządzeniu lub na dysku USB, z plakatami.",
+  "pt": "Filmes e séries guardados neste aparelho ou em um disco USB, com seus pôsteres.",
+  "tr": "Bu cihazda veya bir USB sürücüde duran filmler ve diziler, afişleriyle.",
+  "zh": "保存在此设备或 USB 驱动器中的电影和剧集，带海报。"
+ },
+ "My Files": {
+  "ar": "ملفاتي",
+  "de": "Meine Dateien",
+  "es": "Mis archivos",
+  "fr": "Mes fichiers",
+  "it": "I miei file",
+  "pl": "Moje pliki",
+  "pt": "Meus arquivos",
+  "tr": "Dosyalarım",
+  "zh": "我的文件"
+ },
+ "Files": {
+  "ar": "الملفات",
+  "de": "Dateien",
+  "es": "Archivos",
+  "fr": "Fichiers",
+  "it": "File",
+  "pl": "Pliki",
+  "pt": "Arquivos",
+  "tr": "Dosyalar",
+  "zh": "文件"
+ },
+ "On this device": {
+  "ar": "على هذا الجهاز",
+  "de": "Auf diesem Gerät",
+  "es": "En este dispositivo",
+  "fr": "Sur cet appareil",
+  "it": "Su questo dispositivo",
+  "pl": "Na tym urządzeniu",
+  "pt": "Neste aparelho",
+  "tr": "Bu cihazda",
+  "zh": "在此设备上"
+ },
+ "Drive {name}": {
+  "ar": "القرص {name}",
+  "de": "Laufwerk {name}",
+  "es": "Unidad {name}",
+  "fr": "Disque {name}",
+  "it": "Unità {name}",
+  "pl": "Dysk {name}",
+  "pt": "Disco {name}",
+  "tr": "{name} sürücüsü",
+  "zh": "驱动器 {name}"
+ },
+ "Reading the folder…": {
+  "ar": "تُقرأ محتويات المجلد…",
+  "de": "Der Ordner wird gelesen…",
+  "es": "Leyendo la carpeta…",
+  "fr": "Lecture du dossier…",
+  "it": "Lettura della cartella…",
+  "pl": "Odczytywanie folderu…",
+  "pt": "Lendo a pasta…",
+  "tr": "Klasör okunuyor…",
+  "zh": "正在读取文件夹…"
+ },
+ "Plug the drive back in.": {
+  "ar": "أعد توصيل القرص.",
+  "de": "Schließ das Laufwerk wieder an.",
+  "es": "Vuelve a conectar la unidad.",
+  "fr": "Rebranche le disque.",
+  "it": "Ricollega l'unità.",
+  "pl": "Podłącz dysk ponownie.",
+  "pt": "Conecte o disco de novo.",
+  "tr": "Sürücüyü yeniden takın.",
+  "zh": "请重新插入驱动器。"
+ },
+ "This video is in “{name}”.": {
+  "ar": "هذا الفيديو موجود في «{name}».",
+  "de": "Dieses Video liegt in „{name}“.",
+  "es": "Este vídeo está en «{name}».",
+  "fr": "Cette vidéo est dans « {name} ».",
+  "it": "Questo video è in “{name}”.",
+  "pl": "Ten film jest w „{name}”.",
+  "pt": "Este vídeo está em “{name}”.",
+  "tr": "Bu video “{name}” içinde.",
+  "zh": "此视频位于“{name}”中。"
+ },
+ "This file is no longer in the folder.": {
+  "ar": "لم يعد هذا الملف موجودًا في المجلد.",
+  "de": "Diese Datei ist nicht mehr im Ordner.",
+  "es": "Este archivo ya no está en la carpeta.",
+  "fr": "Ce fichier n'est plus dans le dossier.",
+  "it": "Questo file non è più nella cartella.",
+  "pl": "Tego pliku nie ma już w folderze.",
+  "pt": "Este arquivo não está mais na pasta.",
+  "tr": "Bu dosya artık klasörde değil.",
+  "zh": "此文件已不在该文件夹中。"
+ },
+ "It was in “{name}”.": {
+  "ar": "كان موجودًا في «{name}».",
+  "de": "Sie lag in „{name}“.",
+  "es": "Estaba en «{name}».",
+  "fr": "Il était dans « {name} ».",
+  "it": "Era in “{name}”.",
+  "pl": "Był w „{name}”.",
+  "pt": "Estava em “{name}”.",
+  "tr": "“{name}” içindeydi.",
+  "zh": "它原本位于“{name}”中。"
+ },
+ "No movie or series in this folder.": {
+  "ar": "لا يوجد فيلم أو مسلسل في هذا المجلد.",
+  "de": "Kein Film und keine Serie in diesem Ordner.",
+  "es": "No hay películas ni series en esta carpeta.",
+  "fr": "Aucun film ni série dans ce dossier.",
+  "it": "Nessun film o serie in questa cartella.",
+  "pl": "W tym folderze nie ma filmów ani seriali.",
+  "pt": "Nenhum filme ou série nesta pasta.",
+  "tr": "Bu klasörde film veya dizi yok.",
+  "zh": "此文件夹中没有电影或剧集。"
+ },
+ "This device has no window to choose a folder.": {
+  "ar": "لا توجد في هذا الجهاز نافذة لاختيار مجلد.",
+  "de": "Dieses Gerät hat kein Fenster, um einen Ordner auszuwählen.",
+  "es": "Este dispositivo no tiene una ventana para elegir una carpeta.",
+  "fr": "Cet appareil n'a pas de fenêtre pour choisir un dossier.",
+  "it": "Questo dispositivo non ha una finestra per scegliere una cartella.",
+  "pl": "To urządzenie nie ma okna wyboru folderu.",
+  "pt": "Este aparelho não tem uma janela para escolher uma pasta.",
+  "tr": "Bu cihazda klasör seçme penceresi yok.",
+  "zh": "此设备没有用于选择文件夹的窗口。"
+ },
+ "This folder could not be opened.": {
+  "ar": "تعذّر فتح هذا المجلد.",
+  "de": "Dieser Ordner konnte nicht geöffnet werden.",
+  "es": "No se pudo abrir esta carpeta.",
+  "fr": "Ce dossier n'a pas pu être ouvert.",
+  "it": "Impossibile aprire questa cartella.",
+  "pl": "Nie udało się otworzyć tego folderu.",
+  "pt": "Não foi possível abrir esta pasta.",
+  "tr": "Bu klasör açılamadı.",
+  "zh": "无法打开此文件夹。"
+ },
+ "Choose this folder again.": {
+  "ar": "اختر هذا المجلد من جديد.",
+  "de": "Wähle diesen Ordner noch einmal aus.",
+  "es": "Vuelve a elegir esta carpeta.",
+  "fr": "Choisis ce dossier de nouveau.",
+  "it": "Scegli di nuovo questa cartella.",
+  "pl": "Wybierz ten folder ponownie.",
+  "pt": "Escolha esta pasta de novo.",
+  "tr": "Bu klasörü yeniden seçin.",
+  "zh": "请重新选择此文件夹。"
+ },
+ "Settings, {name}, Choose the Folder Again.": {
+  "ar": "الإعدادات، {name}، اختيار المجلد من جديد.",
+  "de": "Einstellungen, {name}, Ordner neu auswählen.",
+  "es": "Ajustes, {name}, Elegir la carpeta de nuevo.",
+  "fr": "Réglages, {name}, Choisir le dossier de nouveau.",
+  "it": "Impostazioni, {name}, Scegli di nuovo la cartella.",
+  "pl": "Ustawienia, {name}, Wybierz folder ponownie.",
+  "pt": "Configurações, {name}, Escolher a pasta de novo.",
+  "tr": "Ayarlar, {name}, Klasörü Yeniden Seç.",
+  "zh": "设置，{name}，重新选择文件夹。"
+ },
+ "Choose the Folder Again": {
+  "ar": "اختيار المجلد من جديد",
+  "de": "Ordner neu auswählen",
+  "es": "Elegir la carpeta de nuevo",
+  "fr": "Choisir le dossier de nouveau",
+  "it": "Scegli di nuovo la cartella",
+  "pl": "Wybierz folder ponownie",
+  "pt": "Escolher a pasta de novo",
+  "tr": "Klasörü Yeniden Seç",
+  "zh": "重新选择文件夹"
+ },
+ "When it moved, or for another copy of it. What you watched stays.": {
+  "ar": "إذا نُقل المجلد، أو لاختيار نسخة أخرى منه. يبقى ما شاهدته.",
+  "de": "Wenn er verschoben wurde, oder für eine andere Kopie. Was du gesehen hast, bleibt.",
+  "es": "Si se movió, o para otra copia. Lo que has visto se conserva.",
+  "fr": "S'il a été déplacé, ou pour une autre copie. Ce que tu as regardé reste.",
+  "it": "Se è stata spostata, o per un'altra copia. Ciò che hai visto resta.",
+  "pl": "Gdy został przeniesiony albo dla innej kopii. To, co obejrzane, zostaje.",
+  "pt": "Se ela mudou de lugar, ou para outra cópia. O que você assistiu continua.",
+  "tr": "Taşındıysa ya da başka bir kopyası için. İzledikleriniz kalır.",
+  "zh": "用于文件夹移动后，或选择它的另一份副本。观看记录会保留。"
+ },
+ "Forced": {
+  "ar": "إجبارية",
+  "de": "Erzwungen",
+  "es": "Forzados",
+  "fr": "Forcés",
+  "it": "Forzati",
+  "pl": "Wymuszone",
+  "pt": "Forçadas",
+  "tr": "Zorunlu",
+  "zh": "强制字幕"
+ },
+ "Next to the video": {
+  "ar": "بجانب الفيديو",
+  "de": "Neben dem Video",
+  "es": "Junto al vídeo",
+  "fr": "À côté de la vidéo",
+  "it": "Accanto al video",
+  "pl": "Obok filmu",
+  "pt": "Ao lado do vídeo",
+  "tr": "Videonun yanında",
+  "zh": "位于视频旁"
+ }
+}

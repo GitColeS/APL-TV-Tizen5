@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:admin="http://webns.net/mvcb/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:jb="https://jupiterbroadcasting.com/namespace/1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:fireside="http://fireside.fm/modules/rss/fireside" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0" encoding="UTF-8" version="2.0">
+  <channel>
+    <atom:link href="https://feeds.jupiterbroadcasting.com/lup" ref="self" type="application/rss+xml"/>
+    <pubDate>Sat, 19 Dec 2026 13:30:22 -0800</pubDate>
+    
+    <podcast:podping usesPodping="true"/>
+    <image>
+      <url>https://assets.fireside.fm/file/fireside-images/podcasts/images/f/f31a453c-fa15-491f-8618-3f71f1d565e5/cover.jpg</url>
+      <title>LINUX Unplugged</title>
+      <link>https://jblive.tv</link>
+    </image>
+    <podcast:guid>72d5e069-f907-5ee7-b0d7-45404f4f0aa5</podcast:guid>
+    <title>LINUX Unplugged</title>
+    <link>https://linuxunplugged.com</link>
+    <description>An open show powered by community LINUX Unplugged takes the best attributes of open collaboration and turns it into a weekly show about Linux.
+</description>
+    <language>en-us</language>
+    <copyright>© 2025 Jupiter Broadcasting</copyright>
+    <itunes:type>episodic</itunes:type>
+    <itunes:subtitle>Weekly Linux talk show with no script, no limits, surprise guests and tons of opinion.</itunes:subtitle>
+    <itunes:author>Jupiter Broadcasting</itunes:author>
+    <itunes:summary>An open show powered by community LINUX Unplugged takes the best attributes of open collaboration and turns it into a weekly show about Linux.
+</itunes:summary>
+    <itunes:image href="https://assets.fireside.fm/file/fireside-images/podcasts/images/f/f31a453c-fa15-491f-8618-3f71f1d565e5/cover.jpg"/>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:owner>
+      <itunes:name>Jupiter Broadcasting</itunes:name>
+      <itunes:email>show@example.com</itunes:email>
+    </itunes:owner>
+    <podcast:locked>yes</podcast:locked>
+    <podcast:funding url="https://jupitersignal.memberful.com/checkout?plan=52946">Support the show!</podcast:funding>
+    <podcast:funding url="https://boost.jupiterbroadcasting.com/?campaign=lup-700-brent">Get Brent in the Studio for LUP 700</podcast:funding>
+    <itunes:category text="Technology"/>
+    <itunes:category text="News">
+      <itunes:category text="Tech News"/>
+    </itunes:category>
+    <item>
+      <podcast:episode>698</podcast:episode>
+      <itunes:episode>698</itunes:episode>
+      <title>698: It Was The Best of Times</title>
+      <link>https://linuxunplugged.com/698</link>
+      <guid isPermaLink="false">126e1051-7d52-4b11-8fa6-2ee855659d56</guid>
+      <pubDate>Sun, 20 Dec 2026 03:00:00 -0800</pubDate>
+      <author>Jupiter Broadcasting</author>
+      <enclosure url="https://dts.podtrac.com/redirect.mp3/mgln.ai/e/211/rss.art19.com/episodes/65d7f105-10b2-4e54-9118-4101fab42be5.mp3" length="71957866" type="audio/mpeg"/>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:author>Jupiter Broadcasting</itunes:author>
+      <itunes:subtitle>We get together to remember some of our favorite moments over the years.</itunes:subtitle>
+      <itunes:duration>01:16:32</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <description><![CDATA[<p>We get together to remember some of our favorite moments over the years.</p><p>Sponsored By:</p><ul><li><a rel="nofollow" href="https://defined.net/unplugged">Managed Nebula</a>: <a rel="nofollow" href="https://defined.net/unplugged">Meet Managed Nebula]]></description>
+      <itunes:keywords>calendar sync, Keeper.sh, Open Home Foundation, Nabu Casa, open source funding, Linux kernel, OBD2, Windows MCP, AI agents, NVF, Home Manager, sops-nix, declarative configuration, NixOS, Jelly Swarm, Jellyfin, ESP32, ESPHome, ngrok, Frigate, Zigbee, Home</itunes:keywords>
+      <content:encoded><![CDATA[<p>We get together to remember some of our favorite moments over the years.</p><p>Sponsored By:</p><ul><li><a rel="nofollow" href="https://defined.net/unplugged">Managed Nebula</a>: <a rel="nofollow" href="https://defined.net/unplugged">Meet Managed Nebula]]></content:encoded>
+      <itunes:summary><![CDATA[<p>We get together to remember some of our favorite moments over the years.</p><p>Sponsored By:</p><ul><li><a rel="nofollow" href="https://defined.net/unplugged">Managed Nebula</a>: <a rel="nofollow" href="https://defined.net/unplugged">Meet Managed Nebula]]></itunes:summary>
+      <podcast:chapters url="https://feeds.jupiterbroadcasting.com/chapters/lup/126e1051-7d52-4b11-8fa6-2ee855659d56.json" type="application/json"/>
+      <podcast:person group="cast" role="host" href="https://chrislas.com" img="https://www.jupiterbroadcasting.com/images/people/chris.jpg">Chris Fisher</podcast:person>
+      <podcast:person group="cast" role="host" href="https://www.jupiterbroadcasting.com/hosts/wes" img="https://www.jupiterbroadcasting.com/images/people/wes.jpg">Wes Payne</podcast:person>
+      <podcast:person group="cast" role="host" href="https://www.jupiterbroadcasting.com/hosts/brent/" img="https://www.jupiterbroadcasting.com/images/people/brent.jpg">Brent Gervais</podcast:person>
+      <podcast:person group="Audio Post-Production" role="Audio Editor" href="https://linktr.ee/drewofdoom" img="https://www.jupiterbroadcasting.com/images/people/drew-devore.jpg">Drew DeVore</podcast:person>
+      <podcast:transcript rel="captions" type="text/vtt" language="en-us" url="https://feeds.jupiterbroadcasting.com/transcripts/lup/126e1051-7d52-4b11-8fa6-2ee855659d56.vtt"/>
+      <podcast:transcript rel="captions" type="application/x-subrip" language="en-us" url="https://feeds.jupiterbroadcasting.com/transcripts/lup/126e1051-7d52-4b11-8fa6-2ee855659d56.srt"/>
+      <podcast:alternateEnclosure default="false" type="video/mp4" title="Full HD Video" codecs="avc1.640028,mp4a.40.2" length="2102591628" bitrate="2190000" height="1080">
+        <podcast:source uri="https://feeds.jupiterbroadcasting.com/video/LUP/main/lup-0698-main.mp4"/>
+      </podcast:alternateEnclosure>
+    </item>
+    <item>
+      <podcast:episode>697</podcast:episode>
+      <itunes:episode>697</itunes:episode>
+      <title>697: Holiday Homelab 2: Homelab Harder</title>
+      <link>https://linuxunplugged.com/697</link>
+      <guid isPermaLink="false">79c9365b-42f4-4670-9102-837935231cb6</guid>
+      <pubDate>Mon, 14 Dec 2026 01:10:05 -0000</pubDate>
+      <author>Jupiter Broadcasting</author>
+      <enclosure url="https://dts.podtrac.com/redirect.mp3/mgln.ai/e/211/rss.art19.com/episodes/4dabab8b-aa83-4fab-ae2a-965a2bff594e.mp3" length="91363302" type="audio/mpeg"/>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:author>Jupiter Broadcasting</itunes:author>
+      <itunes:subtitle>We’re handing out Holiday Homelab awards for tiny power sippers, storage monsters, and a few disasters too glorious not to celebrate.</itunes:subtitle>
+      <itunes:duration>01:37:33</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <description><![CDATA[<p>We’re handing out Holiday Homelab awards for tiny power sippers, storage monsters, and a few disasters too glorious not to celebrate.</p><p>Sponsored By:</p><ul><li><a rel="nofollow" href="https://defined.net/unplugged">Managed Nebula</a>: <a]]></description>
+      <itunes:keywords>The Boosties, local LLM, Top Voted Homelab, declarative configuration, Starlink, OPNsense, sops-nix, Raspberry Pi, server rack, self-hosting, 45Drives, Overkill Budget Blowout, SFF PC, 1L PC, mini PC, Tiny Titan, NAS, IoT, Odroid H4, Intel N100, ESP32,</itunes:keywords>
+      <content:encoded><![CDATA[<p>We’re handing out Holiday Homelab awards for tiny power sippers, storage monsters, and a few disasters too glorious not to celebrate.</p><p>Sponsored By:</p><ul><li><a rel="nofollow" href="https://defined.net/unplugged">Managed Nebula</a>: <a]]></content:encoded>
+      <itunes:summary><![CDATA[<p>We’re handing out Holiday Homelab awards for tiny power sippers, storage monsters, and a few disasters too glorious not to celebrate.</p><p>Sponsored By:</p><ul><li><a rel="nofollow" href="https://defined.net/unplugged">Managed Nebula</a>: <a]]></itunes:summary>
+      <podcast:chapters url="https://feeds.jupiterbroadcasting.com/chapters/lup/79c9365b-42f4-4670-9102-837935231cb6.json" type="application/json"/>
+      <podcast:person group="cast" role="host" href="https://chrislas.com" img="https://www.jupiterbroadcasting.com/images/people/chris.jpg">Chris Fisher</podcast:person>
+      <podcast:person group="cast" role="host" href="https://www.jupiterbroadcasting.com/hosts/wes" img="https://www.jupiterbroadcasting.com/images/people/wes.jpg">Wes Payne</podcast:person>
+      <podcast:person group="cast" role="host" href="https://www.jupiterbroadcasting.com/hosts/brent/" img="https://www.jupiterbroadcasting.com/images/people/brent.jpg">Brent Gervais</podcast:person>
+      <podcast:person group="Audio Post-Production" role="Audio Editor" href="https://linktr.ee/drewofdoom" img="https://www.jupiterbroadcasting.com/images/people/drew-devore.jpg">Drew DeVore</podcast:person>
+      <podcast:transcript rel="captions" type="text/vtt" language="en-us" url="https://feeds.jupiterbroadcasting.com/transcripts/lup/79c9365b-42f4-4670-9102-837935231cb6.vtt"/>
+      <podcast:transcript rel="captions" type="application/x-subrip" language="en-us" url="https://feeds.jupiterbroadcasting.com/transcripts/lup/79c9365b-42f4-4670-9102-837935231cb6.srt"/>
+      <podcast:alternateEnclosure default="false" type="video/mp4" title="Full HD Video" codecs="avc1.640028,mp4a.40.2" length="2716839186" bitrate="2190000" height="1080">
+        <podcast:source uri="https://feeds.jupiterbroadcasting.com/video/LUP/main/lup-0697-main.mp4"/>
+      </podcast:alternateEnclosure>
+    </item>
+  </channel>
+</rss>

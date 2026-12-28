@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://apl.tv/app" version="1.4.22" viewmodes="maximized">
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://apl.tv/app" version="3.8.1" viewmodes="maximized">
     <!--
       APL TV: an IPTV player for your own M3U playlists and Xtream accounts, in the style of APL Launcher.
       package id = APLTVMedia   (Tizen requires EXACTLY 10 characters [0-9A-Za-z])
       appId      = APLTVMedia.TV
       service    = APLTVMedia.Helper (phone setup page behind a QR code, EPG and network helper)
     -->
-    <tizen:application id="APLTVMedia.TV" package="APLTVMedia" required_version="5.0"/>
+    <!-- (2.1.3) The package for Samsung TVs of 2018 to 2020 (Tizen 4.0 to 5.5), made by tools/make-tizen4.py:
+         required_version 4.0, no voice privileges (Voice Interaction comes with Tizen 6) -->
+    <tizen:application id="APLTVMedia.TV" package="APLTVMedia" required_version="4.0"/>
     <tizen:profile name="tv"/>
 
     <name>APL TV</name>
@@ -31,9 +33,6 @@
     <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
     <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
     <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>
-    <!-- The screen's voice assistant (Alexa, Bixby): "search Dragon Ball movies", pause, next episode (js/voice.js) -->
-    <tizen:privilege name="http://developer.samsung.com/privilege/voicecontrol"/>
-    <tizen:privilege name="http://developer.samsung.com/privilege/microphone"/>
 
     <tizen:setting screen-orientation="landscape"
                    context-menu="disable"

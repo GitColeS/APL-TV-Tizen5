@@ -7,18 +7,33 @@ plugins {
 
 def aplVersion = project.findProperty("aplVersion") ?: "1.0.0"
 def parts = aplVersion.tokenize(".").collect { it as int } + [0, 0, 0]
+// (2.0) "play" or "amazon" (make-android.py --store): a package for that store, which updates the app itself.
+// Stores forbid an app installing its own .apk, so that package has no install permission (src/store) and
+// Updater.java is an empty one (src/store/java); the pages still update themselves (JavaScript in the WebView, which stores allow).
+def aplStore = project.findProperty("aplStore") ?: ""
+// Google Play and Amazon ask for Android 16 (API 36) from a new app; the .apk of GitHub stays as it is tested
+def aplApi = aplStore ? 36 : 35
 
 android {
     namespace "com.knikt.apltv"
-    compileSdk 35
+    compileSdk aplApi
 
     defaultConfig {
-        applicationId "com.knikt.apltv"
-        minSdk 21
-        targetSdk 35
-        versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
+        // A store's package has the name of the site, aplsuite.com, and is another app than GitHub's for Android. GitHub's keeps
+        // its first name for good: under another one, those who have it would get no update and lose their playlists.
+        applicationId aplStore ? "com.aplsuite.apltv" : "com.knikt.apltv"
+        minSdk aplStore == "play" ? 24 : 21      // Google Play's automatic protection asks for Android 7; Android 5 and 6 keep the GitHub build
+        targetSdk aplApi
+        // a store refuses the same number twice: ten tries for one version there (make-android.py --store play --try 1)
+        def aplCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+        versionCode aplStore ? aplCode * 10 + ((project.findProperty("aplTry") ?: "0") as int) : aplCode
         versionName aplVersion
+        resValue "string", "apl_store", aplStore
     }
+
+    if (aplStore) sourceSets.release.manifest.srcFile "src/store/AndroidManifest.xml"
+    // (2.5.7) the updater: GitHub's package only. A store's has an empty one, without a line of the installer
+    sourceSets.main.java.srcDir aplStore ? "src/store/java" : "src/github/java"
 
     signingConfigs {
         release {
@@ -64,4 +79,9 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
     implementation "androidx.media3:media3-exoplayer-dash:$media3"
     implementation "androidx.media3:media3-ui:$media3"
+    // (2.5) the lock screen, the notification and the media keys (NowPlaying.java), Apache 2.0, same version as the others
+    implementation "androidx.media3:media3-session:$media3"
+    implementation "androidx.media:media:1.7.0"     // MediaSessionCompat.Token, for the notification (Apache 2.0)
+    // (2.3) Android TV's Home: Play Next and the APL TV channel (HomeScreen.java), Apache 2.0
+    implementation "androidx.tvprovider:tvprovider:1.0.0"
 }

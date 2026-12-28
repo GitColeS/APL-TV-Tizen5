@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- (2.0) The Google Play and Amazon Appstore packages (make-android.py with the store option): the store updates
+     APL TV, so the permissions Updater.java needs to install its own .apk are taken out. Merged over the main one. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+    <!-- Android 16 (API 36): the remote's and the phone's Back still come to the page as a key (MainActivity.dispatchKeyEvent),
+         and a tablet still turns sideways for a video -->
+    <application android:enableOnBackInvokedCallback="false" tools:targetApi="36">
+        <!-- (2.5.7) no updater in a store's package (src/store/java) -->
+        <receiver android:name=".Updater$Replaced" tools:node="remove" />
+        <receiver android:name=".Updater$Status" tools:node="remove" />
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
+    </application>
+</manifest>

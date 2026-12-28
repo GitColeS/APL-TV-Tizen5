@@ -1,0 +1,46 @@
+{
+ "Ask If You Are Still Watching": {
+  "ar": "السؤال إن كنت لا تزال تشاهد",
+  "de": "Fragen, ob du noch schaust",
+  "es": "Preguntar si sigues viendo",
+  "fr": "Demander si tu regardes toujours",
+  "it": "Chiedi se stai ancora guardando",
+  "pl": "Pytaj, czy nadal oglądasz",
+  "pt": "Perguntar se você ainda está assistindo",
+  "tr": "Hâlâ izleyip izlemediğinizi sor",
+  "zh": "询问是否仍在观看"
+ },
+ "After three episodes in a row without a key, the next one waits for your answer. Off: they go on by themselves.": {
+  "ar": "بعد ثلاث حلقات متتالية دون ضغط أي زر، تنتظر الحلقة التالية ردّك. عند الإيقاف: تستمر الحلقات من تلقاء نفسها.",
+  "de": "Nach drei Folgen in Folge ohne Tastendruck wartet die nächste auf deine Antwort. Aus: Sie laufen von selbst weiter.",
+  "es": "Tras tres episodios seguidos sin tocar el mando, el siguiente espera tu respuesta. Desactivado: siguen solos.",
+  "fr": "Après trois épisodes de suite sans toucher la télécommande, le suivant attend ta réponse. Désactivé : ils s'enchaînent tout seuls.",
+  "it": "Dopo tre episodi di fila senza premere un tasto, il successivo aspetta la tua risposta. Disattivato: continuano da soli.",
+  "pl": "Po trzech odcinkach z rzędu bez naciśnięcia klawisza następny czeka na odpowiedź. Wyłączone: odtwarzają się same.",
+  "pt": "Depois de três episódios seguidos sem tocar no controle, o próximo espera sua resposta. Desativado: eles continuam sozinhos.",
+  "tr": "Hiçbir tuşa basılmadan art arda üç bölümden sonra sıradaki bölüm yanıtınızı bekler. Kapalı: bölümler kendiliğinden devam eder.",
+  "zh": "连续播放三集且未按任何键后，下一集会等待你的回答。关闭：自动继续播放。"
+ },
+ "Don't Ask Again": {
+  "ar": "لا تسأل مجددًا",
+  "de": "Nicht mehr fragen",
+  "es": "No volver a preguntar",
+  "fr": "Ne plus demander",
+  "it": "Non chiedere più",
+  "pl": "Nie pytaj więcej",
+  "pt": "Não perguntar de novo",
+  "tr": "Bir daha sorma",
+  "zh": "不再询问"
+ },
+ "Videos": {
+  "ar": "الفيديوهات",
+  "de": "Videos",
+  "es": "Vídeos",
+  "fr": "Vidéos",
+  "it": "Video",
+  "pl": "Filmy",
+  "pt": "Vídeos",
+  "tr": "Videolar",
+  "zh": "视频"
+ }
+}

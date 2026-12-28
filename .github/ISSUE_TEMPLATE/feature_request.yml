@@ -5,13 +5,18 @@ body:
   - type: dropdown
     id: tv
     attributes:
-      label: Your TV
-      description: The TV you would use it on (or all of them).
+      label: Your screen
+      description: The screen you would use it on (or all of them).
       options:
-        - All TVs
+        - Every screen
         - Samsung (Tizen)
         - LG (webOS)
         - Android TV / Google TV / Fire TV
+        - iPhone / iPad
+        - Android phone / tablet
+        - Windows
+        - Mac
+        - Linux / Steam Deck
     validations:
       required: true
   - type: textarea

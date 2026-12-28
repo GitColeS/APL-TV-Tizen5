@@ -1,0 +1,47 @@
+# APL TV as a Flatpak: the Linux build of desktop/ (node desktop/pack.js linux) on Flathub's Electron base, for the
+# Steam Deck's Discover and any Linux with Flatpak. tools/make-flatpak.sh puts the build, the icon and these files
+# side by side and makes dist/apl-tv-v<version>-linux-x86_64.flatpak; the runtime comes from Flathub on its own.
+app-id: com.knikt.apltv
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: apl-tv
+separate-locales: false
+finish-args:
+  - --share=ipc
+  # playlists, guides, the phone page on the Wi-Fi (port 8765)
+  - --share=network
+  # X11 everywhere: the Steam Deck's Game Mode (Xwayland in gamescope), its desktop, other desktops
+  - --socket=x11
+  - --socket=pulseaudio
+  # the GPU (VA-API video decoding) and the gamepads (the Steam Deck's controls through Steam Input)
+  - --device=all
+  # a backup file goes straight to Downloads (desktop/main.js), recordings to Videos/APL TV Recordings (service.js)
+  - --filesystem=xdg-download
+  - --filesystem=xdg-videos
+  # no screen saver while a video plays
+  - --talk-name=org.freedesktop.ScreenSaver
+modules:
+  - name: apl-tv
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: app
+        dest: app
+      - type: file
+        path: apl-tv.sh
+      - type: file
+        path: com.knikt.apltv.desktop
+      - type: file
+        path: com.knikt.apltv.metainfo.xml
+      - type: file
+        path: icon.png
+    build-commands:
+      - cp -a app /app/apl-tv
+      - chmod 755 /app/apl-tv/apl-tv /app/apl-tv/chrome_crashpad_handler
+      - install -Dm755 apl-tv.sh /app/bin/apl-tv
+      - install -Dm644 com.knikt.apltv.desktop /app/share/applications/com.knikt.apltv.desktop
+      - install -Dm644 com.knikt.apltv.metainfo.xml /app/share/metainfo/com.knikt.apltv.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/com.knikt.apltv.png

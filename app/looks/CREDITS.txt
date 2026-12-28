@@ -1,0 +1,24 @@
+The themes that dress the whole app (cinema.json, station.json) and Showtime's hall (showtime.json)
+====================================================================================================
+
+Built and lit in Blender (https://www.blender.org) by the scripts of tools/looks/. Nothing of Blender is in the app.
+
+Grand Cinema. Made for APL TV: the hall, its arch, the curtains and their valance, the seats, the lobby, the lamps, the sign, the
+frames, the buttons, the light and the dust, the sounds (from noise and sine waves: nothing recorded).
+
+From Poly Haven, https://polyhaven.com (CC0 1.0, public domain: no credit is asked, here it is with thanks):
+  Chandelier 01                  https://polyhaven.com/a/Chandelier_01
+  Velour Velvet                  https://polyhaven.com/a/velour_velvet
+  Quatrefoil Jacquard Fabric     https://polyhaven.com/a/quatrefoil_jacquard_fabric
+  Herringbone Parquet            https://polyhaven.com/a/herringbone_parquet
+
+License of this model and these materials: https://creativecommons.org/publicdomain/zero/1.0/
+Letters: Limelight and Bebas Neue (SIL Open Font License 1.1, ../fonts/Limelight-OFL.txt and ../fonts/BebasNeue-OFL.txt).
+
+Space Station. All of it made for APL TV: the cabin, its window, the airlock and its wheel, the desk, the frames, the buttons, the
+sounds (from noise and sine waves: nothing recorded). The Earth by night and its stars are computed too: no photograph, no map.
+Letters: Michroma and Archivo (SIL Open Font License 1.1, ../fonts/Michroma-OFL.txt and ../fonts/Archivo-OFL.txt).
+
+Showtime. All of it made for APL TV: the hall, its lights, the seats, the curtain and its folds, the numbers and the light through
+them, the sounds (from noise and sine waves: nothing recorded). No picture of anybody else, no brand's look, name or sound.
+Letters of the numbers: Inter (SIL Open Font License 1.1, ../fonts/Inter-OFL.txt).

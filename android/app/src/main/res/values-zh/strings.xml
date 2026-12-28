@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_empty">打开一次 APL TV，即可在此查看你的频道和观看进度。</string>
+    <string name="widget_about">查看收藏频道正在播出的节目，或继续观看。</string>
+</resources>

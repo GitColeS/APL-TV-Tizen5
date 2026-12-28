@@ -10,6 +10,7 @@ What the Worker does:
 - accepts only APL TV's reports (48 KB at most), 6 per address and per hour, 300 per day in all;
 - cuts out passwords, tokens, MAC addresses and providers' addresses again, in case one slipped through;
 - the same crash again (same error, same version, same kind of TV) becomes a comment on its first issue, for 30 days;
+- a report sent from Settings gets its own issue; the same screen sending another within 30 minutes adds it there;
 - a report sent twice (a retry) is only counted once;
 - no `@mention` and no way out of the code blocks in what it writes.
 

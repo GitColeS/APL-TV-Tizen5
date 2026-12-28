@@ -3,6 +3,9 @@
 #
 #   apl-tv-v<version>.wgt   the app and its helper service (APLTVMedia.TV, APLTVMedia.Helper)
 #   SHA256SUMS-wgt.txt      its SHA256, checked by APL Launcher Setup before it installs it
+#   apl-tv-tizen4-v<version>.wgt and SHA256SUMS-tizen4.txt   (2.1.3) the same app for Samsung TVs of 2018 to 2020
+#                           (Tizen 4.0 to 5.5): config.xml asks for 4.0, without the voice privileges
+#                           (tools/make-tizen4.py). In the Release as apl-tv-tizen4.wgt.
 #
 # The package is signed with the Tizen SDK's default certificate. A retail screen only accepts a
 # package signed with a certificate that embeds its own DUID, so it does NOT install as is:
@@ -42,7 +45,7 @@ python3 "$ROOT/tools/check.py"
 echo "== APL TV $VERSION"
 rsync -a \
     --exclude '*.wgt' --exclude '.manifest.tmp' --exclude 'author-signature.xml' --exclude 'signature1.xml' \
-    --exclude '*.local.js' --exclude 'keys.example.js' \
+    --exclude '*.local.js' --exclude 'keys.example.js' --exclude 'store3d.room.js' --exclude '/3d/' --exclude 'downloads.js' \
     --exclude 'fonts/*.otf' --exclude 'fonts/*.OTF' --exclude 'fonts/*.ttf' --exclude 'fonts/*.TTF' --exclude 'sounds/' --exclude '.DS_Store' \
     "$ROOT/app/" "$WORK/app/"
 
@@ -79,8 +82,30 @@ for f in config.xml index.html icon.png icon-square.png version.json service/ser
          js/lang-fr.js js/lang-es.js js/lang-pl.js js/lang-it.js css/tv.css css/tv2.css author-signature.xml signature1.xml; do
     grep -q " $f\$" <<<"$LIST" || { echo "$f is missing from $NAME" >&2; exit 1; }
 done
+# (2.5) the files only phones and computers load (tools/make-build.py PHONE_ONLY) are not in a TV's package, nor named in its list
+! grep -q -E " js/downloads[.]js$" <<<"$LIST" || { echo "js/downloads.js ended up in $NAME" >&2; exit 1; }
+# (js/build.js holds the phones' list too, "phone_scripts", after the one a TV loads: only the TV's is looked at)
+BUILD="$(unzip -p "$OUT/$NAME" js/build.js)"; BUILD="${BUILD%%\"phone_scripts\"*}"
+! grep -q "downloads" <<<"$BUILD" || { echo "the TV's list in js/build.js of $NAME names downloads.js" >&2; exit 1; }
 # Inter Display (free) is in it; SF Pro and the sounds never are
 if grep -q -i -E " fonts/.+[.](otf|ttf)$| sounds/.+" <<<"$LIST"; then echo "SF Pro or sounds ended up in $NAME" >&2; exit 1; fi
 grep -q " fonts/InterDisplay-Regular.woff2$" <<<"$LIST" || { echo "Inter Display is missing from $NAME" >&2; exit 1; }
 (cd "$OUT" && sha256sum apl-tv-v*.wgt > SHA256SUMS-wgt.txt)
+
+# (2.1.3) The same files for Samsung TVs of 2018 to 2020 (Tizen 4.0 to 5.5), only config.xml changed: they refuse a
+# package that asks for Tizen 6.0. Its name does not start with apl-tv-v: APL Launcher Setup, Apps2Samsung and the
+# release's apl-tv.wgt keep taking the package above, whatever is next to it.
+echo "== Package for Tizen 4.0 to 5.5"
+python3 "$ROOT/tools/make-tizen4.py" "$WORK/app/config.xml"
+rm -f "$WORK/app/author-signature.xml" "$WORK/app/signature1.xml" "$WORK/app/.manifest.tmp"     # (signed again below)
+(cd "$WORK/app" && zip -qr "$WORK/web-tizen4.wgt" .)
+WGT4="$WORK/signed-tizen4.wgt"
+run_cli "$TZ" pack -t wgt -b "$WORK/web-tizen4.wgt" -o "$WGT4"
+[ -f "$WGT4" ] || { echo "tz pack produced no $WGT4" >&2; exit 1; }
+NAME4="apl-tv-tizen4-v$VERSION.wgt"
+cp "$WGT4" "$OUT/$NAME4"
+CONFIG4="$(unzip -p "$OUT/$NAME4" config.xml)"
+grep -q 'required_version="4.0"' <<<"$CONFIG4" || { echo "$NAME4: its config.xml does not ask for Tizen 4.0" >&2; exit 1; }
+! grep -q 'privilege/voicecontrol' <<<"$CONFIG4" || { echo "$NAME4: still asks for voicecontrol" >&2; exit 1; }
+(cd "$OUT" && sha256sum apl-tv-tizen4-v*.wgt > SHA256SUMS-tizen4.txt)
 ls -l "$OUT"

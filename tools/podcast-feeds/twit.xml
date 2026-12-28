@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0" xmlns:creativeCommons="http://backend.userland.com/creativeCommonsRssModule" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:rawvoice="http://www.rawvoice.com/rawvoiceRssModule/" xmlns:podcast="https://podcastindex.org/namespace/1.0" version="2.0">
+	<channel>
+		<title>This Week in Tech (Video)</title>
+		<itunes:author>TWiT</itunes:author>
+		<link>https://twit.tv/shows/this-week-in-tech</link>
+		<generator>TWiT Feed Generator v4.12</generator>
+		<docs>http://blogs.law.harvard.edu/tech/rss</docs>
+		<language>en-US</language>
+		<copyright>This work is licensed under a Creative Commons License - Attribution-NonCommercial-NoDerivatives 4.0 International - https://creativecommons.org/licenses/by-nc-nd/4.0/</copyright>
+		<creativeCommons:license>https://creativecommons.org/licenses/by-nc-nd/4.0/</creativeCommons:license>
+		<managingEditor>show@example.com (TWiT Editors)</managingEditor>
+		<webMaster>show@example.com (TWiT Engineering)</webMaster>
+		<ttl>720</ttl>
+		<sy:updatePeriod>weekly</sy:updatePeriod>
+		<sy:updateFrequency>1</sy:updateFrequency>
+		<lastBuildDate>Fri, 25 Dec 2026 00:01:01 PST</lastBuildDate>
+		<pubDate>Fri, 25 Dec 2026 00:01:01 PST</pubDate>
+		<rawvoice:frequency>weekly</rawvoice:frequency>
+		<rawvoice:location>Petaluma, CA</rawvoice:location>
+		<itunes:type>episodic</itunes:type>
+		<itunes:subtitle>Weekly tech news with Leo Laporte, and expert guests on AI, Big Tech, and privacy.</itunes:subtitle>
+		<itunes:summary><![CDATA[
+<p><em>This Week in Tech</em> is the top-ranked flagship tech podcast from TWiT.tv. Every Sunday, Leo Laporte and a roundtable of insiders explore the week's hottest tech news from AI to robots, and PCs to privacy. When it comes to tech, <em>TWiT</em> is]]></itunes:summary>
+		<description><![CDATA[
+<p><em>This Week in Tech</em> is the top-ranked flagship tech podcast from TWiT.tv. Every Sunday, Leo Laporte and a roundtable of insiders explore the week's hottest tech news from AI to robots, and PCs to privacy. When it comes to tech, <em>TWiT</em> is]]></description>
+		<itunes:keywords>TWiT, Technology, Leo Laporte, TechTV, This Week in Technology</itunes:keywords>
+		<rawvoice:rating tv="tv-g">tv-g</rawvoice:rating>
+		<itunes:explicit>no</itunes:explicit>
+		<itunes:block>no</itunes:block>
+		<googleplay:block>No</googleplay:block>
+		<podcast:funding url="https://twit.tv/clubtwit">Become a Club TWiT member!</podcast:funding>
+		<itunes:owner>
+			<itunes:name>Leo Laporte</itunes:name>
+			<itunes:email>show@example.com</itunes:email>
+		</itunes:owner>
+		<itunes:category text="Technology" />
+		<category>Tech News</category>
+		<image>
+			<title>This Week in Tech (Video)</title>
+			<url>https://elroy.twit.tv/sites/default/files/styles/twit_album_art_2048x2048/public/images/shows/This%20Week%20in%20Tech/album_art/hd/TWIT_albumart_standard_video.jpg</url>
+			<link>https://twit.tv/shows/this-week-in-tech</link>
+		</image>
+		<itunes:image href="https://elroy.twit.tv/sites/default/files/styles/twit_album_art_2048x2048/public/images/shows/This%20Week%20in%20Tech/album_art/hd/TWIT_albumart_standard_video.jpg" />
+		<itunes:new-feed-url>https://feeds.twit.tv/twit_video_hd.xml</itunes:new-feed-url>
+		<rawvoice:subscribe feed="https://feeds.twit.tv/twit_video_hd.xml" itunes="https://podcasts.apple.com/us/podcast/this-week-in-tech-video/id478840375" html="https://twit.tv/shows/this-week-in-tech"></rawvoice:subscribe>
+		<atom:link href="https://feeds.twit.tv/twit_video_hd.xml" type="application/rss+xml" rel="self"/>
+		<item>
+			<title>TWiT 1115: AI Ponytail - 81 US Government Agencies Hacked via IIS Vulnerability</title>
+			<itunes:title>AI Ponytail - 81 US Government Agencies Hacked via IIS Vulnerability</itunes:title>
+			<itunes:episodeType>full</itunes:episodeType>
+			<itunes:author>TWiT</itunes:author>
+			<pubDate>Sun, 20 Dec 2026 19:25:16 PST</pubDate>
+			<itunes:episode>1115</itunes:episode>
+			<podcast:episode>1115</podcast:episode>
+			<link>https://twit.tv/shows/this-week-in-tech/episodes/1115</link>
+			<comments>https://twit.tv/shows/this-week-in-tech/episodes/1115</comments>
+			<category>News</category>
+			<category>Tech News</category>
+			<itunes:explicit>no</itunes:explicit>
+			<itunes:subtitle>81 US Government Agencies Hacked via IIS Vulnerability</itunes:subtitle>
+			<itunes:keywords>Technology, ai, Anthropic, claude, openAI, LLMs, AI safety, ai agents, muse, Meta, duet, Gemini Neon, prompt injection, cybersecurity, cyberattacks, open weights, declaude, Microsoft VEO, Copilot Excel, data breaches, privacy, regulation</itunes:keywords>
+			<description><![CDATA[
+<p>AI's rapid evolution has left even longtime experts rethinking what's possible, as the conversation shifts from hypothetical doomsday talk to hands-on experiments, jaw-dropping agent demos, and the social friction shaping tomorrow's tech. From hacked]]></description>
+			<itunes:summary><![CDATA[
+<p>AI's rapid evolution has left even longtime experts rethinking what's possible, as the conversation shifts from hypothetical doomsday talk to hands-on experiments, jaw-dropping agent demos, and the social friction shaping tomorrow's tech. From hacked]]></itunes:summary>
+			<content:encoded><![CDATA[
+<p>AI's rapid evolution has left even longtime experts rethinking what's possible, as the conversation shifts from hypothetical doomsday talk to hands-on experiments, jaw-dropping agent demos, and the social friction shaping tomorrow's tech. From hacked]]></content:encoded>
+			<itunes:image href="https://elroy.twit.tv/sites/default/files/styles/twit_thumb_720x405/public/images/episodes/2026/12/864096/hero/TWIT1115_thumbnail.jpg"/>
+			<guid isPermaLink="false">TWiT-1635-1115-864097</guid>
+			<rawvoice:isHd>yes</rawvoice:isHd>
+			<itunes:duration>3:11:27</itunes:duration>
+			<enclosure url="https://pscrb.fm/rss/p/mgln.ai/e/294/clrtpod.com/m/cdn.twit.tv/video/twit/twit1115/twit1115_h264m_1920x1080.mp4" length="3371071640" type="video/mp4"/>
+			<media:content url="https://pscrb.fm/rss/p/mgln.ai/e/294/clrtpod.com/m/cdn.twit.tv/video/twit/twit1115/twit1115_h264m_1920x1080.mp4" fileSize="3371071640" type="video/mp4" medium="video">
+				<media:title type="plain">TWiT 1115: AI Ponytail - 81 US Government Agencies Hacked via IIS Vulnerability</media:title>
+				<media:description type="plain">81 US Government Agencies Hacked via IIS Vulnerability</media:description>
+				<media:keywords>Technology, ai, Anthropic, claude, openAI, LLMs, AI safety, ai agents, muse, Meta, duet, Gemini Neon, prompt injection, cybersecurity, cyberattacks, open weights, declaude, Microsoft VEO, Copilot Excel, data breaches, privacy, regulation</media:keywords>
+				<media:thumbnail url="https://elroy.twit.tv/sites/default/files/styles/twit_slideshow_400x300/public/images/episodes/2026/12/864096/hero/TWIT1115_thumbnail.jpg" width="400" height="225" />
+				<media:rating scheme="urn:simple">nonadult</media:rating>
+				<media:rating scheme="urn:v-chip">tv-g</media:rating>
+				<media:category scheme="urn:iab:categories" label="Technology &amp; Computing">IAB19</media:category>
+				<media:credit role="host">Leo Laporte</media:credit>
+				<media:credit role="guest">Owen Thomas</media:credit>
+				<media:credit role="guest">Mikah Sargent</media:credit>
+				<media:credit role="guest">Louis Maresca</media:credit>
+			</media:content>
+				<podcast:person role="host" href="https://twit.tv/people/leo-laporte" img="https://elroy.twit.tv/sites/default/files/styles/twit_album_art_600x600/public/people/21/pictures/Leo_v1.jpg">Leo Laporte</podcast:person>
+				<podcast:person role="guest" href="https://x.com/owenthomas">Owen Thomas</podcast:person>
+				<podcast:person role="guest" href="https://twit.tv/people/mikah-sargent" img="https://elroy.twit.tv/sites/default/files/styles/twit_album_art_600x600/public/people/346331/pictures/img_5919.png">Mikah Sargent</podcast:person>
+				<podcast:person role="guest" href="https://twit.tv/people/louis-maresca" img="https://elroy.twit.tv/sites/default/files/styles/twit_album_art_600x600/public/people/50091/pictures/lmaresca.jpg">Louis Maresca</podcast:person>
+		</item>
+    <item>
+			<title>Give the Gift of Club TWiT</title>
+			<itunes:title>Give the Gift of Club TWiT</itunes:title>
+			<itunes:episodeType>bonus</itunes:episodeType>
+			<itunes:author>TWiT</itunes:author>
+			<pubDate>Sun, 20 Dec 2026 07:25:16 PST</pubDate>
+			<link>https://twit.tv/clubtwit</link>
+			<itunes:explicit>no</itunes:explicit>
+			<itunes:subtitle>New annual subscriptions are 10% off with coupon code "Holiday26" through December 31, 2026.</itunes:subtitle>
+			<description><![CDATA[
+<p>It's that time of year again and one of the hardest things is buying a gift for the geek in your life. This holiday season, give a year of <a href="https://twit.tv/clubtwit">Club TWiT</a>!</p><p>Through December 31, 2026, new annual subscriptions are 10%]]></description>
+			<itunes:summary><![CDATA[
+<p>It's that time of year again and one of the hardest things is buying a gift for the geek in your life. This holiday season, give a year of <a href="https://twit.tv/clubtwit">Club TWiT</a>!</p><p>Through December 31, 2026, new annual subscriptions are 10%]]></itunes:summary>
+			<content:encoded><![CDATA[
+<p>It's that time of year again and one of the hardest things is buying a gift for the geek in your life. This holiday season, give a year of <a href="https://twit.tv/clubtwit">Club TWiT</a>!</p><p>Through December 31, 2026, new annual subscriptions are 10%]]></content:encoded>
+			<guid isPermaLink="false">57b69f17-9ea5-45c8-9c49-74053f511c57</guid>
+			<itunes:duration>1:02</itunes:duration>
+			<enclosure url="https://cdn.twit.tv/drops/twit/8/8.mp4" length="15827536" type="video/mp4"/>
+			<media:content url="https://cdn.twit.tv/drops/twit/8/8.mp4" fileSize="15827536" type="video/mp4" medium="video">
+				<media:title type="plain">Give the Gift of Club TWiT</media:title>
+				<media:description type="plain">New annual subscriptions are 10% off with coupon code "Holiday26" through December 31, 2026.</media:description>
+			</media:content>
+		</item>
+  </channel>
+</rss>

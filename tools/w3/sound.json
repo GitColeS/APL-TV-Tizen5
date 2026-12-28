@@ -1,0 +1,68 @@
+{
+ "{format} sound doesn't play here.": {
+  "ar": "صوت {format} لا يعمل هنا.",
+  "de": "{format}-Ton läuft hier nicht.",
+  "es": "El sonido {format} no suena aquí.",
+  "fr": "Le son {format} n'est pas lu ici.",
+  "it": "L'audio {format} non funziona qui.",
+  "pl": "Dźwięk {format} tu nie działa.",
+  "pt": "O som {format} não toca aqui.",
+  "tr": "{format} sesi burada çalmıyor.",
+  "zh": "这里无法播放 {format} 声音。"
+ },
+ "{name} can play it: Settings > Playback > Player.": {
+  "ar": "يمكن لـ {name} تشغيله: الإعدادات > التشغيل > المشغّل.",
+  "de": "{name} kann es: Einstellungen > Wiedergabe > Player.",
+  "es": "{name} puede: Ajustes > Reproducción > Reproductor.",
+  "fr": "{name} sait le lire : Réglages > Lecture > Lecteur.",
+  "it": "{name} può: Impostazioni > Riproduzione > Lettore.",
+  "pl": "{name} potrafi: Ustawienia > Odtwarzanie > Odtwarzacz.",
+  "pt": "O {name} consegue: Configurações > Reprodução > Player.",
+  "tr": "{name} çalabilir: Ayarlar > Oynatma > Oynatıcı.",
+  "zh": "{name} 可以：设置 > 播放 > 播放器。"
+ },
+ "Install VLC, then choose it in Settings > Playback > Player.": {
+  "ar": "ثبّت VLC ثم اختره من الإعدادات > التشغيل > المشغّل.",
+  "de": "Installiere VLC und wähle es unter Einstellungen > Wiedergabe > Player.",
+  "es": "Instala VLC y elígelo en Ajustes > Reproducción > Reproductor.",
+  "fr": "Installe VLC, puis choisis-le dans Réglages > Lecture > Lecteur.",
+  "it": "Installa VLC, poi sceglilo in Impostazioni > Riproduzione > Lettore.",
+  "pl": "Zainstaluj VLC i wybierz go: Ustawienia > Odtwarzanie > Odtwarzacz.",
+  "pt": "Instale o VLC e escolha-o em Configurações > Reprodução > Player.",
+  "tr": "VLC'yi yükleyin, sonra seçin: Ayarlar > Oynatma > Oynatıcı.",
+  "zh": "安装 VLC，然后在“设置 > 播放 > 播放器”中选择它。"
+ },
+ "Look for Dolby Tracks": {
+  "ar": "البحث عن مسارات Dolby",
+  "de": "Dolby-Tonspuren suchen",
+  "es": "Buscar pistas Dolby",
+  "fr": "Chercher les pistes Dolby",
+  "it": "Cerca tracce Dolby",
+  "pl": "Szukaj ścieżek Dolby",
+  "pt": "Buscar faixas Dolby",
+  "tr": "Dolby Parçalarını Ara",
+  "zh": "查找杜比音轨"
+ },
+ "For Dolby sound. Later if you hear the words before the lips move, earlier if after.": {
+  "ar": "لصوت Dolby. أخّره إذا سمعت الكلام قبل حركة الشفاه، وقدّمه إذا سمعته بعدها.",
+  "de": "Für Dolby-Ton. Später, wenn du die Worte vor den Lippenbewegungen hörst, früher, wenn danach.",
+  "es": "Para el sonido Dolby. Más tarde si oyes las palabras antes de que se muevan los labios, antes si es después.",
+  "fr": "Pour le son Dolby. Plus tard si tu entends les mots avant que les lèvres bougent, plus tôt si c'est après.",
+  "it": "Per l'audio Dolby. Più tardi se senti le parole prima che le labbra si muovano, prima se dopo.",
+  "pl": "Dla dźwięku Dolby. Później, jeśli słyszysz słowa przed ruchem ust, wcześniej, jeśli po nim.",
+  "pt": "Para o som Dolby. Mais tarde se você ouve as palavras antes de os lábios se moverem, mais cedo se for depois.",
+  "tr": "Dolby sesi için. Sözleri dudaklar kıpırdamadan önce duyuyorsanız daha geç, sonra duyuyorsanız daha erken.",
+  "zh": "适用于杜比声音。先听到说话、后看到嘴动就调晚，反之就调早。"
+ },
+ "The newest APL TV app for computers plays Dolby: {link}": {
+  "ar": "أحدث نسخة من تطبيق APL TV للكمبيوتر تشغّل صوت Dolby: {link}",
+  "de": "Die neueste APL TV App für Computer spielt Dolby ab: {link}",
+  "es": "La versión más reciente de APL TV para ordenador reproduce Dolby: {link}",
+  "fr": "La dernière version d'APL TV pour ordinateur lit le Dolby : {link}",
+  "it": "L'ultima versione di APL TV per computer riproduce il Dolby: {link}",
+  "pl": "Najnowsza wersja APL TV na komputer odtwarza dźwięk Dolby: {link}",
+  "pt": "A versão mais recente do APL TV para computador reproduz Dolby: {link}",
+  "tr": "APL TV'nin en yeni bilgisayar sürümü Dolby sesi çalar: {link}",
+  "zh": "最新的 APL TV 电脑版可以播放杜比声音：{link}"
+ }
+}

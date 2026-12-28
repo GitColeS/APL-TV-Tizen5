@@ -5,6 +5,10 @@
                                             (apl-tv-vX.Y.Z-lg-webos.ipk, SHA256SUMS-ipk.txt and
                                             apl-tv.manifest.json for the webOS Homebrew Channel)
     python tools/make-webos.py --dev        your own TV, with the development log (js/dev.local.js)
+    python tools/make-webos.py --store      (2.5.7) the package for LG's Seller Lounge (LG Content Store):
+                                            apl-tv-vX.Y.Z-lg-store.ipk, ids com.aplsuite.apltv and
+                                            com.aplsuite.apltv.service, no personal file, updated by the store
+                                            (tools/store_variant.py). With --no-torrents: none of them in it.
 
 Then, with LG's webOS CLI (npm install -g @webos-tools/cli) and the TV in Developer Mode:
     ares-install -d <tv> dist/com.knikt.apltv_<version>_all.ipk
@@ -20,10 +24,13 @@ import json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 A = os.path.join(ROOT, "app")
-APP_ID = "com.knikt.apltv"
+GITHUB_ID = "com.knikt.apltv"
+store = "--store" in sys.argv
+no_torrents = store and "--no-torrents" in sys.argv
+APP_ID = "com.aplsuite.apltv" if store else GITHUB_ID
 SERVICE_ID = APP_ID + ".service"
 
-release = "--release" in sys.argv
+release = "--release" in sys.argv or store          # a store's package holds no personal file either
 dev = "--dev" in sys.argv and not release
 out = os.path.join(ROOT, "dist")
 if "--out" in sys.argv:
@@ -43,6 +50,10 @@ def skip(rel):
     if rel.split("/")[0] in SKIP_TOP or rel.endswith(".wgt"):
         return True
     if rel in ("js/keys.local.js", "js/dev.local.js", "js/keys.example.js"):
+        return True
+    # (2.5) never on a TV: the Video Store in 3D and its scene, 3d/ (it shows the simple one, js/store3d.js), and the files only phones and
+    # computers load (tools/make-build.py PHONE_ONLY)
+    if rel in ("js/store3d.room.js", "js/downloads.js") or rel.startswith("3d/"):
         return True
     # SF Pro (Apple's license) and the sounds stay out; Inter Display (free, fonts/Inter-OFL.txt) goes everywhere
     if release and ((rel.startswith("fonts/") and rel.lower().endswith((".otf", ".ttf"))) or (rel.startswith("sounds/") and not rel.endswith((".css", ".md", ".txt")))):
@@ -77,16 +88,10 @@ if dev and os.path.exists(dev_src):
 else:
     open(os.path.join(app_dir, "js", "dev.local.js"), "w", encoding="utf-8", newline="\n").write("/* release build */\n")
 
-# Icons: 80 x 80 and 130 x 130 (LG's sizes), from the 512 x 512 one
-from PIL import Image
-icon = Image.open(os.path.join(A, "icon.png")).convert("RGBA")
-icon.resize((80, 80), Image.LANCZOS).save(os.path.join(app_dir, "icon.png"))
-icon.resize((130, 130), Image.LANCZOS).save(os.path.join(app_dir, "largeIcon.png"))
-# Splash: the logo on black, as the app's own start screen
-splash = Image.new("RGB", (1920, 1080), (0, 0, 0))
-logo = icon.resize((300, 300), Image.LANCZOS)
-splash.paste(logo, ((1920 - 300) // 2, (1080 - 300) // 2), logo)
-splash.save(os.path.join(app_dir, "splash.png"))
+# Icons (80 and 130, LG's sizes, one flat black: the tile around them has the same, iconColor) and the start picture,
+# the same as the app's own start screen: drawn at their size by tools/make-icons.py
+for f in ("icon.png", "largeIcon.png", "splash.png"):
+    shutil.copy2(os.path.join(ROOT, "brand", "lg", f), os.path.join(app_dir, f))
 
 appinfo = {
     "id": APP_ID,
@@ -97,6 +102,7 @@ appinfo = {
     "title": "APL TV",
     "icon": "icon.png",
     "largeIcon": "largeIcon.png",
+    "iconColor": "#111114",
     "splashBackground": "splash.png",
     "bgColor": "#000000",
     "resolution": "1920x1080",
@@ -115,16 +121,39 @@ json.dump({"id": SERVICE_ID, "description": "Phone setup page, TV guides and net
            "services": [{"name": SERVICE_ID, "description": "APL TV helper"}]},
           open(os.path.join(svc_dir, "services.json"), "w", encoding="utf-8", newline="\n"), indent=2)
 
-print("APL TV", version, "for webOS:", "release" if release else ("dev" if dev else "personal"), "->", work)
+if store:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import store_variant
+    store_variant.mark(app_dir, "lg", no_torrents)
+    store_variant.ids(app_dir, [(GITHUB_ID, APP_ID)])
+    store_variant.ids(svc_dir, [(GITHUB_ID, APP_ID)])
+
+print("APL TV", version, "for webOS:", "LG's store" + (", no torrents" if no_torrents else "") if store else "release" if release else ("dev" if dev else "personal"), "->", work)
 
 if "--no-package" in sys.argv:
     sys.exit(0)
 ares = shutil.which("ares-package") or shutil.which("ares-package.cmd")
 if not ares:
     sys.exit("ares-package not found: npm install -g @webos-tools/cli")
-subprocess.check_call([ares, "--no-minify", "-o", out, app_dir, svc_dir])
 ipk = os.path.join(out, "%s_%s_all.ipk" % (APP_ID, version))
-if release:
+def package(resolution):
+    # (2.5.8) LG reads the size it draws an app at (1920x1080, or 3840x2160 on a 4K TV) when the app is installed: one package for each
+    appinfo["resolution"] = resolution
+    json.dump(appinfo, open(os.path.join(app_dir, "appinfo.json"), "w", encoding="utf-8", newline="\n"), indent=2)
+    subprocess.check_call([ares, "--no-minify", "-o", out, app_dir, svc_dir])
+# the 4K one first (Settings > Display > Interface Resolution): the folder and the plain name end in 1080p, everyone's.
+# Not for LG's store, which takes 1920x1080 and 1280x720 only
+if not store and (release or "--4k" in sys.argv):
+    package("3840x2160")
+    uhd = os.path.join(out, "apl-tv-v%s-lg-webos-4k.ipk" % version)
+    shutil.move(ipk, uhd)
+    print("4K package:", uhd, os.path.getsize(uhd), "bytes")
+package("1920x1080")
+if store:
+    final = os.path.join(out, "apl-tv-v%s-lg-store%s.ipk" % (version, "-no-torrents" if no_torrents else ""))
+    shutil.move(ipk, final)
+    ipk = final
+elif release:
     # The published names, its SHA256, and the manifest the webOS Homebrew Channel reads to install it
     import hashlib
     final = os.path.join(out, "apl-tv-v%s-lg-webos.ipk" % version)

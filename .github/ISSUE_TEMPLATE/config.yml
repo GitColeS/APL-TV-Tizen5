@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: APL Launcher (the home screen for Samsung TVs)
-    url: https://github.com/Knikt/APL-Launcher-for-TizenOS/issues
+  - name: Questions and help on Reddit (r/APLSuite)
+    url: https://www.reddit.com/r/APLSuite/
+    about: Ask how to do something, share your setup, or see what others found.
+  - name: APL Launcher (the home screen for Samsung, LG and Android TV)
+    url: https://github.com/Knikt/APL-Launcher/issues
     about: Questions about APL Launcher itself go to its own repository.

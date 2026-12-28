@@ -1,0 +1,125 @@
+/* year.css: (3.0) Your Year (js/year.js). Its own dark stage in every theme; everything on it is in em of .yr, whose size
+   js/year.js sets: the stage is 192 x 108 lying, 76 wide standing (.is-tall). Only transform and opacity ever move. */
+
+.yr { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 29; overflow: hidden; background: #050608; color: #fff; opacity: 0; transition: opacity 300ms ease; -webkit-user-select: none; user-select: none; touch-action: none; }
+.yr.is-on { opacity: 1; }
+body.in-year .views, body.in-year .bg, body.in-year .top { visibility: hidden; }
+.yr__bgs, .yr__fg, .yr__bg, .yr__sc { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.yr__bg { overflow: hidden; will-change: transform, opacity; }
+.yr__sc { pointer-events: none; }
+.yr__l { position: absolute; will-change: transform, opacity; }
+.yr h2, .yr p { margin: 0; }
+.yr h2 { font-size: 14em; line-height: 0.98; font-weight: 700; letter-spacing: -0.025em; }
+.yr p { margin-top: 0.55em; font-size: 4.7em; line-height: 1.26; font-weight: 500; color: rgba(255,255,255,0.84); text-wrap: balance; }
+.yr__say { font-size: 4.7em; line-height: 1.2; font-weight: 500; color: rgba(255,255,255,0.84); margin-bottom: 0.45em; }
+.yr__spin { display: flex; align-items: center; justify-content: center; height: 100%; }
+.yr .is-win { color: transparent; -webkit-text-fill-color: transparent; -webkit-background-clip: text; background-clip: text; }
+.yr__po { position: relative; overflow: hidden; width: 20em; height: 30em; border-radius: 1.1em; background: #20242e; box-shadow: 0 2.6em 5em -1em rgba(0,0,0,0.6); }
+.yr__po img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.yr__po span { display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 8%; font-size: 2.6em; line-height: 1.2; font-weight: 600; text-align: center; }
+
+/* the year */
+.yr__open { left: 0; right: 0; top: 0; bottom: 12em; display: flex; align-items: center; justify-content: center; }
+.yr__year { direction: ltr; font-size: 68em; line-height: 0.86; font-weight: 700; white-space: nowrap; }
+.yr__year b { display: inline-block; padding: 0 0.018em; letter-spacing: 0; }
+.yr__hello { left: 0; right: 0; top: 50%; text-align: center; font-size: 5.6em; line-height: 1.2; font-weight: 500; margin-top: 4.5em; } .yr__hello small { display: block; margin-top: 0.4em; font-size: 0.75em; color: rgba(255,255,255,0.7); }
+
+/* the time */
+.yr__reel { left: 0; right: 0; top: 50%; }
+.yr__row { display: flex; height: 27.8em; margin-bottom: 1.3em; opacity: 0.25; }
+.yr__row img { flex: none; width: 49.4em; height: 27.8em; margin-right: 1.3em; border-radius: 0.9em; object-fit: cover; }
+.yr__time { left: 8em; right: 8em; top: 0; bottom: 4em; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.yr__num { display: inline-block; direction: ltr; line-height: 1; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
+/* (a window as high as a figure: the ones that turn are not seen over the words under it) */
+.yr__num b { display: inline-block; height: 0.77em; overflow: hidden; vertical-align: top; } .yr__num b.is-dot { overflow: visible; } .yr__num b.is-dot::before { content: ""; display: block; margin-top: -0.12em; }
+.yr__num u { display: block; margin-top: -0.12em; text-decoration: none; transform: translateY(-80%); will-change: transform; } .yr__num i { display: block; height: 1em; font-style: normal; }
+.yr__time .yr__num { font-size: 56em; height: 0.77em; } .yr__unit { margin-top: 0.2em; font-size: 10em; line-height: 1.1; font-weight: 600; } .yr__time p { font-size: 5.4em; color: #fff; }
+
+/* the first */
+.yr__shot { position: absolute; top: 0; right: 0; bottom: 0; left: 0; } .yr__shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.yr__bg > i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.yr__one { left: 11em; bottom: 14em; width: 102em; } .yr__one.is-side { width: 86em; bottom: 0; top: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.yr__one p { font-size: 5.6em; } .yr__one .yr__say { font-size: 5.2em; }
+.yr__logo { display: block; max-width: 80em; max-height: 34em; margin: 1.6em 0 1em; }
+.yr__big { right: 20em; top: 50%; margin-top: -43em; } .yr__big .yr__po { width: 57.4em; height: 86em; border-radius: 1.8em; }
+
+/* the five: the same height above the ground, further and further away */
+.yr__head { left: 50%; margin-left: -12.14em; top: 1.3em; white-space: nowrap; font-size: 7em; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.yr__rank { left: 50%; } .yr__rank em { position: absolute; left: 0; top: 100%; margin-top: 0.16em; font-style: normal; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.yr__rank.is-1 { margin-left: -85em; top: 24em; } .yr__rank.is-1 .yr__po { width: 42em; height: 63em; border-radius: 1.5em; } .yr__rank.is-1 em { font-size: 9em; }
+.yr__rank.is-2 { margin-left: -37em; top: 27.6em; } .yr__rank.is-2 .yr__po { width: 35.4em; height: 53em; } .yr__rank.is-2 em { font-size: 7.6em; }
+.yr__rank.is-3 { margin-left: 4em; top: 30.6em; } .yr__rank.is-3 .yr__po { width: 29.4em; height: 44em; } .yr__rank.is-3 em { font-size: 6.4em; }
+.yr__rank.is-4 { margin-left: 38.4em; top: 33.4em; } .yr__rank.is-4 .yr__po { width: 24.6em; height: 37em; } .yr__rank.is-4 em { font-size: 5.4em; }
+.yr__rank.is-5 { margin-left: 67em; top: 35.6em; } .yr__rank.is-5 .yr__po { width: 20.6em; height: 31em; } .yr__rank.is-5 em { font-size: 4.6em; }
+
+/* words at the left, a picture at the right: the genre, the face, the moment, the channel */
+.yr__text { left: 11em; top: 0; bottom: 4em; width: 90em; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; } 
+.yr__wall { right: 0; top: 50%; width: 79em; height: 150em; margin-top: -75em; perspective: 150em; }
+.yr__tilt { position: absolute; left: 0; top: 50%; display: flex; width: 124em; margin-top: -86em; transform: rotateY(-30deg) rotateZ(3deg); transform-origin: 0 50%; }
+.yr__col { margin-right: 2.4em; } .yr__col .yr__po { width: 28em; height: 42em; margin-bottom: 2.4em; border-radius: 1.2em; }
+.yr__face { right: 0; top: 0; bottom: 0; width: 84em; overflow: hidden; } .yr__face img { display: block; margin-left: 4px; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; } .yr__face i { position: absolute; left: 0; right: 0; bottom: -1px; height: 34em; } .yr__face i.is-side { top: 0; right: auto; width: 38em; height: auto; }
+.yr__sc--person .yr__text { bottom: 34em; width: 94em; } .yr__few { left: 11em; bottom: 11em; display: flex; } .yr__few .yr__po { width: 16em; height: 24em; margin-right: 1.8em; border-radius: 0.9em; }
+.yr__ring { right: 13em; top: 50%; width: 86em; height: 86em; margin-top: -45em; } .yr__ring svg { display: block; width: 100%; height: 100%; } .yr__ring b { position: absolute; left: 0; right: 0; top: 50%; height: 0; margin: 0 auto; line-height: 0; text-align: center; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
+.yr__chan { right: 15em; top: 50%; width: 66em; height: 44em; margin-top: -24em; } .yr__chan i { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: center / contain no-repeat; font-style: normal; }
+
+/* the world */
+.yr__map { left: 50%; top: 3em; width: 176em; margin-left: -88em; } .yr__map svg { display: block; width: 100%; height: auto; margin: 0; }
+.yr__world { left: 11em; right: 11em; bottom: 10em; } .yr__line { display: flex; align-items: flex-end; } .yr__line .yr__num { font-size: 21em; height: 0.77em; } .yr__line span:last-child { margin: 0 0 -0.15em 0.4em; font-size: 9em; line-height: 1; font-weight: 600; } .yr__world p { margin-top: 0.7em; }
+
+/* the kind of viewer */
+.yr__kind { left: 0; right: 0; top: 0; bottom: 14em; display: flex; align-items: center; justify-content: center; text-align: center; } .yr__kind h2 { line-height: 0.96; padding: 0.02em 0.03em 0.12em; white-space: nowrap; }
+.yr__why { left: 0; right: 0; font-size: 5.6em; line-height: 1.25; font-weight: 500; text-align: center; color: rgba(255,255,255,0.88); }
+
+/* the card */
+.yr__sc--card { pointer-events: auto; }
+.yr__card { left: 24em; top: 50%; width: 52.9em; height: 94em; margin-top: -48em; } .yr__card.is-land { left: 9em; width: 108em; height: 60.75em; margin-top: -32em; }
+.yr__card canvas { display: block; width: 100%; height: 100%; border-radius: 1.8em; box-shadow: 0 3em 7em -1em rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.12); }
+/* (wide enough for the three buttons on one line in Grand Cinema, where they are larger) */
+.yr__side { left: 94em; top: 0; bottom: 4em; width: 92em; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; } .yr__side.is-land { left: 124em; width: 60em; }
+.yr__side h2 { font-size: 9em; line-height: 1.04; } .yr__side.is-land h2 { font-size: 7.4em; }
+.yr__how { display: flex; align-items: center; margin-top: 3.6em; } .yr__how:empty { display: none; } .yr__how p { flex: 1; min-width: 0; margin: 0; font-size: 3.1em; line-height: 1.34; }
+.yr__qr { flex: none; display: flex; align-items: center; justify-content: center; width: 28em; height: 28em; margin-right: 3em; border-radius: 1.8em; background: rgba(255,255,255,0.12); overflow: hidden; } .yr__qr canvas { display: block; width: 100%; height: 100%; } .yr__side.is-land .yr__how { flex-direction: column; align-items: flex-start; } .yr__side.is-land .yr__how p { margin-top: 0.8em; }
+.yr__btns { display: flex; flex-wrap: wrap; margin: 3.4em 0 0 -0.9em; } .yr__btns .btn { margin: 0.33em; height: 2.5em; padding: 0 1.15em; border-radius: 1.25em; font-size: 2.7em; } .yr__btns .btn svg { width: 1.1em; height: 1.1em; }
+
+/* where you are, and that it waits */
+.yr__dots { position: absolute; left: 0; right: 0; bottom: 4em; display: flex; justify-content: center; pointer-events: none; }
+.yr__dots i { display: block; width: 0.9em; height: 0.9em; margin: 0 0.6em; border-radius: 0.45em; overflow: hidden; background: rgba(255,255,255,0.32); } .yr__dots i.is-past { background: rgba(255,255,255,0.7); }
+.yr__dots i.is-on { width: 5.4em; } .yr__dots u { display: block; width: 100%; height: 100%; border-radius: 0.45em; background: #fff; transform-origin: 0 50%; }
+.yr__pause { position: absolute; right: 4.4em; top: 4.4em; box-sizing: border-box; width: 7em; height: 7em; padding: 1.8em; border-radius: 50%; background: rgba(0,0,0,0.34); opacity: 0; transition: opacity 160ms ease; pointer-events: none; } .yr__pause svg { display: block; width: 100%; height: 100%; } .yr.is-held .yr__pause { opacity: 1; } .yr.is-end .yr__pause { display: none; }
+
+/* ---------- a phone standing ---------- */
+.is-tall .yr__fg { top: var(--safe-top, 0px); bottom: var(--safe-bottom, 0px); }
+.is-tall .yr__year { font-size: 26.5em; } .is-tall .yr__open { bottom: 8em; } .is-tall .yr__hello { font-size: 5em; margin-top: 2.6em; padding: 0 1em; }
+.is-tall .yr__time .yr__num { font-size: 34em; } .is-tall .yr__time { left: 5em; right: 5em; } .is-tall p { font-size: 4.6em; }
+.is-tall .yr__one, .is-tall .yr__one.is-side { left: 5em; right: 5em; width: auto; top: auto; bottom: 13em; display: block; text-align: center; } .is-tall .yr__one p, .is-tall .yr__one .yr__say { font-size: 4.7em; } .is-tall .yr__logo { max-width: 62em; max-height: 22em; margin: 1.6em auto 1em; }
+.is-tall .yr__big { left: 50%; right: auto; top: 12em; margin: 0 0 0 -29em; } .is-tall .yr__big .yr__po { width: 58em; height: 87em; }
+.is-tall .yr__head { left: 0; right: 0; margin-left: 0; top: 50%; margin-top: -9em; text-align: center; }
+.is-tall .yr__rank.is-1 { margin-left: -33em; top: 50%; margin-top: -49em; } .is-tall .yr__rank.is-1 .yr__po { width: 37.4em; height: 56em; }
+.is-tall .yr__rank.is-2 { margin-left: 7.6em; top: 50%; margin-top: -31em; } .is-tall .yr__rank.is-2 .yr__po { width: 25.4em; height: 38em; }
+.is-tall .yr__rank.is-3 { margin-left: -33em; top: 50%; margin-top: 21em; } .is-tall .yr__rank.is-3 .yr__po { width: 22em; height: 33em; }
+.is-tall .yr__rank.is-4 { margin-left: -7.7em; top: 50%; margin-top: 25.6em; } .is-tall .yr__rank.is-4 .yr__po { width: 19em; height: 28.4em; }
+.is-tall .yr__rank.is-5 { margin-left: 14.6em; top: 50%; margin-top: 29em; } .is-tall .yr__rank.is-5 .yr__po { width: 16.6em; height: 25em; }
+.is-tall .yr__text, .is-tall .yr__sc--person .yr__text { left: 5em; right: 5em; width: auto; top: auto; bottom: 14em; align-items: center; text-align: center; } .is-tall .yr__sc--person .yr__text { bottom: 38em; }
+.is-tall .yr__wall { left: 0; right: 0; width: auto; top: 0; height: 112em; margin: 0; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 66%, transparent 98%); } .is-tall .yr__tilt { left: 4em; width: 90em; margin-top: -80em; transform: rotateY(-18deg) rotateZ(3deg); }
+.is-tall .yr__col .yr__po { width: 24em; height: 36em; }
+/* (the photo ends before its fade does: a row of it showed as a thin line) */
+.is-tall .yr__face img { margin-left: 0; height: calc(100% - 4px); } .is-tall .yr__face { left: 0; right: 0; bottom: auto; top: 0; width: auto; height: 100em; } .is-tall .yr__few { left: 0; right: 0; justify-content: center; bottom: 12em; } .is-tall .yr__few .yr__po { width: 14em; height: 21em; margin: 0 0.9em; }
+.is-tall .yr__ring { left: 50%; right: auto; top: 50%; width: 64em; height: 64em; margin: -58em 0 0 -32em; } .is-tall .yr__sc--when .yr__text, .is-tall .yr__sc--channel .yr__text { bottom: calc(50% - 56em); }
+.is-tall .yr__chan { left: 50%; right: auto; top: 50%; width: 56em; margin: -48em 0 0 -28em; }
+.is-tall .yr__map { width: 72em; margin-left: -36em; top: 26em; } .is-tall .yr__map.is-pan { left: 0; width: 170em; margin-left: 0; top: 14em; } .is-tall .yr__world { left: 5em; right: 5em; bottom: 13em; text-align: center; } .is-tall .yr__line { justify-content: center; }
+.is-tall .yr__why { padding: 0 1em; font-size: 5em; }
+.is-tall .yr__card { left: 50%; top: 13em; width: 60.8em; height: 108em; margin: 0 0 0 -30.4em; } .is-tall .yr__card.is-land { left: 50%; top: 50%; width: 70em; height: 39.4em; margin: -28em 0 0 -35em; }
+.is-tall .yr__side, .is-tall .yr__side.is-land { left: 3em; right: 3em; width: auto; top: auto; bottom: 4em; align-items: center; } .is-tall .yr__side h2 { display: none; } .is-tall .yr__btns { justify-content: center; margin: 0; } .is-tall .yr__btns .btn { margin: 0.25em; }
+.is-tall.is-end .yr__dots { display: none !important; }
+.is-tall .yr__pause { right: 2em; top: calc(var(--safe-top, 0px) + 1.6em); }
+.is-short .yr__big { margin-left: -20em; } .is-tall.is-short .yr__big .yr__po { width: 40em; height: 60em; } .is-tall.is-short .yr__wall { height: 88em; } .is-tall.is-short .yr__face { height: 74em; } .is-tall.is-short .yr__few { bottom: 10em; }
+.is-tall.is-short .yr__card { width: 50.6em; height: 90em; margin-left: -25.3em; } .is-tall.is-short .yr__card.is-land { width: 70em; height: 39.4em; margin-left: -35em; }
+
+/* Light Mode: flat, as everywhere (css/tv2.css html.lite) */
+html.lite .yr__po, html.lite .yr__card canvas { box-shadow: none; }
+
+/* Home's row */
+.card--year, .card--year .card__art { width: 640px; } .card--year .card__art { height: 236px; background: #14171f; }
+.yrc__y { position: absolute; left: 34px; top: 0; bottom: 0; display: flex; align-items: center; direction: ltr; font-size: 176px; line-height: 1; font-weight: 700; white-space: nowrap; } .yrc__y b { display: block; color: rgba(255,255,255,0.9); }
+.yrc__y b.is-win { color: transparent; -webkit-text-fill-color: transparent; -webkit-background-clip: text; background-clip: text; }
+.yrc__p { position: absolute; right: 44px; top: 50%; width: 40px; height: 40px; margin-top: -20px; color: #fff; } .yrc__p svg { display: block; }

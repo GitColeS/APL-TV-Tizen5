@@ -17,7 +17,8 @@ const MAX_BYTES = 48 * 1024;         // a report is about 15 KB
 const PER_SCREEN_HOUR = 6;           // reports per address (IP) and per hour
 const PER_DAY = 300;                 // reports per day in all: past that, the next day
 const SAME_DAYS = 30;                // how long the same crash keeps adding to its issue
-const PLATFORMS = ["android", "tizen", "webos", "preview"];
+const REPORT_AGAIN = 30 * 60;        // (2.4.2) seconds: a report from Settings sent again by the same screen joins its first
+const PLATFORMS = ["android", "tizen", "webos", "ios", "desktop", "web", "preview"];   // (2.1.3) iPhones, iPads and computers sent "ios" and "desktop" since 2.1.2: refused until then; (2.3) "web": web.aplsuite.com
 
 export default {
     async fetch(req, env) {
@@ -43,14 +44,18 @@ export default {
         if (await count(kv, "ip:" + ip + ":" + hour, 3600) > PER_SCREEN_HOUR) return answer({ error: "too many reports, later" }, 429);
         if (await count(kv, "day:" + day, 86400) > PER_DAY) return answer({ error: "too many reports today" }, 429);
 
-        // a report sent from Settings is about one person's problem: always its own issue
-        const sig = await hash([rep.platform, rep.version, rep.kind, rep.kind === "report" ? rep.id : signature(rep.reason)].join("|"));
+        /* a report sent from Settings is about one person's problem: its own issue. (2.4.2) Sent again by the same screen
+           (its address, the same version and model) within 30 minutes, it joins the first one (#281 to #285: one
+           Beko TV, 5 reports in a minute, 5 issues). The others come together by TV model too: a stop with no error of
+           its own ("closed") grouped every TV of a version in one issue before */
+        const manual = rep.kind === "report";
+        const sig = await hash((manual ? [rep.platform, rep.version, "report", rep.model || "", ip] : [rep.platform, rep.version, rep.kind, signature(rep.reason), rep.model || ""]).join("|"));
         const first = await get(kv, "sig:" + sig);
         let res;
         if (first) res = await github(env, "POST", "/issues/" + first + "/comments", { body: commentBody(rep) });
         if (!first || (res && res.status === 404 || res && res.status === 410)) {
             res = await github(env, "POST", "/issues", { title: title(rep), body: issueBody(rep) });
-            if (res.ok) { const made = await res.json(); await put(kv, "sig:" + sig, String(made.number), SAME_DAYS * 86400); }
+            if (res.ok) { const made = await res.json(); await put(kv, "sig:" + sig, String(made.number), manual ? REPORT_AGAIN : SAME_DAYS * 86400); }
         }
         if (!res.ok) return answer({ error: "GitHub said " + res.status }, 502);
         await put(kv, "id:" + rep.id, "1", 7 * 86400);

@@ -1,7 +1,8 @@
 name: Issue labels
 
-# The TV chosen in an issue form ("Your TV") becomes a label: samsung, lg-webos, android-tv or all-tvs.
-# Filter the issues by TV with these labels. The issue's text is only read, never run.
+# The screen chosen in an issue form ("Your screen", "Your TV" in older issues) becomes a label: samsung, lg-webos,
+# android-tv, iphone-ipad, android-phone, windows, macos, linux or all-screens. Filter the issues by screen with these labels.
+# The issue's text is only read, never run.
 on:
   issues:
     types: [opened, edited]
@@ -20,17 +21,27 @@ jobs:
               "samsung":    ["1428a0", "Samsung TVs and monitors (Tizen)"],
               "lg-webos":   ["a50034", "LG TVs (webOS)"],
               "android-tv": ["3ddc84", "Android TV, Google TV and Fire TV"],
-              "all-tvs":    ["6e7781", "Every TV"]
+              "iphone-ipad":   ["8e8e93", "iPhone and iPad"],
+              "android-phone": ["a4c639", "Android phones and tablets"],
+              "windows":    ["0078d4", "Windows PCs"],
+              "macos":      ["1d1d1f", "Macs"],
+              "linux":      ["fcc624", "Linux and the Steam Deck"],
+              "all-screens": ["6e7781", "Every screen"]
             };
             const body = context.payload.issue.body || "";
-            const m = body.match(/###\s*Your TV\s*\r?\n+\s*([^\r\n]+)/i);
+            const m = body.match(/###\s*Your (?:TV|screen)\s*\r?\n+\s*([^\r\n]+)/i);
             if (!m) return;
             const value = m[1].trim();
             const want = [];
             if (/samsung|tizen/i.test(value)) want.push("samsung");
             if (/\blg\b|webos/i.test(value)) want.push("lg-webos");
-            if (/android|google tv|fire tv/i.test(value)) want.push("android-tv");
-            if (/all tvs/i.test(value)) want.push("all-tvs");
+            if (/android (?:phone|tablet)/i.test(value)) want.push("android-phone");
+            else if (/android|google tv|fire tv/i.test(value)) want.push("android-tv");
+            if (/iphone|ipad/i.test(value)) want.push("iphone-ipad");
+            if (/windows/i.test(value)) want.push("windows");
+            if (/\bmac\b|macos/i.test(value)) want.push("macos");
+            if (/linux|steam deck/i.test(value)) want.push("linux");
+            if (/all tvs|every screen/i.test(value)) want.push("all-screens");
             const { owner, repo } = context.repo, issue_number = context.payload.issue.number;
             for (const name of Object.keys(LABELS)) {
               try { await github.rest.issues.getLabel({ owner, repo, name }); }

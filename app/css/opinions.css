@@ -1,0 +1,197 @@
+/* (3.0) The opinions after an episode or a film (js/opinions.js): how it felt, who was the best, what people say.
+   The player keeps its way from left to right in Arabic (js/rtl.js): what is only there is named .osd__op..., and the
+   feelings, which are in both, are spaced the same on their two sides. */
+
+/* ---------- the feelings: a disc each; its color grows behind the icon with its share ---------- */
+.opb__h { display: flex; justify-content: space-between; align-items: baseline; height: 38px; }
+.opb__h b { font-size: 27px; font-weight: 700; white-space: nowrap; }
+.opb__h span { font-size: 23px; font-weight: 600; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0 0 0 20px; }
+.opb__r { display: flex; }
+.opf { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.opf__d { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,0.11) center 18% / cover no-repeat; font-style: normal; }
+.opf__d u { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 50%; transform: scale(0); opacity: 0.92; }
+.opf__d svg { position: relative; }
+.opf__d em { position: absolute; right: -3px; bottom: -3px; width: 28px; height: 28px; border-radius: 50%; display: none; align-items: center; justify-content: center; background: #fff; color: #111; box-shadow: 0 0 0 3px rgba(20,22,30,0.9); }
+.opf.is-mine .opf__d em { display: flex; }
+.opb.is-told .opb__how .opf__d { color: #fff; }
+.opf b { color: rgba(255,255,255,0.86); font-size: 21px; font-weight: 600; line-height: 26px; margin-top: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opf s { color: #fff; text-decoration: none; font-size: 27px; font-weight: 700; line-height: 32px; height: 32px; font-variant-numeric: tabular-nums; }
+.is-lively .opf__d u { transition: transform 520ms cubic-bezier(0.25, 1, 0.5, 1); }
+.is-lively .opf__d { transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1); }
+.is-lively .opb.is-told .opf s, .is-lively .opb__who { animation: opIn 300ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+.is-lively .opf__d.is-pop { animation: none; }
+@keyframes opIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.opf.is-focused .opf__d { transform: scale(1.14); box-shadow: 0 12px 26px rgba(0,0,0,0.45); }
+.opb__how .opf.is-focused .opf__d { background: var(--focus-bg); }
+.opb .opb__how .opf.is-focused .opf__d { color: inherit; }
+.opf.is-focused .opf__d u { opacity: 0; }
+.opf--who.is-focused .opf__d { box-shadow: 0 0 0 5px #fff, 0 12px 26px rgba(0,0,0,0.45); }
+.opf.is-focused b { color: #fff; }
+
+/* beside the Next Episode card and in the small window: no word under the discs, the one you are on is said above */
+.opb--s .opb__r, .opb--m .opb__r { justify-content: space-between; }
+.opb--s .opf__d { width: 68px; height: 68px; }
+.opb--s .opf { width: 78px; }
+.opb--s .opf b { display: none; }
+.opb--s .opf s { font-size: 21px; line-height: 28px; height: 0; margin-top: 0; }
+.opb--s .is-told .opf s, .opb--s.is-told .opb__how .opf s { height: 28px; margin-top: 8px; }
+.opb--s .opb__how .opb__r, .opb--s .opb__who .opb__r { margin-top: 12px; }
+.opb--s .opb__who, .opb--m .opb__who { margin-top: 24px; }
+.opb--m .opf { width: 122px; }
+.opb--m .opf__d { width: 84px; height: 84px; }
+.opb--m .opb__r { margin-top: 18px; }
+.opb--m .opf s { font-size: 24px; height: 0; }
+.opb--m .is-told .opf s, .opb--m.is-told .opb__how .opf s { height: 32px; }
+
+/* ---------- in the player: beside the Next Episode card, or in its place ---------- */
+.osd__op { position: absolute; right: 96px; bottom: 330px; width: 540px; box-sizing: border-box; padding: 24px 28px 26px; border-radius: 28px; color: #fff; opacity: 0; z-index: 3;
+    background: rgba(30,32,40,0.94); box-shadow: 0 30px 70px rgba(0,0,0,0.55), inset 0 0 0 1.5px rgba(255,255,255,0.10); }
+.osd.has-opnext .osd__op { right: 660px; }
+.osd__op.is-in { opacity: 1; }
+.is-lively .osd__op { transform: translateY(28px); transition: opacity 120ms ease, transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.is-lively .osd__op.is-in { transform: none; transition: opacity 260ms ease, transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.osd__opmore { display: flex; align-items: center; justify-content: center; height: 56px; margin-top: 24px; border-radius: 28px; background: rgba(255,255,255,0.12); font-size: 23px; font-weight: 600; }
+.osd__opmore span { margin: 0 0 0 12px; }
+.osd__opmore.is-focused { background: var(--focus-bg); color: var(--focus-fg); }
+/* the keys are in the panel: the card's button is not lit any more */
+.osd.is-opin .osd__nextbtn { background: rgba(255,255,255,0.14); color: #fff; }
+.osd.is-opin .osd__nextbtn i { color: rgba(255,255,255,0.6); }
+.osd.is-learning .osd__op { display: none; }
+
+/* ---------- the small window, once the video is left ---------- */
+.ops { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 29; opacity: 0; background: linear-gradient(180deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.62) 100%); transition: opacity 120ms ease; }
+.ops.is-in { opacity: 1; }
+.ops__box { position: absolute; left: 50%; bottom: 72px; width: 900px; margin-left: -450px; box-sizing: border-box; padding: 34px 44px 38px; border-radius: 36px; background-color: rgba(28,31,42,0.97); }
+.is-lively .ops__box { transform: translateY(40px); transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.is-lively .ops.is-in .ops__box { transform: none; }
+.ops__of { display: block; font-size: 23px; font-weight: 600; color: var(--dim); margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops .opb__h { height: 48px; } .ops .opb__h b { font-size: 36px; letter-spacing: -0.4px; } .ops .opb__h span { font-size: 26px; }
+.ops .opb__who .opb__h { height: 40px; } .ops .opb__who .opb__h b { font-size: 28px; letter-spacing: 0; }
+.ops__btns { display: flex; justify-content: center; margin-top: 32px; }
+.ops__btns .btn { margin: 0 10px; }
+
+/* ---------- the page ---------- */
+.opn { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 29; display: none; overflow: hidden; color: #fff; background: #11151e; }
+.opn.is-open, .opn.is-leaving { display: block; }
+.opn.is-leaving { pointer-events: none; animation: none; }
+.is-phone .opn.is-open { animation: pushIn 380ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.opn__bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: center 20% / cover no-repeat; opacity: 0.36; }
+.opn__shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(17,21,30,0.20) 0%, rgba(17,21,30,0.60) 40%, #11151e 88%); }
+.opn__in { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.opn__head { display: flex; align-items: center; padding: 58px 96px 0; height: 176px; }
+.opn__name { flex: 1; min-width: 0; }
+.opn__name small { display: block; font-size: 25px; font-weight: 600; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opn__name h1 { margin: 2px 0 0; font-size: 58px; line-height: 72px; font-weight: 700; letter-spacing: -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opn__rate { flex: none; margin-left: 40px; text-align: right; }
+.opn__rate b { display: flex; align-items: center; justify-content: flex-end; font-size: 44px; line-height: 52px; font-weight: 700; }
+.opn__rate b svg { color: #ffd60a; margin-right: 12px; }
+.opn__rate span { font-size: 21px; color: var(--dim); }
+.opn__head .btn { flex: none; margin-left: 44px; }
+.opn__band { padding: 54px 96px 0; height: 312px; }
+.opb--l { display: flex; justify-content: space-between; }
+.opb--l .opb__r { margin: 22px -12px 0; }
+.opb--l .opf { width: 126px; } .opb--l .opf--who { width: 146px; } .opb--l .opf--who b { font-size: 20px; max-width: 134px; }
+.opb--l .opf__d { width: 96px; height: 96px; }
+.opb--l .opf__d em { width: 32px; height: 32px; }
+.opn__say { padding-top: 26px; }
+.opn__say .row__clip { margin-top: 0; }
+.opn__wait { padding: 130px 0 0; text-align: center; }
+.opn__none { display: flex; flex-direction: column; align-items: center; padding: 110px 96px 0; font-size: 29px; color: var(--dim); text-align: center; }
+.opn__none span { margin-top: 20px; }
+
+/* a card: where and when, the words, who. Short words are written bigger */
+.opc { position: relative; flex: none; width: 476px; height: 396px; box-sizing: border-box; padding: 26px 30px 24px; border-radius: 26px; background: rgba(255,255,255,0.09); display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
+.opc__top { display: flex; align-items: center; flex: none; font-size: 20px; line-height: 26px; color: rgba(255,255,255,0.66); }
+.opc__top i { flex: none; width: 13px; height: 13px; border-radius: 50%; margin-right: 11px; }
+.opc__top b { color: rgba(255,255,255,0.92); font-weight: 600; margin-right: 13px; }
+.opc__top em { display: flex; align-items: center; margin-left: auto; font-style: normal; font-weight: 700; color: rgba(255,255,255,0.92); }
+.opc__top em svg { color: #ffd60a; margin-right: 7px; }
+.opc__t { flex: 1; min-height: 0; text-align: start; margin: 16px 0 14px; font-size: 25px; line-height: 35px; max-height: 245px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; word-wrap: break-word; }
+.opc__t.is-l { font-size: 29px; line-height: 41px; max-height: 246px; -webkit-line-clamp: 6; }
+.opc__t.is-xl { font-size: 36px; line-height: 48px; max-height: 240px; -webkit-line-clamp: 5; font-weight: 600; letter-spacing: -0.3px; }
+.opc__by { display: flex; align-items: center; flex: none; margin-top: auto; font-size: 21px; line-height: 28px; color: rgba(255,255,255,0.66); }
+.opc__by b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opc__by span { display: flex; align-items: center; flex: none; margin-left: 18px; font-variant-numeric: tabular-nums; }
+.opc__by span svg { margin-right: 7px; }
+.opc__hid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: rgba(255,255,255,0.72); font-size: 23px; }
+.opc__hid span { margin: 10px 0 16px; }
+.opc__hid b { height: 48px; line-height: 48px; padding: 0 28px; border-radius: 24px; background: rgba(255,255,255,0.16); color: #fff; font-size: 22px; font-weight: 600; }
+.opc.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.035); box-shadow: 0 22px 40px -12px rgba(0,0,0,0.7); }
+.opc.is-focused .opc__top, .opc.is-focused .opc__by, .opc.is-focused .opc__hid { color: var(--focus-fg); opacity: 0.74; }
+.opc.is-focused .opc__top b, .opc.is-focused .opc__top em { color: var(--focus-fg); }
+.opc.is-focused .opc__top em svg { color: inherit; }
+.opc.is-focused .opc__hid { opacity: 1; }
+.opc.is-focused .opc__hid b { background: rgba(0,0,0,0.10); color: inherit; box-shadow: inset 0 0 0 2px; }
+.is-lively .opc { transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1); }
+.is-lively .opc.is-told .opc__t { animation: opIn 300ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+.is-lively .opn__say .row__clip, .is-lively .opn__list, .is-lively .opn__none { animation: opIn 300ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+
+/* a long one, whole */
+.opr { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 38; display: flex; align-items: center; justify-content: center; background: rgba(5,6,10,0.72); opacity: 0; transition: opacity 120ms ease; }
+.opr.is-in { opacity: 1; }
+.opr__box { display: flex; flex-direction: column; width: 1120px; max-height: 880px; box-sizing: border-box; padding: 42px 52px 38px; border-radius: 36px; background-color: rgba(28,31,42,0.98); }
+.is-lively .opr__box { transform: scale(0.95); transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); } .is-lively .opr.is-in .opr__box { transform: none; }
+.opr .opc__top { font-size: 24px; line-height: 32px; }
+.opr__t { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: 22px 0 26px; font-size: 31px; line-height: 46px; }
+.opr__t::-webkit-scrollbar { width: 0; height: 0; }
+.opr__t p { margin: 0 0 18px; text-align: start; word-wrap: break-word; } .opr__t p:last-child { margin-bottom: 0; }
+.opr__foot { display: flex; align-items: center; flex: none; }
+.opr__foot .opc__by { flex: 1; margin-top: 0; min-width: 0; font-size: 26px; line-height: 34px; } .opr__foot .opc__by b { flex: 0 1 auto; }
+.opr__qr { flex: none; width: 132px; height: 132px; padding: 10px; border-radius: 16px; background: #fff; margin: 0 28px; } .opr__qr canvas { display: block; }
+
+/* the title's page: what most people felt, after its year and its kinds */
+.detail__felt { display: inline-flex; align-items: center; } .detail__felt i { display: inline-flex; margin-right: 9px; }
+
+/* ---------- a phone ---------- */
+/* upright: in the empty room over the picture (the Next Episode card is under it) */
+.is-portrait:not(.is-wide) .osd__op, .is-portrait:not(.is-wide) .osd.has-opnext .osd__op { left: 40px; right: 40px; width: auto; bottom: auto; top: calc(var(--safe-top, 0px) + 166px); }
+.is-portrait:not(.is-wide) .opb--s .opf { width: 96px; } .is-portrait:not(.is-wide) .opb--s .opf__d { width: 80px; height: 80px; }
+.is-portrait .opn__in { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding-bottom: calc(60px + var(--safe-bottom, 0px)); box-sizing: border-box; }
+.is-portrait .opn__bg, .is-portrait .opn__shade { bottom: auto; height: 620px; } .is-portrait .opn__shade { height: 622px; background: linear-gradient(180deg, rgba(17,21,30,0.20) 0%, rgba(17,21,30,0.60) 45%, #11151e 100%); }
+.is-portrait .opn__head { display: block; height: auto; padding: calc(var(--safe-top, 0px) + 116px) var(--pad-r, 30px) 0 var(--pad, 30px); }
+.is-portrait .opn__name h1 { font-size: 46px; line-height: 56px; white-space: normal; }
+.is-portrait .opn__rate { margin: 14px 0 0; display: flex; align-items: center; } .is-portrait .opn__rate b { font-size: 32px; line-height: 40px; margin-right: 14px; } .is-portrait .opn__rate b svg { width: 26px; height: 26px; }
+.is-portrait .opn__head .btn { margin: 22px 0 0; }
+.is-portrait .opn__band { height: auto; padding: 38px var(--pad-r, 30px) 0 var(--pad, 30px); }
+.is-portrait .opb--l { display: block; } .is-portrait .opb--l .opb__who { margin-top: 40px; }
+.is-portrait .opb--l .opb__r { margin: 16px -8px 0; justify-content: space-between; }
+.is-portrait .opb--l .opf { width: 112px; } .is-portrait .opb--l .opf__d { width: 86px; height: 86px; } .is-portrait .opb--l .opf__d svg { width: 40px; height: 40px; }
+.is-portrait .opb--l .opb__who .opb__r { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; padding: 6px 0; } .is-portrait .opb--l .opb__who .opb__r::-webkit-scrollbar { display: none; }
+.is-portrait .opn__say { padding: 34px 0 0; }
+.is-portrait .opn__list { padding: 8px var(--pad-r, 30px) 0 var(--pad, 30px); }
+.is-portrait .opc { width: auto; height: auto; min-height: 190px; margin-bottom: 20px; } .is-portrait .opc__t { flex: none; }
+.is-portrait .opc__hid { padding: 10px 0 14px; }
+.is-portrait .opn__none { padding: 70px var(--pad-r, 30px) 0 var(--pad, 30px); }
+.is-portrait .ops__box { width: auto; left: calc(var(--safe-left, 0px) + 20px); right: calc(var(--safe-right, 0px) + 20px); margin-left: 0; bottom: calc(var(--safe-bottom, 0px) + 24px); padding: 30px 28px 32px; }
+.is-portrait .opb--m .opf { width: 104px; } .is-portrait .ops__btns { flex-wrap: wrap; } .is-portrait .ops__btns .btn { margin: 0 8px; padding: 0 28px; font-size: 25px; }
+.is-portrait .opr__box { width: auto; margin: 0 24px; max-height: 88%; padding: 34px 32px; } .is-portrait .opr__t { font-size: 28px; line-height: 41px; -webkit-overflow-scrolling: touch; }
+.is-portrait .opr__foot { flex-wrap: wrap; } .is-portrait .opr__foot .btn { height: 64px; padding: 0 26px; font-size: 23px; }
+/* the finger leaves no light behind it, as elsewhere */
+html.is-phone.is-touch .opc.is-focused { background: rgba(255,255,255,0.09); color: #fff; transform: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
+html.is-phone.is-touch .opc.is-focused .opc__top, html.is-phone.is-touch .opc.is-focused .opc__by { color: rgba(255,255,255,0.66); opacity: 1; }
+html.is-phone.is-touch .opc.is-focused .opc__top b, html.is-phone.is-touch .opc.is-focused .opc__top em { color: rgba(255,255,255,0.92); } html.is-phone.is-touch .opc.is-focused .opc__top em svg { color: #ffd60a; }
+html.is-phone.is-touch .opc.is-focused .opc__hid { color: rgba(255,255,255,0.72); } html.is-phone.is-touch .opc.is-focused .opc__hid b { background: rgba(255,255,255,0.16); color: #fff; box-shadow: none; }
+html.is-phone.is-touch .opf.is-focused .opf__d { transform: none; box-shadow: none; } html.is-phone.is-touch .opb__how .opf.is-focused .opf__d { background: rgba(255,255,255,0.11); } html.is-phone.is-touch .opf.is-focused .opf__d u { opacity: 0.92; }
+html.is-phone.is-touch .opb.is-told .opb__how .opf.is-focused .opf__d { color: #fff; }
+.is-portrait .opb--m .opf--who b { font-size: 19px; }
+/* sideways: in the player, at the left of the picture (the round buttons are in its middle); the page two cards wide */
+html.is-phone:not(.is-portrait) .osd__op, html.is-phone:not(.is-portrait) .osd.has-opnext .osd__op { left: 80px; right: auto; bottom: 378px; width: 574px; }
+html.is-phone:not(.is-portrait) .opb--s .opf { width: 84px; } html.is-phone:not(.is-portrait) .opb--s .opf__d { width: 76px; height: 76px; }
+.is-wide .opn__head { display: flex; align-items: center; } .is-wide .opn__rate { display: block; margin: 0 0 0 40px; } .is-wide .opn__rate b { margin: 0; } .is-wide .opn__head .btn { margin: 0 0 0 36px; }
+.is-wide .opb--l { display: flex; justify-content: space-between; } .is-wide .opb--l .opb__who { margin-top: 0; }
+.is-wide .ops__box { left: 50%; right: auto; width: 900px; margin-left: -450px; }
+.is-wide .opr__box { width: 1100px; margin: 0; }
+.is-wide .opn__list { display: flex; flex-wrap: wrap; justify-content: space-between; } .is-wide .opn__list .opc { width: 49%; }
+
+/* ---------- the themes with a scenery ---------- */
+html.w-on .osd__op { background: var(--lacquer); box-shadow: var(--gilt), 0 30px 60px rgba(0,0,0,0.6); border-radius: 14px; }
+html.w-on .opf--who.is-focused .opf__d { box-shadow: 0 0 0 5px var(--ring), 0 12px 26px rgba(0,0,0,0.45); }
+html.w-on .ops__box, html.w-on .opr__box { background-color: transparent; border-radius: 16px; }
+html.w-on .opn { background: radial-gradient(74% 78% at 50% 54%, rgba(var(--low),0.90) 0%, rgba(var(--low),0.86) 58%, rgba(var(--low),0.36) 100%), var(--room); }
+html.w-on .opn__bg, html.w-on .opn__shade { display: none; }
+html.w-on .opn__name h1, html.w-on .opb__h b { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+/* beside the Next Episode card there is no room for the wide letters */
+html.w-on .opb--s .opb__h b { font-family: var(--w-text); font-weight: 700; }
+html.w-on .opc { border-radius: 14px; background: rgba(var(--pan),0.86); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.62), inset 0 1px 0 rgba(var(--shine),0.16); }
+html.w-on .opc.is-focused { background: var(--focus-bg); box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 3px var(--ring), 0 0 0 4px var(--ink-f), 0 14px 30px rgba(0,0,0,0.5); }
+html.w-on.is-phone.is-touch .opc.is-focused { background: rgba(var(--pan),0.86); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.62); }

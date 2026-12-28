@@ -1,0 +1,11 @@
+// APL TV on the web, served at http://web.aplsuite.com. Build www/ first (node web/build.js), then deploy (from a
+// folder where wrangler is installed): npx wrangler deploy -c <path>/web/wrangler.jsonc
+// The zone must not force https for web.aplsuite.com (see worker.js).
+{
+  "name": "apl-tv-web",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": false,
+  "routes": [ { "pattern": "web.aplsuite.com", "custom_domain": true } ],
+  "assets": { "directory": "./www", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" }
+}

@@ -63,11 +63,13 @@ body.is-preview { cursor: default; }
 .bg { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; background: radial-gradient(120% 90% at 20% 0%, #1b2233 0%, #0c0f17 45%, #06070b 100%); transition: opacity 300ms ease; }
 .bg__img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 500ms ease; }
 .bg__img.is-on { opacity: 1; }
-.bg__scrim { position: absolute; top: 0; right: 0; bottom: 0; left: 0;
-    background: linear-gradient(90deg, rgba(6,7,11,0.92) 0%, rgba(6,7,11,0.70) 35%, rgba(6,7,11,0.15) 70%, rgba(6,7,11,0.05) 100%),
-                linear-gradient(180deg, rgba(6,7,11,0.35) 0%, rgba(6,7,11,0) 22%, rgba(6,7,11,0) 50%, rgba(6,7,11,0.85) 78%, #06070b 100%); }
+.bg__scrim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: 0 0 / 100% 100% no-repeat;
+    /* The shades are small pictures stretched to the screen, not CSS gradients: on an M8 a full-screen gradient is drawn again
+       on every frame the page moves (banner to rows 120 to 170 ms a frame, 17 to 50 ms like this). tools/make-scrim.py draws them
+       from the old gradients: left to right 0.92 / 0.70 at 35% / 0.15 at 70% / 0.05, over top to bottom 0.35 / 0 at 22% to 50% / 0.85 at 78% / 1. */
+    background-image: url(data:image/png;base64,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); }
 .bg.is-soft .bg__img { filter: none; }
-.bg.is-dark .bg__scrim { background: rgba(6,7,11,0.86); }
+.bg.is-dark .bg__scrim { background: rgba(6,7,11,0.86); } /* tv2.css gives it its own shade */
 /* While a picture plays under the page (full screen, preview window, multiview), no backdrop */
 .has-video .bg, .in-live .bg, .in-guide .bg { opacity: 0; }
 
@@ -100,7 +102,7 @@ body.is-preview { cursor: default; }
 .tab { position: relative; height: 60px; padding: 0 30px; border-radius: 30px; display: flex; align-items: center; gap: 10px; font-size: 27px; font-weight: 600; color: rgba(255,255,255,0.78); transition: transform 220ms var(--spring), background 160ms ease, color 160ms ease; }
 .tab svg { display: block; }
 .tab.is-current { background: rgba(255,255,255,0.16); color: #fff; }
-.tab.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.08); box-shadow: 0 12px 30px rgba(0,0,0,0.35); z-index: 1; }
+.tab.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.08); transform: scale(var(--grow, 1.08)); box-shadow: 0 12px 30px rgba(0,0,0,0.35); z-index: 1; }
 .status { position: absolute; top: 50px; right: 42px; height: 60px; padding: 0 24px; border-radius: 30px; display: flex; align-items: center; }
 .status__clock { font-size: 26px; font-weight: 500; }
 .is-webos .status { will-change: transform; }                       /* LG: the minute changing paints only the clock, not the bar */
@@ -112,10 +114,17 @@ body.is-preview { cursor: default; }
 .view { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; overflow: hidden; }
 .view.is-on { display: block; animation: viewIn 260ms var(--ease); }
 @keyframes viewIn { from { opacity: 0; } to { opacity: 1; } }
+.view.is-shut { visibility: hidden; }          /* Settings of a kids profile, or locked by a code: nothing shows behind the tab */
 .has-video:not(.in-live):not(.in-guide) .views, .has-video .top { opacity: 0; pointer-events: none; }
 .in-live.has-video .views, .in-guide.has-video .views { opacity: 1; }
 .in-live.has-video .top, .in-guide.has-video .top { opacity: 1; }
 .is-fullscreen .views, .is-fullscreen .top, .is-fullscreen .detail { opacity: 0 !important; }
+/* (2.6) a channel full screen: the page fades off the picture that plays; nothing plays yet: black at once, with the spinner
+   (the page's own picture stayed there, brighter without the page's shade, until the first image) */
+.is-fullscreen .views, .is-fullscreen .top { transition: opacity 110ms linear; }
+.is-fullscreen.is-tuning .views, .is-fullscreen.is-tuning .top { transition: none; }
+.osd.is-fresh .osd__bar, .osd.is-fresh .osd__clock, .osd.is-fresh .osd__shade { transition-delay: 110ms; }          /* (its bar once the page's words are gone) */
+body.is-fullscreen:not(.has-pip):not(.is-covering) .bg { opacity: 0; transition: none; }
 
 .empty { position: absolute; left: 0; right: 0; top: 380px; text-align: center; }
 .empty__title { font-size: 46px; font-weight: 700; margin-bottom: 16px; }
@@ -126,14 +135,15 @@ body.is-preview { cursor: default; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 14px; height: 76px; padding: 0 40px; border-radius: 38px; font-size: 28px; font-weight: 600; color: #fff;
     background: var(--glass), rgba(60, 64, 78, 0.62); box-shadow: var(--glass-shadow); transition: transform 240ms var(--spring), background 150ms ease, color 150ms ease; white-space: nowrap; }
 .btn--primary { background: var(--glass), rgba(255,255,255,0.26); }
-.btn.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.08); box-shadow: 0 18px 40px rgba(0,0,0,0.45); z-index: 2; }
+.btn.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.08); transform: scale(var(--grow, 1.08)); box-shadow: 0 18px 40px rgba(0,0,0,0.45); z-index: 2; }
 .btn--round { width: 76px; padding: 0; }
 .chip { display: inline-flex; align-items: center; height: 58px; padding: 0 28px; border-radius: 29px; font-size: 24px; font-weight: 600; color: rgba(255,255,255,0.86); white-space: nowrap;
     background: var(--glass), rgba(40, 43, 54, 0.66); box-shadow: var(--glass-shadow); transition: transform 220ms var(--spring), background 150ms ease, color 150ms ease; }
 .chip.is-current { background: rgba(255,255,255,0.22); color: #fff; }
 .chip.is-on { color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.45); }
-.chip.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.08); box-shadow: 0 14px 30px rgba(0,0,0,0.4); z-index: 2; }
+.chip.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.08); transform: scale(var(--grow, 1.08)); box-shadow: 0 14px 30px rgba(0,0,0,0.4); z-index: 2; }
 .chip__n { margin-left: 12px; font-size: 20px; opacity: 0.6; }
+.chips__src { flex: none; align-self: center; max-width: 260px; padding: 0 4px 0 16px; font-size: 21px; font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* (3.4) the playlist of the categories after it */
 .chip.is-focused .lrow__flag { background: rgba(0,0,0,0.08); color: #3a3a3c; }
 
 .imdb { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 6px; border-radius: 8px; font-size: 23px; font-weight: 700; color: #fff; }
@@ -146,11 +156,11 @@ body.is-preview { cursor: default; }
 
 /* ===================== HOME (Apple TV / Netflix style) ===================== */
 .home { position: absolute; left: 0; top: 0; width: 1920px; transition: transform 380ms var(--ease); }
-.hero { position: relative; height: 780px; padding: 220px 0 0 96px; transition: opacity 320ms ease; }
-.home.is-rows .hero { opacity: 0; }
-.in-rows .bg__scrim { background: linear-gradient(180deg, rgba(6,7,11,0.5) 0%, rgba(6,7,11,0.78) 45%, rgba(6,7,11,0.92) 100%); }
+.hero { position: relative; height: 780px; padding: 220px 0 0 96px; transition: opacity 240ms ease 100ms; }
+.home.is-rows .hero { opacity: 0; transition: opacity 80ms linear; }
+.in-rows .bg__scrim { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAABICAYAAADRa1RpAAAA2klEQVR42m3IXWuBAQBAYVd24VdrraUkLbW0pLSWVtLSSktKEjYzH8NmPmcYv4Jzdy7ei+dcnFD4IhK10DmXxrgyxrUxYsaIGyNhjKQxboyRMsatMdLGuDNGxhhZY+SMcW+MB2PkjfFojIIxisZ4MkbJGM/GKBvjxRgVY1SNUTNG3RgNYzSN0TJG2xivxnizwNExxrsxusb4MEbPGH1jDIwxNManMUYWOMbGmBjjyxjfxpga48cYM2PMjbGwwLE0xsoYa2P8GmNjjD9jbI2xM8beAse/MQ7GONoJnwbzvbu+pA8AAAAASUVORK5CYII=); } /* top to bottom 0.5 / 0.78 at 45% / 0.92 (tools/make-scrim.py) */
 .hero__logo { max-width: 760px; max-height: 170px; display: block; margin-bottom: 26px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 4px 20px rgba(0,0,0,0.5)); }
-.hero__title { font-size: 84px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.02; max-width: 1100px; margin-bottom: 22px; text-shadow: 0 4px 30px rgba(0,0,0,0.5);
+.hero__title { font-size: 84px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.02; max-width: 1100px; margin-bottom: calc(22px - 0.08em); text-shadow: 0 4px 30px rgba(0,0,0,0.5);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hero__kicker { font-size: 24px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.75); margin-bottom: 14px; }
 .hero__meta { display: flex; align-items: center; gap: 0; font-size: 25px; font-weight: 500; color: rgba(255,255,255,0.86); margin-bottom: 20px; }
@@ -161,14 +171,25 @@ body.is-preview { cursor: default; }
 .hero__dots { position: absolute; right: 96px; bottom: 40px; display: flex; gap: 10px; }
 .hero__dots i { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.35); transition: width 300ms var(--ease), background 300ms ease; }
 .hero__dots i.is-on { width: 34px; background: #fff; }
+.hero.is-checking > * { opacity: 0; }
 
 .rows { padding-bottom: 300px; }
 .row { position: relative; margin-bottom: 26px; }
-/* LG: the Home Screen's 26 rows are one tall layer that slides; each ▲ ▼ to a new part of it made the TV paint again
-   every row near it (46 to 72 ms on an LG G5, the move missed several frames). Only the rows near the screen are
-   painted now (3 to 20 ms a move). The 40 px below each row keep the focused card's growth and shadow, which the row
+/* The Home Screen's 26 rows are one tall layer that slides; each ▲ ▼ to a new part of it made the TV paint again
+   every row near it (46 to 72 ms on an LG G5, 67 ms on a Samsung M8: the move missed several frames). Only the rows
+   near the screen are painted now (LG 3 to 20 ms a move; M8 one frame, 17 ms). First on LG, then everywhere (06/12),
+   the media server pages too. The 40 px below each row keep the focused card's growth and shadow, which the row
    would otherwise cut, the rows staying where they were. */
-.is-webos #v-home .row { content-visibility: auto; contain-intrinsic-size: auto 494px; padding-bottom: 40px; margin-bottom: -14px; }
+.view--home .row { content-visibility: auto; contain-intrinsic-size: auto 506px; padding-bottom: 40px; margin-bottom: -14px; }
+/* (2.4.2, #126) An engine with content-visibility but without "auto" in contain-intrinsic-size (Chromium 85 to 97:
+   Samsung Tizen 6.5 and 7.0, LG webOS 22 and 23, Android TV boxes with an old WebView) drops that size: each row out
+   of sight shrank to its 40 px, every row under it moved up, and Home jumped up and down by itself as you went down
+   (back to Continue Watching, then down again). There every row stays drawn, as on the screens before 06/12. */
+@supports not (contain-intrinsic-size: auto 1px) { .view--home .row { content-visibility: visible; } }
+/* (2.4.2) A focused card grows from its middle: a poster's top came 6 px under its row's title. 12 px more under every
+   Home title keeps it 16 px away or more; a phone used by touch does not grow its card, it keeps its rows as they were. */
+.view--home .row__title { margin-bottom: 12px; }
+html.is-phone.is-touch .view--home .row__title { margin-bottom: 0; }
 .row__title { padding-left: 96px; height: 54px; font-size: 31px; font-weight: 700; letter-spacing: -0.2px; display: flex; align-items: center; gap: 14px; }
 .row__title small { font-size: 23px; font-weight: 500; color: var(--faint); }
 .row__clip { position: relative; height: var(--row-h, 300px); overflow: visible; }
@@ -197,6 +218,9 @@ body.is-preview { cursor: default; }
 .card--poster .card__art { width: 230px; height: 345px; }
 .card--poster { width: 230px; }
 .card--wide .card__art { width: 420px; height: 236px; }
+/* (3.0, #209) the last card of Recently Watched: the way to the whole history */
+.card--nav .card__art { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 26px; font-weight: 600; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.86); }
+.card--nav .card__art span { margin-top: 18px; }
 .card--wide { width: 420px; }
 .card__wtxt { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 20px 26px; background: linear-gradient(transparent, rgba(0,0,0,0.82) 60%); }
 .card__wtitle { font-size: 27px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -240,6 +264,7 @@ body.is-preview { cursor: default; }
 .crow__num { width: 58px; flex: none; font-size: 22px; font-weight: 600; color: var(--faint); text-align: center; }
 .crow__logo { flex: none; width: 116px; height: 66px; border-radius: 12px; margin-right: 20px; background: rgba(255,255,255,0.07) center / contain no-repeat; background-origin: content-box; padding: 7px 10px;
     display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: rgba(255,255,255,0.7); overflow: hidden; text-align: center; line-height: 1.05; }
+.crow__logo--pic { background-size: cover; padding: 0; }                /* (2.3) a movie's picture in the multiview's list */
 .crow__txt { flex: 1; min-width: 0; }
 .crow__name { font-size: 27px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 10px; }
 .crow__name .q { font-size: 15px; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1.5px solid currentColor; opacity: 0.55; }
@@ -270,24 +295,29 @@ body.is-preview { cursor: default; }
 .guide__hole::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.12); }
 .guide__top { position: absolute; left: 96px; top: 150px; width: 1150px; height: 300px; z-index: 1; }
 .guide__cat { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-.guide__title { font-size: 44px; font-weight: 700; line-height: 1.1; margin-bottom: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.guide__title { font-size: 44px; font-weight: 700; line-height: 1.1; margin-bottom: calc(12px - 0.08em); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .guide__meta { font-size: 23px; color: var(--dim); margin-bottom: 14px; display: flex; align-items: center; gap: 14px; }
-.guide__desc { font-size: 23px; line-height: 1.4; color: rgba(255,255,255,0.72); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.guide__desc { font-size: 23px; line-height: 1.4; color: rgba(255,255,255,0.72); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .guide__grid { position: absolute; left: 50px; top: 478px; width: 1820px; height: 580px; overflow: hidden; z-index: 1; }
 .guide__ruler { position: absolute; left: 300px; top: 0; right: 0; height: 44px; overflow: hidden; }
 .guide__tick { position: absolute; top: 6px; font-size: 21px; font-weight: 600; color: var(--dim); padding-left: 12px; border-left: 2px solid rgba(255,255,255,0.18); height: 30px; line-height: 30px; }
 .guide__body { position: absolute; left: 0; top: 52px; right: 0; bottom: 0; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 50px), transparent 100%); }
 .guide__rows { transition: transform 240ms var(--ease); }
 .grow { position: relative; height: 84px; margin-bottom: 8px; }
-.grow__ch { position: absolute; left: 0; top: 0; width: 284px; height: 84px; border-radius: 18px; background: rgba(255,255,255,0.07); display: flex; align-items: center; padding: 0 14px; gap: 14px; }
+.grow__ch { position: absolute; left: 0; top: 0; width: 284px; height: 84px; border-radius: 18px; background: rgba(255,255,255,0.07); display: flex; align-items: center; padding: 0 12px; gap: 10px; }
 .grow__ch.is-current { background: rgba(255,255,255,0.16); }
-.grow__num { width: 44px; font-size: 20px; font-weight: 600; color: var(--faint); text-align: center; flex: none; }
-.grow__logo { width: 92px; height: 54px; flex: none; background: center / contain no-repeat; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; text-align: center; color: rgba(255,255,255,0.75); overflow: hidden; }
-.grow__name { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.grow__logo { width: 88px; height: 54px; flex: none; background: center / contain no-repeat; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; text-align: center; color: rgba(255,255,255,0.75); overflow: hidden; }
+/* (3.4, #222) the number over the name, the name on two lines: "Open Movie Channel" was "Open M..." */
+.grow__txt { flex: 1; min-width: 0; }
+.grow__num { font-size: 16px; line-height: 1.2; font-weight: 600; color: var(--faint); }
+.grow__name { font-size: 20px; line-height: 1.12; font-weight: 600; overflow-wrap: break-word; word-wrap: break-word;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .grow__progs { position: absolute; left: 300px; top: 0; right: 0; height: 84px; overflow: hidden; }
 .gcell { position: absolute; top: 0; height: 84px; border-radius: 16px; padding: 0 18px; display: flex; flex-direction: column; justify-content: center; overflow: hidden;
     background: rgba(255,255,255,0.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); transition: background 120ms ease, color 120ms ease; }
 .gcell__t { font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (3.4, #223) a long title on two lines, where a word fits (a program of 25 minutes or more); one line with bigger text */
+html:not(.has-tx) .gcell.is-two .gcell__t { line-height: 1.12; white-space: normal; overflow-wrap: break-word; word-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gcell__h { font-size: 18px; color: var(--faint); white-space: nowrap; overflow: hidden; }
 .gcell.is-now { background: rgba(255,255,255,0.15); }
 .gcell.is-past { opacity: 0.55; }
@@ -322,7 +352,7 @@ body.is-preview { cursor: default; }
 .detail__in { position: absolute; left: 0; top: 0; width: 1920px; transition: transform 380ms var(--ease); }
 .detail__main { position: relative; height: 1080px; padding: 200px 0 0 96px; }
 .detail__logo { max-width: 720px; max-height: 200px; display: block; margin-bottom: 28px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 4px 20px rgba(0,0,0,0.5)); }
-.detail__title { font-size: 80px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.02; max-width: 1150px; margin-bottom: 24px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.detail__title { font-size: 80px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.02; max-width: 1150px; margin-bottom: calc(24px - 0.08em); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .detail__meta { display: flex; align-items: center; flex-wrap: wrap; font-size: 25px; color: rgba(255,255,255,0.86); margin-bottom: 22px; }
 .detail__meta > * { margin-right: 14px; }
 .detail__meta > .dot { margin: 0 14px 0 0; }
@@ -414,6 +444,7 @@ body.is-preview { cursor: default; }
     transition: opacity 220ms ease, transform 300ms var(--ease); pointer-events: none; }
 .osd.has-list .osd__list { opacity: 1; transform: none; }
 .osd__listhead { height: 56px; padding: 0 18px; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+.osd__listhead em { font-size: 19px; font-style: normal; font-weight: 500; color: var(--faint); margin: 0 auto 0 18px; }
 .osd__listhead small { font-size: 21px; font-weight: 500; color: var(--faint); }
 .osd__listclip { position: absolute; left: 22px; right: 22px; top: 92px; bottom: 26px; overflow: hidden; }
 .osd.has-list .osd__bar { opacity: 0; }
@@ -440,7 +471,7 @@ body.is-preview { cursor: default; }
 .sheet__hero { position: absolute; left: 160px; top: 230px; width: 640px; display: flex; flex-direction: column; align-items: center; }
 .sheet__icon { width: 400px; height: 400px; border-radius: 96px; display: flex; align-items: center; justify-content: center; background: var(--glass), rgba(255,255,255,0.10); box-shadow: var(--glass-shadow); }
 .sheet__desc { margin-top: 40px; width: 600px; font-size: 25px; line-height: 1.4; font-weight: 500; color: rgba(255,255,255,0.75); text-align: center; white-space: pre-line; min-height: 70px; }
-.sheet__listwrap { position: absolute; left: 1000px; top: 170px; width: 820px; height: 870px; overflow: hidden; padding: 20px 20px 0;
+.sheet__listwrap { position: absolute; left: 1000px; top: 170px; width: 820px; bottom: 40px; overflow: hidden; padding: 20px 20px 0;
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%); }
 .sheet__list { transition: transform 300ms var(--ease); }
 .srow { display: flex; align-items: center; height: 76px; margin-bottom: 12px; padding: 0 30px 0 34px; border-radius: 38px; background: rgba(255,255,255,0.12); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
@@ -466,11 +497,14 @@ body.is-preview { cursor: default; }
 .qr__pin { margin-top: 10px; font-size: 22px; color: var(--dim); }
 .qr__state { margin-top: 26px; display: flex; align-items: center; gap: 14px; font-size: 24px; color: var(--dim); }
 .qr__state i { width: 14px; height: 14px; border-radius: 7px; background: #30d158; animation: pulse 1.6s ease-in-out infinite; }
+/* the words after the dot are bare text, out of reach of the generated no-gap rules (tv2.css): on Tizen 6 and webOS 4 to 6 the dot touched them */
+.no-gap .qr__state > i { margin-right: 14px; }
+html.is-rtl.no-gap .qr__state > i { margin-right: 0; margin-left: 14px; }
 @keyframes pulse { 50% { opacity: 0.3; } }
 .steps { position: absolute; left: 1000px; top: 230px; width: 780px; }
 .step { display: flex; gap: 26px; margin-bottom: 44px; font-size: 30px; line-height: 1.35; color: rgba(255,255,255,0.88); }
 .step b { flex: none; width: 56px; height: 56px; border-radius: 28px; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center; font-size: 26px; }
-.steps .btn { margin-top: 20px; }
+.steps .btn { margin-top: 20px; } .steps > .btn + .btn { margin-left: 24px; }
 /* A guide without a QR code (Stremio in APL TV): the steps across the screen, the buttons in a row */
 .steps--wide { left: 240px; top: 190px; width: 1440px; }
 .steps--wide .step { margin-bottom: 30px; font-size: 28px; }
@@ -514,8 +548,7 @@ body.is-preview { cursor: default; }
 .menu__head { padding: 20px 30px 8px; font-size: 21px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu__item { display: flex; align-items: center; justify-content: space-between; gap: 40px; height: 80px; padding: 0 28px 0 30px; border-radius: 20px; font-size: 30px; font-weight: 600;
     transition: background 150ms ease, color 150ms ease, transform 220ms var(--spring); }
-.menu__item.is-focused { background: #fff; color: #1d1d1f; transform: scale(1.03); }
-.menu__item.is-disabled { opacity: 0.42; }
+.menu__item.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.03); transform: scale(var(--grow, 1.03)); }
 .menu__item.is-danger { color: #ff453a; }
 .menu__item.is-focused.is-danger { color: #ff3b30; }
 .menu__item svg { flex: none; opacity: 0.9; }
@@ -536,7 +569,7 @@ body.is-preview { cursor: default; }
 /* js/crash.js: the report, as it will be sent */
 .alert__report { margin: 0 0 36px; padding: 18px 24px; max-height: 470px; overflow: hidden; text-align: left; white-space: pre; font: 19px/1.4 "SF Mono", Menlo, Consolas, monospace; color: rgba(255, 255, 255, 0.78); background: rgba(0, 0, 0, 0.32); border-radius: 18px; }
 .alert__btn.is-danger { color: #ff453a; }
-.alert__btn.is-focused { background: #fff; color: #1d1d1f; transform: scale(1.06); }
+.alert__btn.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.06); transform: scale(var(--grow, 1.06)); }
 .alert__btn.is-focused.is-danger { color: #ff3b30; }
 
 .toast { position: fixed; left: 50%; bottom: 90px; transform: translate(-50%, 20px); padding: 18px 34px; border-radius: 22px; background: var(--glass), rgba(30, 30, 36, 0.96); box-shadow: var(--glass-shadow);
@@ -546,9 +579,11 @@ body.is-preview { cursor: default; }
 /* ===================== BOOT ===================== */
 .boot { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; transition: opacity 500ms ease; }
 .boot.is-hidden { opacity: 0; pointer-events: none; }
-.boot__logo { display: flex; align-items: baseline; gap: 14px; animation: bootIn 900ms var(--ease); }
-.boot__mark { font-size: 120px; font-weight: 700; letter-spacing: -3px; }
-.boot__tv { font-size: 120px; font-weight: 400; letter-spacing: -2px; color: rgba(255,255,255,0.7); }
+/* (2.4.3) the logo: its arrow, then its name (LG's own start picture is the same, tools/make-icons.py) */
+.boot__logo { display: flex; align-items: center; animation: bootIn 900ms var(--ease); }
+.boot__arrow { width: 195px; height: 220px; margin-right: 50px; flex: none; }
+.boot__mark { font-size: 92px; font-weight: 700; letter-spacing: -2px; margin-right: 20px; }
+.boot__tv { font-size: 92px; font-weight: 400; letter-spacing: -1px; color: rgba(255,255,255,0.7); }
 .boot__msg { font-size: 26px; color: var(--faint); min-height: 32px; }
 @keyframes bootIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 
@@ -589,6 +624,8 @@ body.is-preview { cursor: default; }
 .alert__qr { display: flex; flex-direction: column; align-items: center; margin: -10px 0 40px; }
 .alert__qr canvas { width: 360px; height: 360px; padding: 26px; border-radius: 40px; background: #fff; image-rendering: pixelated; box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
 .alert__qrurl { margin-top: 22px; font-size: 26px; font-weight: 600; color: rgba(255,255,255,0.8); }
+/* (2.4) a phone or a computer: the Supporter page's address, a link in place of the code (js/app.js supportCode) */
+.alert__qrurl.is-link { margin-top: 0; color: var(--blue); text-decoration: underline; cursor: pointer; }
 
 /* ===================== A SHORT TEXT TO TYPE (TV.prompt: a group's name) ===================== */
 .alert__field { margin: 6px auto 26px; max-width: 640px; min-height: 76px; padding: 18px 28px; border-radius: 22px; background: rgba(255,255,255,0.12); font-size: 34px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -598,7 +635,7 @@ body.is-preview { cursor: default; }
 .alert__box.setup { width: 1000px; }
 .setup__list { margin: 0 0 30px; text-align: left; }
 .setup__row { display: flex; align-items: center; gap: 24px; padding: 20px 30px; margin-bottom: 12px; border-radius: 24px; background: rgba(255,255,255,0.08); transition: background 160ms ease, color 160ms ease, transform 200ms ease; }
-.setup__row.is-focused { background: #fff; color: #000; transform: scale(1.02); }
+.setup__row.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.02); }
 .setup__txt { flex: 1; min-width: 0; }
 .setup__txt b { display: block; font-size: 30px; font-weight: 600; }
 .setup__txt small { display: block; margin-top: 6px; font-size: 22px; opacity: 0.7; }
@@ -610,7 +647,7 @@ body.is-preview { cursor: default; }
 /* Sports on a plain near-black ground: the app's gradient background is a full-screen layer of its own (with its
    fades over it), and composing it again with the page made the M8 miss 8 to 10 frames each time the banner was
    left or reached */
-.in-sports .bg { visibility: hidden; }
+.in-sports .bg { visibility: hidden; transition: visibility 0s linear 440ms; }          /* (2.6) once the page has covered it: cut at the press, the screen went black under the page that leaves */
 #v-sports { background: #08090e; }
 .sports__bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; height: 92px; padding: 0 80px; transition: opacity 260ms ease; }
 /* the rows above the one you are on go under a dark fade at the top of the screen, as on Apple TV (hiding them made
@@ -649,7 +686,7 @@ body.is-preview { cursor: default; }
 .match__photo, .match__tint { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .match__photo { background: center 35% / cover no-repeat; animation: fadeIn 500ms ease; }
 .match__photo::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(180deg, rgba(6,7,11,0.62) 0%, rgba(6,7,11,0.74) 40%, rgba(6,7,11,0.97) 68%); }
-.match__in { position: absolute; left: 0; top: 0; width: 1920px; padding-top: 86px; text-align: center; transition: transform 380ms var(--ease); will-change: transform; }
+.match__in { position: absolute; left: 0; top: 0; width: 1920px; padding-top: 58px; text-align: center; transition: transform 380ms var(--ease); will-change: transform; }
 .match__kicker { margin-bottom: 30px; font-size: 26px; font-weight: 600; color: rgba(255,255,255,0.72); }
 .match__board { display: flex; align-items: flex-start; justify-content: center; gap: 60px; }
 .match__side { width: 480px; display: flex; flex-direction: column; align-items: center; }
@@ -657,14 +694,19 @@ body.is-preview { cursor: default; }
 .match__logo { width: 170px; height: 170px; margin-bottom: 18px; background: center / contain no-repeat; }
 .match__team { font-size: 40px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.1; }
 .match__mid { width: 420px; height: 216px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.match__score { display: flex; align-items: center; gap: 28px; font-size: 128px; font-weight: 700; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; }
+.match__score { display: flex; align-items: center; gap: 28px; font-size: 128px; font-weight: 700; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .match__score span { font-size: 80px; font-weight: 500; color: rgba(255,255,255,0.45); }
+/* (2.4.1) three digits and more in the same 420 px (sports.js scoreCls): "98 - 100" was 492 px wide, over the teams' names */
+.match__score.is-d3 { gap: 18px; font-size: 88px; letter-spacing: -2px; }
+.match__score.is-d3 span { font-size: 56px; }
+.match__score.is-long { gap: 16px; font-size: 52px; letter-spacing: -1px; }
+.match__score.is-long span { font-size: 40px; }
 .match__time { font-size: 104px; font-weight: 700; letter-spacing: -2px; line-height: 1; font-variant-numeric: tabular-nums; }
 .match__st { display: flex; align-items: center; gap: 12px; margin-top: 20px; font-size: 28px; font-weight: 600; color: rgba(255,255,255,0.75); }
 .match__st.is-live { color: #fff; }
 .match__st.is-live::before { content: ""; width: 14px; height: 14px; border-radius: 7px; background: var(--live); box-shadow: 0 0 14px var(--live); }
-.match__info { margin-top: 28px; font-size: 22px; color: rgba(255,255,255,0.55); }
-.match__btns { display: flex; justify-content: center; gap: 24px; margin-top: 40px; }
+.match__info { margin-top: 20px; font-size: 22px; color: rgba(255,255,255,0.55); }
+.match__btns { display: flex; justify-content: center; gap: 28px; margin-top: 32px; }
 .match__note { max-width: 1100px; margin: 36px auto 0; font-size: 27px; line-height: 1.4; color: rgba(255,255,255,0.7); }
 .match__where { margin-top: 44px; text-align: left; }
 .match__credit { position: absolute; right: 56px; bottom: 30px; font-size: 18px; color: rgba(255,255,255,0.32); }
@@ -689,8 +731,15 @@ body.is-preview { cursor: default; }
 .sfav__count { margin-left: auto; font-size: 22px; color: var(--dim); }
 /* the list slides inside its frame (tvOS): title, chips and tiles go up together, nothing is cut at the bottom */
 .sfav__grid { position: relative; flex: 1; min-height: 0; margin: 12px -40px 0; overflow: hidden; }
+/* (2.5) the list goes out softly over the buttons, instead of a title cut in two (a gradient over it: no mask to redraw) */
+.sfav__grid::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 74px; pointer-events: none; background: linear-gradient(180deg, rgba(9, 11, 18, 0) 0%, rgba(9, 11, 18, 0.7) 60%, rgba(9, 11, 18, 0.94) 100%); }
 .sfav__list { position: relative; padding: 0 40px 80px; transition: transform 420ms var(--ease); will-change: transform; }
-.sfav__tiles { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 22px; padding: 16px 12px 0; }
+.sfav__tiles { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 22px; padding: 16px 0 0; }
+/* (2.1.3) Without flex gap (Tizen 4.0 to 6.0, .no-gap): the margins generated at the end of tv2.css only space the
+   items of one line, so the lines of a row that wraps touched and each new line started a gap further right. Every
+   item gets the gap on its left and below instead, taken back by the row itself (it has no margins of its own). */
+.no-gap .sfav__tiles { margin-left: -22px; margin-bottom: -22px; }
+.no-gap .sfav__tiles > * { margin-left: 22px; margin-bottom: 22px; }
 .sfav__h { width: 100%; margin-top: 14px; font-size: 30px; font-weight: 700; }
 /* the search: the field, then one line of keys as on tvOS */
 .sfav__field { display: flex; align-items: center; gap: 18px; margin-top: 18px; height: 84px; padding: 0 30px; border-radius: 42px; font-size: 38px; font-weight: 600; background: var(--glass), rgba(255,255,255,0.1); box-shadow: var(--glass-shadow); }
@@ -701,7 +750,7 @@ body.is-preview { cursor: default; }
 .sfav__key { min-width: 54px; height: 66px; padding: 0 6px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 600; color: rgba(255,255,255,0.86);
     background: rgba(255,255,255,0.08); transition: transform 180ms var(--spring), background 120ms ease, color 120ms ease; }
 .sfav__key.is-wide { padding: 0 22px; font-size: 24px; }
-.sfav__key.is-focused { background: #fff; color: #000; transform: scale(1.16); z-index: 2; }
+.sfav__key.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.16); z-index: 2; }
 .sfav__sub { max-height: 26px; overflow: hidden; margin-top: -8px; font-size: 18px; color: var(--dim); }
 .sfav__tile.has-sub { height: 214px; gap: 10px; }
 .sfav__tile.has-sub .sfav__logo { width: 72px; height: 72px; }
@@ -710,17 +759,20 @@ body.is-preview { cursor: default; }
 .sfav__tile.is-small { height: 170px; }
 .sfav__tile.is-text { height: 116px; }
 .sfav__tile.is-on { box-shadow: inset 0 0 0 3px var(--blue), var(--glass-shadow); }
-.sfav__tile.is-focused { background: var(--glass), rgba(255,255,255,0.3); color: #fff; transform: scale(1.08); box-shadow: inset 0 0 0 3px rgba(255,255,255,0.85), 0 16px 34px rgba(0,0,0,0.45); z-index: 2; }
+.sfav__tile.is-focused { background: var(--glass), rgba(255,255,255,0.3); color: #fff; transform: scale(1.05); box-shadow: inset 0 0 0 3px rgba(255,255,255,0.85), 0 16px 34px rgba(0,0,0,0.45); z-index: 2; }
 .sfav__tile.is-focused.is-on { box-shadow: inset 0 0 0 3px var(--blue), 0 16px 34px rgba(0,0,0,0.45); }
 .sfav__logo { flex: none; width: 84px; height: 84px; background: center / contain no-repeat; font-style: normal; }
 .sfav__logo--txt { display: flex; align-items: center; justify-content: center; border-radius: 42px; background-color: rgba(255,255,255,0.12); font-size: 30px; font-weight: 700; }
-.sfav__logo--icon { display: flex; align-items: center; justify-content: center; }
+.sfav__logo--icon { display: flex; align-items: center; justify-content: center; } .sfav__logo--icon svg { width: 72px; height: 72px; }
 .sfav__tile.is-focused .sfav__logo--txt { background-color: rgba(255,255,255,0.2); }
-.sfav__name { max-height: 52px; overflow: hidden; font-size: 22px; font-weight: 600; line-height: 1.15; }
+.sfav__name { max-width: 100%; max-height: 54px; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; overflow: hidden; font-size: 22px; font-weight: 600; line-height: 1.15; }
 .sfav__tile.is-text .sfav__name { max-height: 64px; font-size: 26px; }
 .sfav__check { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: var(--blue); color: #fff;
     opacity: 0; transform: scale(0.6); transition: opacity 160ms ease, transform 200ms var(--spring); }
 .sfav__tile.is-on .sfav__check { opacity: 1; transform: scale(1); }
+/* (3.0) a tile of words alone is low: its tick is smaller, in the corner, and no line of the name reaches it ("Men's competitions" touched it) */
+.sfav__tile.is-text .sfav__check { top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 14px; } .sfav__tile.is-text .sfav__check svg { width: 17px; height: 17px; }
+.sfav__tile.is-text .sfav__name { max-width: calc(100% - 44px); }
 .sfav__empty { width: 100%; padding-top: 60px; text-align: center; font-size: 28px; color: var(--dim); }
 .sfav__foot { display: flex; justify-content: flex-end; align-items: center; gap: 22px; padding-top: 20px; }
 .sfav__hint { margin-right: auto; font-size: 22px; color: rgba(255,255,255,0.5); }
@@ -744,40 +796,6 @@ body.is-preview { cursor: default; }
 .ytp__track { flex: 1; height: 8px; margin: 0 22px; border-radius: 4px; background: rgba(255,255,255,0.25); overflow: hidden; }
 .ytp__track i { display: block; height: 100%; width: 0; border-radius: 4px; background: #fff; transition: width 500ms linear; }
 .ytp__hint { margin-top: 16px; font-size: 22px; color: var(--dim); }
-/* Sports' calendar: a month, as in Apple's Calendar (today in red, the day shown ringed, your teams' days starred) */
-.scal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 26; display: none; background: radial-gradient(120% 100% at 85% 0%, #26304a 0%, #121622 50%, #07080d 100%); }
-.scal.is-open { display: block; animation: viewIn 260ms var(--ease); }
-.scal__in { position: absolute; left: 96px; right: 96px; top: 48px; bottom: 36px; display: flex; flex-direction: column; }
-.scal__top { display: flex; align-items: baseline; justify-content: space-between; }
-.scal__top h1 { font-size: 56px; font-weight: 700; letter-spacing: -1px; }
-.scal__top span { font-size: 22px; color: var(--dim); }
-.scal__grid { flex: 1; min-height: 0; margin-top: 14px; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 40px; grid-auto-rows: minmax(0, 1fr); grid-gap: 12px; }
-.scal__wd { align-self: end; padding-left: 16px; font-size: 22px; font-weight: 600; color: var(--dim); text-transform: capitalize; }
-.scal__day { will-change: transform; position: relative; border-radius: 20px; padding: 10px 14px; background: rgba(255,255,255,0.07); transition: transform 200ms var(--spring); }
-.scal__day.is-out { opacity: 0.35; }
-.scal__day.is-ours { background: rgba(255,204,0,0.12); }
-.scal__n { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; height: 46px; border-radius: 23px; font-size: 28px; font-weight: 600; }
-.scal__day.is-today .scal__n { background: #ff3b30; color: #fff; }
-.scal__day.is-shown { box-shadow: inset 0 0 0 3px var(--blue); }
-.scal__star { position: absolute; top: 14px; right: 14px; color: #ffcc00; }
-.scal__marks { position: absolute; left: 14px; right: 10px; bottom: 10px; display: flex; align-items: center; }
-.scal__marks i { flex: none; width: 34px; height: 34px; margin-right: 8px; background: center / contain no-repeat; }
-.scal__marks b { flex: none; width: 10px; height: 10px; margin-right: 8px; border-radius: 5px; background: rgba(255,255,255,0.7); }
-.scal__marks em { font-style: normal; font-size: 18px; color: var(--dim); }
-.scal__day.is-focused { background: #fff; color: #000; transform: scale(1.08); z-index: 2; box-shadow: 0 16px 34px rgba(0,0,0,0.45); }
-.scal__day.is-focused.is-shown { box-shadow: inset 0 0 0 3px var(--blue), 0 16px 34px rgba(0,0,0,0.45); }
-.scal__day.is-focused .scal__marks em { color: rgba(0,0,0,0.6); }
-.scal__day.is-focused .scal__marks b { background: rgba(0,0,0,0.6); }
-.scal__info { will-change: transform; flex: none; height: 150px; margin-top: 18px; padding: 18px 28px; border-radius: 24px; background: var(--glass), rgba(255,255,255,0.08); box-shadow: var(--glass-shadow); overflow: hidden; }
-.scal__info h2 { font-size: 30px; font-weight: 700; }
-.scal__info p { display: flex; align-items: center; margin-top: 8px; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,0.86); }
-.scal__info p.is-ours svg { flex: none; margin-right: 10px; color: #ffcc00; }
-.scal__info p.is-dim { color: var(--dim); }
-.scal__in.is-next .scal__grid { animation: calNext 340ms var(--ease); }
-.scal__in.is-prev .scal__grid { animation: calPrev 340ms var(--ease); }
-@keyframes calNext { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
-@keyframes calPrev { from { opacity: 0; transform: translateY(-60px); } to { opacity: 1; transform: none; } }
-.scal__info h2, .scal__info p { animation: tabIn 260ms var(--ease); }
 
 /* Game tiles, Apple TV's (16:9, 410 px, four to a row): the clubs' colours split on a slant (60 % at the top, 40 % at
    the bottom), a jersey's mesh and the folds of the fabric over them, the crests in their halves at a third of the
@@ -789,17 +807,32 @@ body.is-preview { cursor: default; }
 .mc__crest { position: absolute; top: 50%; width: 80px; height: 80px; margin: -40px 0 0 -40px; background: center / contain no-repeat; }
 .mc__crest--a { left: 25%; }
 .mc__crest--b { left: 75%; }
-.mc__board { position: absolute; left: 0; right: 0; top: 50%; height: 90px; margin-top: -45px; display: flex; align-items: center; }
-.mc__board .mc__crest { position: static; flex: none; width: 70px; height: 70px; margin: 0 0 0 13px; }
-.mc__board .mc__crest:last-child { margin: 0 13px 0 0; }
-.mc__board b { flex: 1; text-align: center; font-size: 50px; font-weight: 700; letter-spacing: -1px; color: rgba(255,255,255,0.96); font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+/* (2.4.1) Everything in its own room, whatever the scores: 16 px from the tile's edges, the crests 60 px, each score
+   at least as wide as its digits, 14 px from its crest and 8 px from the capsule, the capsule in what is left
+   (smaller, on two lines when it must, never over a number). The longer score says how big the numbers are
+   (sports.js scoreCls): one digit, two (here), is-d3 three (basketball's 100), is-long more (cricket's 307/6d).
+   Before, 50 px numbers 10 px from 70 px crests looked stuck on them, and three digits pushed the second crest
+   out of the tile. */
+.mc__board { position: absolute; left: 0; right: 0; top: 50%; height: 90px; margin-top: -45px; padding: 0 16px; box-sizing: border-box; display: flex; align-items: center; }
+.mc__board .mc__crest { position: static; flex: none; width: 60px; height: 60px; margin: 0; }
+.mc__board b { flex: 1 1 0px; min-width: 54px; margin: 0 8px 0 14px; text-align: center; white-space: nowrap; font-size: 44px; font-weight: 700; letter-spacing: -0.8px; color: rgba(255,255,255,0.96);
+    font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+.mc__board span + b { margin: 0 14px 0 8px; }
+.mc__board.is-d1 b { min-width: 28px; }
+.mc__board.is-d3 .mc__crest { width: 56px; height: 56px; }
+.mc__board.is-d3 b { min-width: 66px; font-size: 36px; letter-spacing: -0.6px; }
+.mc__board.is-long .mc__crest { width: 46px; height: 46px; }
+.mc__board.is-long b { min-width: 84px; margin: 0 6px 0 8px; font-size: 24px; letter-spacing: -0.4px; }
+.mc__board.is-long span + b { margin: 0 8px 0 6px; }
 .mc__board b.is-lose { color: rgba(255,255,255,0.6); }
-.mc__board span { flex: none; width: 100px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700; color: rgba(255,255,255,0.92);
-    background: rgba(0,0,0,0.55); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
-/* a period and its clock ("QT2" over "06:52"), or a long word ("Rzuty karne", "Terminé (t.a.b.)"): smaller, on two lines */
-.mc__board span.is-two, .mc__board span.is-long { width: auto; min-width: 100px; max-width: 132px; height: auto; min-height: 34px; padding: 5px 12px; box-sizing: border-box;
-    border-radius: 16px; font-size: 16px; line-height: 1.12; text-align: center; white-space: normal; }
-.mc__board span.is-two { flex-direction: column; }
+.mc__board span { flex: 0 1 auto; min-width: 76px; max-width: 132px; height: 34px; padding: 0 8px; box-sizing: border-box; border-radius: 17px; display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700; color: rgba(255,255,255,0.92); background: rgba(0,0,0,0.55); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+/* a period and its clock ("QT2" over "06:52"), or a long word ("Rzuty karne", "Terminé (t.a.b.)"): smaller, on two lines;
+   (2.4.1) a block, so a word longer than the room left goes on the next line rather than out of the capsule */
+.mc__board span.is-two, .mc__board span.is-long { display: block; height: auto; min-height: 34px; padding: 5px 8px;
+    border-radius: 16px; font-size: 16px; line-height: 1.12; text-align: center; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; }
+.mc__board span.is-two { font-size: 17px; line-height: 1.1; }
+.mc__board span.is-long { padding: 8px; }
 .mc__board span em { display: block; font-style: normal; }
 .mc__badge { position: absolute; top: 14px; left: 14px; height: 34px; padding: 0 14px; border-radius: 17px; display: flex; align-items: center; gap: 8px;
     font-size: 20px; font-weight: 600; color: rgba(255,255,255,0.92); background: rgba(0,0,0,0.8); font-variant-numeric: tabular-nums; }
@@ -810,7 +843,7 @@ body.is-preview { cursor: default; }
 .mc__sub { height: 30px; margin-top: 4px; display: flex; align-items: center; gap: 10px; font-size: 23px; color: rgba(255,255,255,0.64); white-space: nowrap; overflow: hidden; }
 .mc__sub > span { overflow: hidden; text-overflow: ellipsis; }
 .mc__lg { flex: none; width: 28px; height: 28px; background: center / contain no-repeat; font-style: normal; }
-.mc__tv { flex: none; display: flex; align-items: center; gap: 6px; }
+.mc__tv { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .mc__tv svg { vertical-align: -3px; margin-right: 6px; }
 .mc__tv.is-on { font-weight: 600; color: rgba(255,255,255,0.88); }
 .mc__dot { flex: none; font-weight: 400; }
 
@@ -837,9 +870,10 @@ body.is-preview { cursor: default; }
 /* LG: the graphics chip blends each almost transparent picture at every frame (six of them: 7 of the 12 million pixels
    drawn a frame on Sports, counted with the same layers in the PC preview). There only the next one stays ready (and
    the one before while you are on the banner), the others are not drawn at all (Hero.near in sports.js) */
-.is-webos .sh__slide { opacity: 0; }
-.is-webos .sh__slide.is-near { opacity: 0.004; }
-.is-webos .sh__slide.is-on { opacity: 1; }
+/* (3.0) the same in Light Mode, on the small Android TVs and Samsungs (crash reports #405 #411: TVs of 2 GB stopped on Sports) */
+.is-webos .sh__slide, .lite .sh__slide { opacity: 0; }
+.is-webos .sh__slide.is-near, .lite .sh__slide.is-near { opacity: 0.004; }
+.is-webos .sh__slide.is-on, .lite .sh__slide.is-on { opacity: 1; }
 .sh__photo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: center 35% / cover no-repeat; }
 .sh__slide.has-photo .sh__scrim { background:
         linear-gradient(0deg, rgba(6,7,11,1) 0%, rgba(6,7,11,0.7) 24%, rgba(6,7,11,0) 55%),
@@ -849,7 +883,7 @@ body.is-preview { cursor: default; }
 /* Apple's text: the time in a capsule and the competition, a line per team with its crest, the day and the venue */
 .sh__cap { display: flex; align-items: center; gap: 14px; font-size: 25px; font-weight: 600; color: rgba(255,255,255,0.8); }
 .sh__cap .mc__lg { width: 36px; height: 36px; }
-.sh__pill { height: 40px; padding: 0 16px; border-radius: 20px; display: flex; align-items: center; font-size: 23px; font-weight: 700; color: rgba(255,255,255,0.92); background: rgba(0,0,0,0.6); font-variant-numeric: tabular-nums; }
+.sh__pill { flex: none; white-space: nowrap; height: 40px; padding: 0 16px; border-radius: 20px; display: flex; align-items: center; font-size: 23px; font-weight: 700; color: rgba(255,255,255,0.92); background: rgba(0,0,0,0.6); font-variant-numeric: tabular-nums; }
 .sh__pill.is-live { color: #fff; background: var(--live); }
 .sh__ours { display: flex; align-items: center; gap: 8px; color: #ffd60a; }
 .sh__team { display: flex; align-items: center; gap: 22px; margin-top: 14px; font-size: 64px; font-weight: 700; letter-spacing: -1.2px; line-height: 1.1; }
@@ -880,7 +914,15 @@ body.is-preview { cursor: default; }
 .sh__dots i.is-on { width: 28px; background: #fff; }
 .sh__board { position: absolute; left: 1120px; right: 80px; top: 250px; height: 300px; display: flex; align-items: center; justify-content: space-between; }
 .sh__crest { flex: none; width: 230px; height: 230px; background: center / contain no-repeat; }
-.sh__score { flex: 1; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 96px; font-weight: 700; letter-spacing: -2px; font-variant-numeric: tabular-nums; text-shadow: 0 4px 24px rgba(0,0,0,0.35); }
+.sh__score { flex: 1; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 96px; font-weight: 700; letter-spacing: -2px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 4px 24px rgba(0,0,0,0.35); }
+/* (2.4.1) the score between the crests whatever its length (sports.js scoreCls): "53 - 95" needs 320 px and two 230 px
+   crests left 260, so the second crest went out of the screen and the numbers touched both */
+.sh__board.is-d2 .sh__crest { width: 180px; height: 180px; }
+.sh__board.is-d2 .sh__score { font-size: 88px; }
+.sh__board.is-d3 .sh__crest { width: 160px; height: 160px; }
+.sh__board.is-d3 .sh__score { font-size: 72px; letter-spacing: -1.5px; gap: 12px; }
+.sh__board.is-long .sh__crest { width: 140px; height: 140px; }
+.sh__board.is-long .sh__score { font-size: 46px; letter-spacing: -1px; gap: 10px; }
 .sh__score i { font-style: normal; font-weight: 500; color: rgba(255,255,255,0.55); }
 .sh__vs { margin: 0 auto; padding: 10px 26px; border-radius: 30px; font-size: 46px; font-weight: 700; background: rgba(0,0,0,0.6); font-variant-numeric: tabular-nums; }
 .match__kicker { display: flex; align-items: center; justify-content: center; gap: 14px; }
@@ -889,13 +931,13 @@ body.is-preview { cursor: default; }
 /* A match's page: the scorers, the tabs and what they show (sports.js, FotMob style) */
 .match__goals { margin-top: 10px; font-size: 22px; line-height: 1.45; color: rgba(255,255,255,0.78); }
 .match__tabs { display: flex; justify-content: center; gap: 14px; margin-top: 30px; }
-.match__tabs.seg { width: -webkit-max-content; width: max-content; margin: 30px auto 0; gap: 4px; padding: 6px; border-radius: 40px; background: var(--glass), rgba(40,43,54,0.62); box-shadow: var(--glass-shadow); }
+.match__tabs.seg { width: -webkit-max-content; width: max-content; margin: 28px auto 0; gap: 4px; padding: 6px; border-radius: 40px; background: var(--glass), rgba(40,43,54,0.62); box-shadow: var(--glass-shadow); }
 .match__tabs.seg .chip { height: 60px; padding: 0 30px; border-radius: 30px; font-size: 25px; background: none; box-shadow: none; color: rgba(255,255,255,0.72); }
 .match__tabs.seg .chip.is-current { background: rgba(255,255,255,0.2); color: #fff; }
-.match__tabs.seg .chip.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.06); box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
+.match__tabs.seg .chip.is-focused { background: var(--focus-bg); color: var(--focus-fg); transform: scale(1.06); transform: scale(var(--grow, 1.06)); box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
 .match__body { width: 1500px; height: 560px; margin: 24px auto 0; overflow: hidden; text-align: left; }
 .match__body--where { width: 1920px; margin-left: 0; margin-right: 0; }
-.match__body .match__note { margin-top: 30px; text-align: center; }
+.match__body .match__note { margin-top: 30px; margin-bottom: 26px; text-align: center; }
 .mev { padding: 6px 0 40px; }
 .mev__row { display: flex; align-items: center; height: 64px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 25px; }
 .mev__l { flex: 1; display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; text-align: right; }
@@ -972,7 +1014,7 @@ body.is-preview { cursor: default; }
 .mfo__crest { flex: none; width: 36px; height: 36px; margin-right: 14px; background: center / contain no-repeat; }
 .mfo__g strong { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
 .mfo__g small { flex: none; margin-left: 14px; font-size: 18px; color: var(--dim); white-space: nowrap; }
-.match__note--top { margin: 0 auto 14px; text-align: center; font-size: 23px; }
+.match__note--top { max-width: 1640px; margin: 0 auto 14px; text-align: center; font-size: 23px; }
 /* reading a tab: the page slides up to its tabs (380 ms), the board fades away, the one-line board fades in at the
    top; the tab's content comes in softly and scrolls softly (transforms only, as on Home) */
 .match__mini { position: absolute; left: 0; right: 0; top: 26px; z-index: 3; display: flex; align-items: center; justify-content: center; height: 72px; font-size: 30px; font-weight: 700;

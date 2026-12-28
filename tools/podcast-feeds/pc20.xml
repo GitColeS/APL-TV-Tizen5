@@ -1,0 +1,144 @@
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md" version="2.0">
+  <channel>
+    <title>Podcasting 2.0</title>
+    <description>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</description>
+    <link>http://podcastindex.org</link>
+    <docs>http://blogs.law.harvard.edu/tech/rss</docs>
+    <language>en</language>
+    <generator>Sovereign Feeds</generator>
+    <pubDate>Fri, 11 Dec 2026 20:44:21 +0000</pubDate>
+    <lastBuildDate>Fri, 11 Dec 2026 20:44:21 +0000</lastBuildDate>
+    <podcast:locked owner="show@example.com">yes</podcast:locked>
+    <podcast:funding url="https://paypal.me/podcastindex">Value 4 Value</podcast:funding>
+    <managingEditor>show@example.com (Adam Curry)</managingEditor>
+    <webMaster>show@example.com (Adam Curry)</webMaster>
+    <itunes:owner>
+      <itunes:email>show@example.com</itunes:email>
+      <itunes:name><![CDATA[Adam Curry & Dave Jones]]></itunes:name>
+    </itunes:owner>
+    <image>
+      <url>https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png</url>
+      <link>http://podcastindex.org</link>
+      <title>Podcasting 2.0</title>
+      <description>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</description>
+      <width>144</width>
+      <height>144</height>
+    </image>
+    <itunes:summary>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</itunes:summary>
+    <itunes:author>Podcast Index LLC</itunes:author>
+    <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+    <itunes:explicit>no</itunes:explicit>
+    <itunes:keywords>podcasting,media,software</itunes:keywords>
+    <itunes:category text="News &amp; Politics"/>
+    <itunes:category text="Technology"/>
+    
+    <podcast:guid>917393e3-1b1e-5cef-ace4-edaa54e1f810</podcast:guid>
+    <podcast:medium>podcast</podcast:medium>
+    <podcast:complete>no</podcast:complete>
+    <podcast:block>no</podcast:block>
+    <podcast:block id="apple">yes</podcast:block>
+    <podcast:block id="spotify">yes</podcast:block>
+    <podcast:block id="amazon">yes</podcast:block>
+    <podcast:person href="http://curry.com/" img="https://feeds.podcastindex.org/adam_avatar.jpg" group="cast" role="host">Adam Curry</podcast:person>
+    <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+    <category><![CDATA[News & Politics]]></category>
+    <category>Technology</category>
+    <podcast:podroll>
+      <podcast:remoteItem feedGuid="ae38e5df-3281-5138-b120-b07cb835cac5" feedUrl="https://newmediashow.com/feed/audio/"/>
+      <podcast:remoteItem feedGuid="396d9ae0-da7e-5557-b894-b606231fa3ea" feedUrl="https://feeds.buzzsprout.com/1538779.rss"/>
+      <podcast:remoteItem feedGuid="856cd618-7f34-57ea-9b84-3600f1f65e7f" feedUrl="http://feed.nashownotes.com/rss.xml"/>
+      <podcast:remoteItem feedGuid="e722d2b3-0a9a-5ecc-ba3f-a5de968c18d4" feedUrl="https://feeds.rssblue.com/phantom-power-business-hour"/>
+      <podcast:remoteItem feedGuid="55b53584-4219-4fb0-b916-075ce23f714e" feedUrl="https://serve.podhome.fm/rss/55b53584-4219-4fb0-b916-075ce23f714e"/>
+      <podcast:remoteItem feedGuid="1ebc8445-f337-5150-a82a-48ec3e759e46" feedUrl="https://anchor.fm/s/101adcf44/podcast/rss"/>
+      <podcast:remoteItem feedGuid="d35a8293-f3dd-4186-959f-e0f1211da2df" feedUrl="https://feeds.redcircle.com/d35a8293-f3dd-4186-959f-e0f1211da2df"/>
+      <podcast:remoteItem feedGuid="29cdca4a-32d8-56ba-b48b-09a011c5daa9" feedUrl="https://feeds.buzzsprout.com/231452.rss"/>
+    </podcast:podroll>
+    <podcast:liveItem status="ended" start="2026-12-11T18:20:00.000Z" chat="irc.zeronode.net" end="2026-12-11T20:50:00.000Z">
+      <title>PC2.0 280 Live December 11th 2026</title>
+      <description><![CDATA[<p><strong>PC2.0 Episode #280 December 11th 2026 Live!</strong></p>
+<p><strong>Pre-Boost Us!</strong></p>
+<p>Get Podcast Addict, Podcast Guru, CurioCaster, Podverse, Fountain and Truefans from <a href="http://newpodcastapp.com">newpodcastapps.com</a></p>]]></description>
+      <enclosure length="33" type="audio/mpeg" url="https://op3.dev/e/listen.voidzero.stream/radio"/>
+      <guid isPermaLink="false">b81f3e48-e724-4bb8-bf0d-d978ae0f8da8</guid>
+      <itunes:image href="https://behindthesch3m3s.com/wp-content/uploads/2023/01/v4v-storm-good-quality.gif"/>
+      <itunes:subtitle>PC2.0 280 Live December 11th 2026</itunes:subtitle>
+      <itunes:summary><![CDATA[<p><strong>PC2.0 Episode #280 December 11th 2026 Live!</strong></p>
+<p><strong>Pre-Boost Us!</strong></p>
+<p>Get Podcast Addict, Podcast Guru, CurioCaster, Podverse, Fountain and Truefans from <a href="http://newpodcastapp.com">newpodcastapps.com</a></p>]]></itunes:summary>
+      <podcast:contentLink href="http://adam.curry.com/html/NoAgendaStreamandCha-1414965812.html">Listen Live in the Chat Room</podcast:contentLink>
+      
+      <podcast:chat server="irc.zeronode.net" protocol="irc" accountId="adamc1999" space="#Podcasting20" embedUrl="https://kiwiirc.com/nextclient/irc.zeronode.net/?nick=webtroll?#Podcasting20"/>
+      <podcast:socialInteract uri="https://podcastindex.social/@dave/110634382833124876" protocol="activitypub" accountId="adam" accountUrl="https://podcastindex.social/users/dave"/>
+      <podcast:liveValue uri="https://curiohoster.com/event?event_id=8a2cfa5a-7a4d-466a-9d32-362ad68f945e" protocol="socket.io"/>
+      <pubDate>Fri, 13 Nov 2026 18:01:10 +0000</pubDate>
+    </podcast:liveItem>
+    <item>
+      <title><![CDATA[Episode 280: "Cridle Tickle"]]></title>
+      <description><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 December 11th 2026 Episode 280 - "Cridle Tickle"</strong></span></p>
+<div>
+<div>
+<div>
+<div>&nbsp;</div>
+<div>Adam and Dave disucss person tags, unique identifiers, or 'presence' and Poddybot comes]]></description>
+      <link>https://www.podpage.com/podcasting-20/cridle-tickle/</link>
+      <guid isPermaLink="false">PC20-280</guid>
+      <pubDate>Fri, 11 Dec 2026 20:34:37 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-280/chapters/https://files.curry.com/PC20-280-Chapters.json" type="application/json"/>
+      <podcast:transcript url="https://files.curry.com/PC20-280-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle><![CDATA[Episode 280: "Cridle Tickle"]]></itunes:subtitle>
+      <itunes:summary><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 December 11th 2026 Episode 280 - "Cridle Tickle"</strong></span></p>
+<div>
+<div>
+<div>
+<div>&nbsp;</div>
+<div>Adam and Dave disucss person tags, unique identifiers, or 'presence' and Poddybot comes]]></itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>podcasting,curry,podfather,technology,developers</itunes:keywords>
+      <enclosure url="https://op3.dev/e/files.curry.com/PC20-280-2026-12-11-Final.mp3" type="audio/mpeg" length="65950404"/>
+      <podcast:person group="cast" role="host" img="https://feeds.podcastindex.org/adam_avatar.jpg" href="http://curry.com">Adam Curry</podcast:person>
+      <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+      
+      <podcast:socialInteract protocol="activitypub" uri="https://podcastindex.social/@PodcastsLive/117769071117573005" accountId="@adam" accountUrl="https://podcastindex.social/users/adam"/>
+      <itunes:duration>5494</itunes:duration>
+      <podcast:funding url="https://www.paypal.com/donate?token=-hvWBEXZQfp7oSFJz0TwT3QXYcjYuemZRPIOml3nrL-EhtiUPAwuVHS6DPN5cBat9wjqwYEtyW-K8zSS">Support us with Value 4 Value</podcast:funding>
+    </item>
+    <item>
+      <title>Episode 238: Podherpes</title>
+      <description><![CDATA[<p><strong>Podcasting 2.0 October 17th 2025 Episode 238: "Podherpes"</strong></p>
+<p>Adam &amp; Dave are joined by Barry Luijbregts of Podhome.fm and The Podhome app</p>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p><a]]></description>
+      <link>https://www.podpage.com/podcasting-20/podheerpes/</link>
+      <guid isPermaLink="false">PC20-238</guid>
+      <pubDate>Fri, 17 Oct 2025 19:29:06 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-238/chapters/https://chapters.hypercatcher.com/http%3Amp3s.nashownotes.compc20rss.xml/PC20-238" type="application/json"/>
+      <podcast:transcript url="https://mp3s.nashownotes.com/PC20-238-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle>Episode 238: Podherpes</itunes:subtitle>
+      <itunes:summary><![CDATA[<p><strong>Podcasting 2.0 October 17th 2025 Episode 238: "Podherpes"</strong></p>
+<p>Adam &amp; Dave are joined by Barry Luijbregts of Podhome.fm and The Podhome app</p>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p><a]]></itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>podcasting,curry,podfather,technology,developers</itunes:keywords>
+      <enclosure url="https://op3.dev/e/mp3s.nashownotes.com/PC20-238-2025-10-17-Final.mp3" type="audio/mpeg" length="73287097"/>
+      <podcast:person group="cast" role="host" img="https://feeds.podcastindex.org/adam_avatar.jpg" href="http://curry.com">Adam Curry</podcast:person>
+      <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+      <podcast:person href="https://podhome.fm/" img="https://cdn.masto.host/podcastindexsocial/accounts/avatars/111/096/006/938/283/795/original/863d020942ca894f.png" group="cast" role="guest">Barry Luijbregts</podcast:person>
+      
+      <podcast:socialInteract protocol="activitypub" uri="https://podcastindex.social/@dave/115390711572213342" accountId="@adam" accountUrl="https://podcastindex.social/users/dave"/>
+      <itunes:duration>6102</itunes:duration>
+      <podcast:funding url="https://www.paypal.com/donate?token=-hvWBEXZQfp7oSFJz0TwT3QXYcjYuemZRPIOml3nrL-EhtiUPAwuVHS6DPN5cBat9wjqwYEtyW-K8zSS">Support us with Value 4 Value</podcast:funding>
+      <podcast:alternateEnclosure type="application.x-mpegURL" length="0" bitrate="1448974" height="720" lang="en" rel="alternate" title="Video">
+        <podcast:source uri="https://hls.podcastindex.org/pc20_236.m3u8"/>
+      </podcast:alternateEnclosure>
+    </item>
+  </channel>
+</rss>

@@ -51,6 +51,17 @@ if (test) {
     r = await send("not json"); expect(r.status === 400, "not a report: 400");
     r = await send({ app: "Other", id: "eeeeee5", version: "1", platform: "android" }); expect(r.status === 400, "another app: 400");
     r = await send("x".repeat(60000)); expect(r.status === 413, "too big: 413");
+    // (2.4.2) reports from Settings: their own issue; the same screen again within 30 minutes joins it
+    const man = (id, extra) => rep(id, Object.assign({ kind: "report", version: "2.5.0", model: "ARCELIK Beko Android TV", reason: "Report sent from Settings, code " + id.slice(0, 4).toUpperCase() }, extra || {}));
+    let n0 = calls.length;
+    await send(man("rrrr01"), "5.5.5.5");
+    expect(calls.length === n0 + 1 && /\/issues$/.test(calls[n0].url), "a report from Settings: its own issue");
+    await send(man("rrrr02"), "5.5.5.5");
+    expect(calls.length === n0 + 2 && /\/comments$/.test(calls[n0 + 1].url) && /RRRR/.test(calls[n0 + 1].b.body), "the same screen again: a comment with its code");
+    await send(man("rrrr03"), "6.6.6.6");
+    expect(calls.length === n0 + 3 && /\/issues$/.test(calls[n0 + 2].url), "another screen of the same model: its own issue");
+    await send(man("rrrr04", { model: "Other TV" }), "5.5.5.5");
+    expect(calls.length === n0 + 4 && /\/issues$/.test(calls[n0 + 3].url), "the same address, another TV: its own issue");
     let last = 0;
     for (let i = 0; i < 8; i++) last = (await send(rep("ffff" + i + "xx", { version: "2.0." + i }), "9.9.9.9")).status;
     expect(last === 429, "too many from one screen in an hour: 429");

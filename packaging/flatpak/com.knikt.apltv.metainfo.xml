@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- APL TV's card in Discover (the Steam Deck's store) and the other software centres. tools/make-flatpak.sh fills in
+     the version and the date. -->
+<component type="desktop-application">
+  <id>com.knikt.apltv</id>
+  <name>APL TV</name>
+  <summary>Live TV, guide, movies and series from your own playlists</summary>
+  <summary xml:lang="fr">La TV en direct, le guide, les films et les séries de tes playlists</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/Knikt/APL-TV/blob/main/LICENSE</project_license>
+  <developer id="com.knikt">
+    <name>Knikt (Gero Corp.)</name>
+  </developer>
+  <description>
+    <p>APL TV plays the playlists you already have (M3U, Xtream, Stalker) and Stremio addons, made for a big screen and
+      a gamepad, a remote or a keyboard: the Steam Deck in its Game Mode works with its own controls.</p>
+    <p xml:lang="fr">APL TV lit les playlists que tu as déjà (M3U, Xtream, Stalker) et les addons Stremio, pensé pour un
+      grand écran et une manette, une télécommande ou un clavier : la Steam Deck en mode Jeu marche avec ses commandes.</p>
+    <p>APL TV comes with no channels and no content: it plays what your own providers give you.</p>
+    <p xml:lang="fr">APL TV n'a aucune chaîne ni aucun contenu : il lit ce que tes fournisseurs te donnent.</p>
+  </description>
+  <launchable type="desktop-id">com.knikt.apltv.desktop</launchable>
+  <url type="homepage">https://github.com/Knikt/APL-TV</url>
+  <url type="bugtracker">https://github.com/Knikt/APL-TV/issues</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>gamepad</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

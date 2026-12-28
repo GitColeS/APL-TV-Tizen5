@@ -1,13 +1,19 @@
 name: Package
 
-# Builds the three packages on every push to main and every pull request; a v* tag also publishes
+# Builds the packages on every push to main and every pull request; a v* tag also publishes
 # them in a GitHub Release, each with its SHA256:
 #   apl-tv-vX.Y.Z.wgt              Samsung (Tizen). Signed with the Tizen SDK's default certificate:
 #                                  APL Launcher Setup (or Apps2Samsung) signs it again for each screen.
+#   apl-tv-tizen4.wgt              (2.1.3) the same app for Samsung TVs of 2018 to 2020 (Tizen 4.0 to 5.5).
 #   apl-tv-vX.Y.Z-lg-webos.ipk     LG (webOS), with apl-tv.manifest.json for the Homebrew Channel.
 #   apl-tv-vX.Y.Z-android.apk      Android TV, Google TV, Fire TV. Signed with the project's key, from
 #                                  the repository's secrets ANDROID_KEYSTORE_B64 (the .jks in base64) and
 #                                  ANDROID_KEYSTORE_PASS: a tag without them does not publish anything.
+#   apl-tv-vX.Y.Z-windows-x64.zip  (2.0) Windows: the app's folder, and APL-TV-Setup-X.Y.Z.exe, its installer.
+#   apl-tv-vX.Y.Z-linux-x64.tar.gz (2.0) Linux and the Steam Deck: the app's folder (it adds itself to the menu),
+#   apl-tv-vX.Y.Z-linux-x86_64.AppImage  and the same in one file (tools/make-appimage.sh).
+# Not in the Release, a workflow artifact only (the stores update the app themselves, see make-android.py):
+#   apl-tv-vX.Y.Z-googleplay.aab   (2.0) for Google Play;  apl-tv-vX.Y.Z-amazon.apk  for the Amazon Appstore.
 on:
   push:
     branches: [main]
@@ -92,6 +98,7 @@ jobs:
           name: APL-TV-ipk
           path: |
             dist/apl-tv-v*-lg-webos.ipk
+            dist/apl-tv-v*-lg-webos-4k.ipk
             dist/SHA256SUMS-ipk.txt
             dist/apl-tv.manifest.json
 
@@ -139,10 +146,86 @@ jobs:
           path: |
             dist/apl-tv-v*-android*.apk
             dist/SHA256SUMS-apk.txt
+      # (2.0) The store packages, same key: no self-install in them (stores forbid it)
+      - name: Google Play and Amazon Appstore packages
+        env:
+          APL_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          GRADLE: gradle
+        run: |
+          if [ -n "$APL_KEYSTORE_FILE" ]; then sign=""; else sign="--unsigned"; fi
+          python3 tools/make-android.py --store play $sign
+          python3 tools/make-android.py --store amazon $sign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APL-TV-stores
+          path: |
+            dist/apl-tv-v*-googleplay*.aab
+            dist/apl-tv-v*-amazon*.apk
+
+  # (2.0) Windows, Linux (Steam Deck) and macOS: the same app in Electron (desktop/)
+  desktop:
+    name: APL TV for ${{ matrix.name }}
+    strategy:
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, platform: win32 }
+          - { name: Linux, os: ubuntu-24.04, platform: linux }
+          # one .dmg for Apple chips and Intel, signed ad hoc until there is an Apple Developer account
+          - { name: macOS, os: macos-15, platform: darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Electron and the players
+        working-directory: desktop
+        run: npm ci
+      - name: Build the package
+        working-directory: desktop
+        run: node build.js --release && node pack.js ${{ matrix.platform }}
+      # Linux in one file: the AppImage runtime (MIT), a fixed version checked against its SHA-256
+      - name: The AppImage (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools > /dev/null
+          curl -fsSL -o "$RUNNER_TEMP/runtime-x86_64" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $RUNNER_TEMP/runtime-x86_64" | sha256sum -c -
+          bash tools/make-appimage.sh "$RUNNER_TEMP/runtime-x86_64"
+      # (2.0) The Flatpak (Discover on the Steam Deck, any Linux with Flatpak): on Flathub's runtime and Electron base,
+      # which the .flatpak file then fetches from Flathub by itself when it is installed
+      - name: The Flatpak (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder > /dev/null
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.electronjs.Electron2.BaseApp//26.08
+          bash tools/make-flatpak.sh
+      # The installer: built with the C# compiler every Windows has; unsigned without a certificate
+      - name: The Windows installer
+        if: matrix.platform == 'win32'
+        shell: powershell
+        run: ./desktop/setup/make-setup.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APL-TV-${{ matrix.platform }}
+          path: |
+            dist/apl-tv-v*-windows-x64.zip
+            dist/APL-TV-Setup-*.exe
+            dist/apl-tv-v*-linux-x64.tar.gz
+            dist/apl-tv-v*-linux-x86_64.AppImage
+            dist/apl-tv-v*-linux-x86_64.flatpak
+            dist/apl-tv-v*-macos-universal.dmg
+          if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [wgt, ipk, apk]
+    needs: [wgt, ipk, apk, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -151,25 +234,60 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+          pattern: APL-TV-{wgt,ipk,apk,win32,linux,darwin}
       - name: Every package is there
         run: |
           ls -l dist
-          for f in dist/apl-tv-v*.wgt dist/apl-tv-v*-lg-webos.ipk dist/apl-tv-v*-android.apk dist/SHA256SUMS-wgt.txt dist/SHA256SUMS-ipk.txt dist/SHA256SUMS-apk.txt; do
+          for f in dist/apl-tv-v*.wgt dist/apl-tv-tizen4-v*.wgt dist/apl-tv-v*-lg-webos.ipk dist/apl-tv-v*-lg-webos-4k.ipk dist/apl-tv-v*-android.apk dist/SHA256SUMS-wgt.txt dist/SHA256SUMS-ipk.txt dist/SHA256SUMS-apk.txt dist/apl-tv-v*-windows-x64.zip dist/APL-TV-Setup-*.exe dist/apl-tv-v*-linux-x64.tar.gz dist/apl-tv-v*-linux-x86_64.AppImage dist/apl-tv-v*-linux-x86_64.flatpak dist/apl-tv-v*-macos-universal.dmg; do
             [ -e "$f" ] || { echo "::error::missing $f" >&2; exit 1; }
           done
-      # The same .apk under a name that never changes: .../releases/latest/download/apl-tv-android.apk
-      # always gives the newest one (the Downloader code 9141513 points there)
-      - name: The Android package under its fixed name
-        run: cp dist/apl-tv-v*-android.apk dist/apl-tv-android.apk
+          [ -z "$(ls dist/*-personal* 2>/dev/null)" ] || { echo "::error::a personal package must never be published" >&2; exit 1; }
+      # (2.0) ONE file per screen, under a name that never changes: .../releases/latest/download/<name> always gives
+      # the newest (the Downloader code 9141513 points to apl-tv-android.apk; aplsuite.com/download links all of them).
+      # Only the Samsung and LG packages also keep their versioned name: APL Launcher Setup looks for
+      # apl-tv-v<version>.wgt and apl-tv-v<version>-lg-webos.ipk, the Homebrew Channel manifest for the second.
+      # SHA256SUMS.txt lists every file; SHA256SUMS-wgt/-ipk/-apk.txt stay for APL Launcher Setup.
+      # (apl-tv-ios.ipa is added by hand, with its line in SHA256SUMS.txt.)
+      - name: One file per screen, under its fixed name
+        run: |
+          cd dist
+          mv apl-tv-v*-android.apk apl-tv-android.apk
+          cp apl-tv-v*.wgt apl-tv.wgt
+          mv apl-tv-tizen4-v*.wgt apl-tv-tizen4.wgt
+          cp apl-tv-v*-lg-webos.ipk apl-tv-lg-webos.ipk
+          cp apl-tv-v*-lg-webos-4k.ipk apl-tv-lg-webos-4k.ipk
+          mv APL-TV-Setup-*.exe APL-TV-Setup.exe
+          mv apl-tv-v*-windows-x64.zip apl-tv-windows-x64.zip
+          mv apl-tv-v*-linux-x64.tar.gz apl-tv-linux-x64.tar.gz
+          mv apl-tv-v*-linux-x86_64.AppImage apl-tv-linux-x86_64.AppImage
+          mv apl-tv-v*-linux-x86_64.flatpak apl-tv-linux-x86_64.flatpak
+          mv apl-tv-v*-macos-universal.dmg apl-tv-macos-universal.dmg
+          sha256sum apl-tv-android.apk > SHA256SUMS-apk.txt
+          sha256sum apl-tv.wgt apl-tv-v*.wgt apl-tv-tizen4.wgt apl-tv-lg-webos.ipk apl-tv-v*-lg-webos.ipk apl-tv-lg-webos-4k.ipk apl-tv-v*-lg-webos-4k.ipk apl-tv-android.apk APL-TV-Setup.exe apl-tv-windows-x64.zip apl-tv-macos-universal.dmg apl-tv-linux-x86_64.flatpak apl-tv-linux-x86_64.AppImage apl-tv-linux-x64.tar.gz > SHA256SUMS.txt
+          ls -l
       - uses: softprops/action-gh-release@v2
         with:
+          # (2.5.4) not the latest yet: its iPhone file comes from another build, some minutes or an hour later, and
+          # .../releases/latest/download/apl-tv-ios.ipa answered 404 until then. gh release edit <tag> --latest, once it is there.
+          make_latest: "false"
           files: |
+            dist/apl-tv.wgt
             dist/apl-tv-v*.wgt
             dist/SHA256SUMS-wgt.txt
+            dist/apl-tv-tizen4.wgt
+            dist/apl-tv-lg-webos.ipk
             dist/apl-tv-v*-lg-webos.ipk
+            dist/apl-tv-lg-webos-4k.ipk
+            dist/apl-tv-v*-lg-webos-4k.ipk
             dist/SHA256SUMS-ipk.txt
             dist/apl-tv.manifest.json
-            dist/apl-tv-v*-android.apk
             dist/apl-tv-android.apk
             dist/SHA256SUMS-apk.txt
+            dist/APL-TV-Setup.exe
+            dist/apl-tv-windows-x64.zip
+            dist/apl-tv-macos-universal.dmg
+            dist/apl-tv-linux-x86_64.flatpak
+            dist/apl-tv-linux-x86_64.AppImage
+            dist/apl-tv-linux-x64.tar.gz
+            dist/SHA256SUMS.txt
           generate_release_notes: true

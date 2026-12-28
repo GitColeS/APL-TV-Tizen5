@@ -1,0 +1,89 @@
+"""The Cinema Passport's world map (app/js/worldmap.js), drawn from Natural Earth (public domain, naturalearthdata.com).
+
+    python tools/make-world-map.py ne_110m_admin_0_countries.geojson ne_50m_admin_0_countries.geojson
+
+Robinson's projection, centred on 11 E, 1200 points wide; coasts and borders made simpler (Visvalingam); each country a
+line of letters: two letters for each step (across, down), from -45 to 45, so the whole world weighs about 17 KB. The
+countries too small for that file and that make films are a dot. Antarctica is left out. With them, the names of the sixty
+countries that make the most films, for the TVs from before 2021 whose engine knows none (Node's own table, CLDR)."""
+import json, math, os, subprocess, sys
+
+W, TOL, MIN_AREA = 1200.0, 0.7, 1.6
+DOTS = "HK MO SG MT MC BH MU CV AD LI SM VA MV WS BB CW AW".split()
+NAMED = ("US GB FR DE IT ES CA JP KR CN HK TW IN AU NZ IE BE NL LU CH AT DK SE NO FI IS PL CZ SK HU RO BG GR TR RU UA RS HR PT MX BR AR CL CO "
+         "PE UY CU VE MA DZ TN EG LB IL PS JO SA AE IR IQ ZA NG SN KE TH VN PH ID MY SG PK").split()
+ABC = [chr(c) for c in range(35, 127) if c != 92]                     # 91 letters, without " and \
+X = [1, .9986, .9954, .99, .9822, .973, .96, .9427, .9216, .8962, .8679, .835, .7986, .7597, .7186, .6732, .6213, .5722, .5322]
+Y = [0, .062, .124, .186, .248, .31, .372, .434, .4958, .5571, .6176, .6769, .7346, .7903, .8435, .8936, .9394, .9761, 1]
+SCALE = W / (2 * .8487 * math.pi)
+
+def across(lat):
+    a = min(89.999, abs(lat)); i = int(a // 5); t = a / 5 - i
+    return X[i] + (X[i + 1] - X[i]) * t
+def up(lat):
+    a = min(89.999, abs(lat)); i = int(a // 5); t = a / 5 - i
+    return math.copysign((Y[i] + (Y[i + 1] - Y[i]) * t) * 1.3523, lat)
+TOP = up(84)
+def place(lon, lat):                                                  # lon: from the map's middle, -180 to 180
+    return W / 2 + lon / 180 * across(lat) * .8487 * math.pi * SCALE, (TOP - up(lat)) * SCALE
+def area(r):
+    return abs(sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r)))) / 2
+def simpler(r):
+    def tri(a, b, c): return abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+    r = r[:]
+    while len(r) > 4:
+        m, k = min((tri(r[i - 1], r[i], r[(i + 1) % len(r)]), i) for i in range(len(r)))
+        if m > TOL: break
+        r.pop(k)
+    return r
+def code(p):
+    c = p.get("ISO_A2_EH")
+    return {"Kosovo": "XK", "Somaliland": "SO"}.get(p["NAME"], "") if c in ("-99", None) else c
+def letters(rings):
+    out = []
+    for r in rings:
+        q = []
+        for x, y in r:
+            a = (round(x), round(y))
+            if not q or a != q[-1]: q.append(a)
+        if len(q) > 1 and q[0] == q[-1]: q.pop()
+        if len(q) < 3: continue
+        s = "".join(ABC[v // 91] + ABC[v % 91] for v in (max(0, q[0][0]), max(0, q[0][1])))
+        for (ax, ay), (bx, by) in zip(q, q[1:]):
+            n = max(1, math.ceil(max(abs(bx - ax), abs(by - ay)) / 45)); px, py = ax, ay
+            for i in range(1, n + 1):
+                nx, ny = round(ax + (bx - ax) * i / n), round(ay + (by - ay) * i / n)
+                s += ABC[nx - px + 45] + ABC[ny - py + 45]; px, py = nx, ny
+        out.append(s)
+    return " ".join(out)
+
+def main():
+    big, small = [json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3]]
+    world = {}
+    for f in big["features"]:
+        c = code(f["properties"]) or "_"
+        if c == "AQ": continue
+        g = f["geometry"]
+        for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
+            ring = poly[0][:-1]; xs = [(q[0] - 11 + 180) % 360 for q in ring]
+            if max(xs) - min(xs) > 300:                               # over the map's edge: kept on the side it has most of
+                right = sum(1 for x in xs if x > 180) * 2 > len(xs)
+                xs = [(359.99 if x < 180 else x) if right else (0.01 if x > 180 else x) for x in xs]
+            r = simpler([place(x - 180, q[1]) for x, q in zip(xs, ring)])
+            if area(r) < MIN_AREA and (c in world or area(r) < .2): continue
+            world.setdefault(c, []).append(r)
+    lines = {c: letters(r) for c, r in sorted(world.items())}
+    dots = {}
+    for f in small["features"]:
+        p, c = f["properties"], code(f["properties"])
+        if c in DOTS and c not in lines: dots[c] = [round(v) for v in place((p["LABEL_X"] - 11 + 180) % 360 - 180, p["LABEL_Y"])]
+    names = json.loads(subprocess.run(["node", "-e", "const o={};for(const l of ['en','fr','es','de','it','pl','pt','tr','ar','zh']){const d=s=>new Intl.DisplayNames([l],{type:'region',style:s});const a=d('long'),b=d('short');o[l]=process.argv.slice(1).map(c=>(/^(HK|MO|PS)$/.test(c)?b:a).of(c)).join(',')}console.log(JSON.stringify(o))"] + NAMED, capture_output=True, text=True, encoding="utf-8").stdout)
+    names[""] = " ".join(NAMED)
+    js = ("/* GENERATED by tools/make-world-map.py from Natural Earth (public domain): the Cinema Passport's world map. Each country\n"
+          "   is a line of letters (two for a place, then two for each step across and down), read by js/passport.js. */\n"
+          "window.TV_WORLD = " + json.dumps({"w": int(W), "h": round((TOP - up(-57)) * SCALE), "p": {c: l for c, l in lines.items() if l}, "d": dots, "n": names}, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "js", "worldmap.js")
+    open(out, "w", encoding="utf-8", newline="\n").write(js)
+    print(len(lines), "countries,", len(dots), "dots,", len(js), "characters")
+
+main()

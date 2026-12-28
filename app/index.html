@@ -6,7 +6,14 @@
     <title>APL TV</title>
     <link rel="stylesheet" href="css/tv.css" data-app-css>
     <link rel="stylesheet" href="css/tv2.css" data-app-css>
-    <link rel="stylesheet" href="css/tizen5-patch.css" data-app-css>
+    <link rel="stylesheet" href="css/motion.css" data-app-css>
+    <link rel="stylesheet" href="css/opencard.css" data-app-css>
+    <link rel="stylesheet" href="css/year.css" data-app-css>
+    <link rel="stylesheet" href="css/matchview.css" data-app-css>
+    <link rel="stylesheet" href="css/podcasts.css" data-app-css>
+    <link rel="stylesheet" href="css/opinions.css" data-app-css>
+    <link rel="stylesheet" href="css/worlds.css" data-app-css>
+    <link rel="stylesheet" href="css/showhall.css" data-app-css>
 </head>
 <body class="perf is-booting">
     <!-- The video plane sits under the page: wherever the page is transparent, the picture shows -->
@@ -28,6 +35,7 @@
         <section id="v-sports" class="view view--sports"></section>
         <section id="v-movies" class="view view--vod"></section>
         <section id="v-series" class="view view--vod"></section>
+        <section id="v-podcasts" class="view view--podcasts"></section>
         <section id="v-search" class="view view--search"></section>
         <section id="v-settings" class="view view--settings"></section>
     </main>
@@ -43,7 +51,7 @@
     <div id="menu" class="menu"><div class="menu__panel"></div></div>
     <div id="alert" class="alert"></div>
     <div id="toast" class="toast" aria-live="polite"></div>
-    <div id="boot" class="boot"><div class="boot__logo"><span class="boot__mark">APL</span><span class="boot__tv">TV</span></div><div id="bootMsg" class="boot__msg"></div></div>
+    <div id="boot" class="boot"><div class="boot__logo"><svg class="boot__arrow" viewBox="0 0 508 572" aria-hidden="true"><defs><linearGradient id="bootM" x1="0" y1="0" x2="0" y2="572" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".37" stop-color="#dddde1"/><stop offset=".63" stop-color="#bbbbc1"/><stop offset="1" stop-color="#8a8a92"/></linearGradient><linearGradient id="bootR" x1="0" y1="240" x2="0" y2="332" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff6b52"/><stop offset=".55" stop-color="#ee2119"/><stop offset="1" stop-color="#b01218"/></linearGradient></defs><path fill="url(#bootM)" d="M0 0L162 91H0zM0 120H213L377 212H0zM0 360H377L213 452H0zM0 481H162L0 572z"/><path fill="url(#bootR)" d="M0 240H426L508 286L426 332H0z"/></svg><span class="boot__mark">APL</span><span class="boot__tv">TV</span></div><div id="bootMsg" class="boot__msg"></div></div>
     <input id="ime" class="ime" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
 
     <!-- Samsung API (AVPlay, product info, voice): provided by the screen -->

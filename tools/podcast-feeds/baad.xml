@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:psc="http://podlove.org/simple-chapters" xmlns:omny="https://omny.fm/rss-extensions" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:acast="https://schema.acast.com/1.0/" xmlns:podcast="https://podcastindex.org/namespace/1.0" version="2.0">
+  <channel>
+    <omny:organizationId>9c074afa-3313-47e8-b802-a9f900789975</omny:organizationId>
+    <omny:networkId>08bf3fe4-bae6-40fa-95b1-aa4000133316</omny:networkId>
+    <omny:programId>e54931fc-28a8-4b63-85fa-ab05007b29a8</omny:programId>
+    <omny:playlistId>13f1f6de-b3cf-436f-adce-ab0500824437</omny:playlistId>
+    <language>ar</language>
+    <atom:link rel="self" type="application/rss+xml" href="https://www.omnycontent.com/d/playlist/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/13f1f6de-b3cf-436f-adce-ab0500824437/podcast.rss" />
+    <atom:link rel="first" type="application/rss+xml" href="https://www.omnycontent.com/d/playlist/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/13f1f6de-b3cf-436f-adce-ab0500824437/podcast.rss?page=1" />
+    <atom:link rel="last" type="application/rss+xml" href="https://www.omnycontent.com/d/playlist/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/13f1f6de-b3cf-436f-adce-ab0500824437/podcast.rss?page=1" />
+    <title>بعد أمس</title>
+    <link>https://podcast.aljazeera.net/bad-ams-podcast</link>
+    <description><![CDATA[<p dir="rtl">بودكاست يومي يزود المستمع بما يحتاج لمعرفته عن القضايا الراهنة بطريقة حكائية تجمع بين الإثراء والتشويق، تقدمه خديجة بن قنة، وتستضيف في كل واحدة من حلقاته ضيفاً يلقي الضوء على زاوية مختلفة وجديدة.</p>]]></description>
+    <itunes:type>episodic</itunes:type>
+    <itunes:summary>بودكاست يومي يزود المستمع بما يحتاج لمعرفته عن القضايا الراهنة بطريقة حكائية تجمع بين الإثراء والتشويق، تقدمه خديجة بن قنة، وتستضيف في كل واحدة من حلقاته ضيفاً يلقي الضوء على زاوية مختلفة وجديدة.</itunes:summary>
+    <itunes:owner>
+      <itunes:name>Loai Mostafa</itunes:name>
+      <itunes:email>show@example.com</itunes:email>
+    </itunes:owner>
+    <itunes:author>Atheer ~ أثير</itunes:author>
+    <copyright>2026 Atheer ~ أثير</copyright>
+    <itunes:explicit>clean</itunes:explicit>
+    <itunes:category text="News">
+      <itunes:category text="Daily News" />
+      <itunes:category text="News Commentary" />
+      <itunes:category text="Politics" />
+    </itunes:category>
+    <itunes:image href="https://www.omnycontent.com/d/programs/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/image.jpg?t=1696292235&amp;size=Large" />
+    <image>
+      <url>https://www.omnycontent.com/d/programs/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/image.jpg?t=1696292235&amp;size=Large</url>
+      <title>بعد أمس</title>
+      <link>https://podcast.aljazeera.net/bad-ams-podcast</link>
+    </image>
+    <item>
+      <title>أفريقيا في الصين.. تنمية أم مصيدة ديون؟ </title>
+      <itunes:title>أفريقيا في الصين.. تنمية أم مصيدة ديون؟ </itunes:title>
+      <description><![CDATA[<p dir="rtl">وطدت الصين خلال العقدين الماضيين علاقاتها السياسية والاقتصادية مع البلدان الأفريقية، لتتحول مع الوقت إلى أكبر شريك تجاري للقارة الأفريقية وأكبر مقدم للقروض لها. ارتكزت الدبلوماسية الاقتصادية الصينية تجاه أفريقيا على على الاستثمار وتمويل المشروعات]]></description>
+      <content:encoded><![CDATA[<p dir="rtl">وطدت الصين خلال العقدين الماضيين علاقاتها السياسية والاقتصادية مع البلدان الأفريقية، لتتحول مع الوقت إلى أكبر شريك تجاري للقارة الأفريقية وأكبر مقدم للقروض لها. ارتكزت الدبلوماسية الاقتصادية الصينية تجاه أفريقيا على على الاستثمار وتمويل المشروعات]]></content:encoded>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:author>Atheer ~ أثير</itunes:author>
+      <itunes:image href="https://www.omnycontent.com/d/programs/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/image.jpg?t=1696292235&amp;size=Large" />
+      <media:content url="https://traffic.omny.fm/d/clips/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/8ae8954d-20b6-49db-b928-b25a00b4fb70/audio.mp3?utm_source=Podcast&amp;in_playlist=13f1f6de-b3cf-436f-adce-ab0500824437" type="audio/mpeg">
+        <media:player url="https://omny.fm/shows/baadams/africa-cn/embed?media=Audio" />
+      </media:content>
+      <media:content url="https://www.omnycontent.com/d/programs/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/image.jpg?t=1696292235&amp;size=Large" type="image/jpeg" />
+      <guid isPermaLink="false">8ae8954d-20b6-49db-b928-b25a00b4fb70</guid>
+      <omny:clipId>8ae8954d-20b6-49db-b928-b25a00b4fb70</omny:clipId>
+      <pubDate>Fri, 03 Jan 2025 11:17:23 +0000</pubDate>
+      <itunes:duration>1325</itunes:duration>
+      <enclosure url="https://traffic.omny.fm/d/clips/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/8ae8954d-20b6-49db-b928-b25a00b4fb70/audio.mp3?utm_source=Podcast&amp;in_playlist=13f1f6de-b3cf-436f-adce-ab0500824437" length="21213587" type="audio/mpeg" />
+      <link>https://www.aljazeera.net/podcasts/baada-ams</link>
+      <itunes:explicit>clean</itunes:explicit>
+    </item>
+    <item>
+      <title>البتكوين… ما الذي يخبئه المستقبل؟</title>
+      <itunes:title>البتكوين… ما الذي يخبئه المستقبل؟</itunes:title>
+      <description><![CDATA[<p dir="rtl">شهد سعر العملة الرقمية المعروفة بـ "البتكوين" ارتفاعات قياسية في الآونة الأخيرة، متجاوزا حاجز المائة ألف دولار لأول مرة في تاريخه. جاءت هذه الارتفاعات في أعقاب فوز دونالد ترامب في الانتخابات الأمريكية، والذي يعد من أكبر الداعمين لتنظيم صناعة]]></description>
+      <content:encoded><![CDATA[<p dir="rtl">شهد سعر العملة الرقمية المعروفة بـ "البتكوين" ارتفاعات قياسية في الآونة الأخيرة، متجاوزا حاجز المائة ألف دولار لأول مرة في تاريخه. جاءت هذه الارتفاعات في أعقاب فوز دونالد ترامب في الانتخابات الأمريكية، والذي يعد من أكبر الداعمين لتنظيم صناعة]]></content:encoded>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:author>Atheer ~ أثير</itunes:author>
+      <itunes:image href="https://www.omnycontent.com/d/programs/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/image.jpg?t=1696292235&amp;size=Large" />
+      <media:content url="https://traffic.omny.fm/d/clips/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/b8437d1f-177b-46f5-b5a6-b257013b78a4/audio.mp3?utm_source=Podcast&amp;in_playlist=13f1f6de-b3cf-436f-adce-ab0500824437" type="audio/mpeg">
+        <media:player url="https://omny.fm/shows/baadams/bitcoin2/embed?media=Audio" />
+      </media:content>
+      <media:content url="https://www.omnycontent.com/d/programs/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/image.jpg?t=1696292235&amp;size=Large" type="image/jpeg" />
+      <guid isPermaLink="false">b8437d1f-177b-46f5-b5a6-b257013b78a4</guid>
+      <omny:clipId>b8437d1f-177b-46f5-b5a6-b257013b78a4</omny:clipId>
+      <pubDate>Tue, 31 Dec 2024 21:44:23 +0000</pubDate>
+      <itunes:duration>1345</itunes:duration>
+      <enclosure url="https://traffic.omny.fm/d/clips/9c074afa-3313-47e8-b802-a9f900789975/e54931fc-28a8-4b63-85fa-ab05007b29a8/b8437d1f-177b-46f5-b5a6-b257013b78a4/audio.mp3?utm_source=Podcast&amp;in_playlist=13f1f6de-b3cf-436f-adce-ab0500824437" length="21534571" type="audio/mpeg" />
+      <link>https://www.aljazeera.net/podcasts/baada-ams</link>
+      <itunes:explicit>clean</itunes:explicit>
+    </item>
+  </channel>
+</rss>

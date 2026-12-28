@@ -1,0 +1,24 @@
+# .github/workflows/guides.yml of the private repository Knikt/apl-tv-guides (a copy of tools/guides of APL TV):
+# every 6 hours, the public TV guides of 63 countries read and sent to APL TV's data server. The server checks GitHub's
+# signature of this run (OpenID Connect: id-token below), so there is no password nor key anywhere.
+name: TV guides
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: guides
+  cancel-in-progress: false
+jobs:
+  guides:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node compile.mjs --upload https://apl-tv-data.apl-tv.workers.dev

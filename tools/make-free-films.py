@@ -22,6 +22,11 @@ TYPES = {"Q11424": "film", "Q24869": "film", "Q506240": "film", "Q226730": "film
          "Q202866": "animation", "Q17517379": "animation", "Q93204": "doc"}
 ANIMATION_GENRES = {"Q581714", "Q202866", "Q17517379"}
 DOC_GENRES = {"Q93204"}
+# (2.5) in the public domain, and for adults: never in a list anybody can add (TMDB marks it "adult")
+NOT_FOR_ALL = {"Q579826", "Q1324607", "Q4738906",
+               "Q220394"}   # The Birth of a Nation: Home showed the Ku Klux Klan to someone who had just opened APL TV
+# a file named by those who copy discs: the film may be free, that copy is not
+RIP = re.compile(r"\byts\b|ptp_|blu-?ray|dvdrip|brrip|x264-|xvid-", re.I)
 
 QUERY = """
 SELECT ?f (SAMPLE(?ia0) AS ?ia) (SAMPLE(?v0) AS ?video) (MIN(?d0) AS ?date) (SAMPLE(?tm0) AS ?tmdb) (SAMPLE(?im0) AS ?imdb)
@@ -69,6 +74,7 @@ def wikidata():
     j = get("https://query.wikidata.org/sparql", data=body, timeout=300)
     out = []
     for b in j["results"]["bindings"]:
+        if b["f"]["value"].rsplit("/", 1)[-1] in NOT_FOR_ALL: continue
         v = {k: x["value"] for k, x in b.items()}
         v["id"] = v["f"].rsplit("/", 1)[-1]
         out.append(v)
@@ -198,6 +204,8 @@ def main():
         if not en or re.match(r"^Q\d+$", en):
             continue
         where = sorted(w for w in f.get("where", "").split("|") if w)
+        if RIP.search(f["file"][0]) or RIP.search(f.get("ia") or ""):
+            continue
         poster = commons_name(f.get("poster") or f.get("image") or "")
         if poster and not poster.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff")):
             poster = ""

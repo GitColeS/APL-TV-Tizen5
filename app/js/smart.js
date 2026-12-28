@@ -19,18 +19,23 @@
     var TAGS = {
         FR: "fr", FRA: "fr", FRANCE: "fr", BE: "fr", BEL: "fr", CH: "fr", SUI: "fr", CA: "", QC: "fr", QUEBEC: "fr", AF: "af", AFR: "af", AFRICA: "af", MAG: "ar", MAGHREB: "ar",
         UK: "en", GB: "en", EN: "en", ENG: "en", US: "en", USA: "en", IE: "en", AU: "en", NZ: "en",
-        DE: "de", GER: "de", GE: "de", AT: "de", ES: "es", SP: "es", ESP: "es", LAT: "es", MX: "es", IT: "it", ITA: "it", PT: "pt", POR: "pt", BR: "pt",
-        NL: "nl", PL: "pl", POL: "pl", TR: "tr", AR: "ar", ARAB: "ar", ARABIC: "ar", IN: "hi", IND: "hi", PK: "ur", RU: "ru", RO: "ro", GR: "el", AL: "sq", ALB: "sq", EXYU: "sr", YU: "sr",
+        DE: "de", GER: "de", DEU: "de", GE: "de", AT: "de", ES: "es", SP: "es", ESP: "es", LAT: "es", MX: "es", IT: "it", ITA: "it", PT: "pt", POR: "pt", BR: "pt",
+        NL: "nl", PL: "pl", POL: "pl", TR: "tr", TUR: "tr", AR: "ar", ARAB: "ar", ARABIC: "ar", IN: "hi", IND: "hi", PK: "ur", RU: "ru", RO: "ro", GR: "el", AL: "sq", ALB: "sq", EXYU: "sr", YU: "sr",
         SE: "sv", SW: "sv", NO: "no", DK: "da", FI: "fi", SC: "sv", CN: "zh", JP: "ja", KR: "ko", KO: "ko", IR: "fa", AFG: "fa", KU: "ku", VOSTFR: "fr", MULTI: "multi",
         HU: "hu", BG: "bg", CZ: "cs", SK: "sk", UA: "uk", MT: "mt", IL: "he", MY: "ms", ID: "id", PH: "tl", TH: "th"
     };
-    var ADULT = /\b(xxx|adult[eos]*|porn\w*|\+ ?18|18 ?\+|hot ?club|for adults|erotic\w*|sex\w*)\b/i;
+    var ADULT = /\b(xxx|adult[eos]*|porn\w*|\+ ?18|18 ?\+|hot ?club|for adults|erotic\w*|erotik\w*|erwachsene[nr]?|sex\w*)\b/i;
     // "##### FRANCE #####", "✦●✦| GENERAL FHD |✦●✦", "UK| ✦●✦ KIDS ✦●✦": a title between rows of signs, not a channel
     var SEPARATOR = /^[\s#=*\-_~•●◆★☆▶►|.✦✧✪✶❖◇◈♦■□▪━═─]{3,}.*[#=*\-_~•●◆★☆◀◄|.✦✧✪✶❖◇◈♦■□▪━═─]{3,}\s*$|^[#=*\-_~]{4,}/;
     var DECOR = /[★☆●◆■□▶►◀◄♦♥♠♣✪✦✧⭐🔥⚽🎬📺🎥🇫🇷]|[☀-➿]|[\ud83c-\ud83e][\udc00-\udfff]/g;
-    var QUALITY = /\b(UHD|4K|2160P?|FHD|1080P?|HD|720P?|SD|576P?|480P?|HEVC|H\.?265|H\.?264|HDR|50FPS|60FPS|LOW|HQ|RAW|BACKUP)\b/gi;
+    var QUALITY = /\b(UHD|4K|2160P?|FHD|1080P?|HD|720P?|SD|576P?|480P?|HEVC|H\.?265|H\.?264|HDR|50FPS|60FPS|LOW|HQ|RAW|BACKUP)\b(?:\+(?!\w))?/gi;              // (3.8.1) "FHD+" whole; "HD+1" keeps its +1, the channel an hour later
+    /* (3.8.1, Knikt/APL-TV#247, thanks yoannbertheau89100-lgtm) What else a provider adds to a version of a channel: "CANAL+
+       SPORT HD BKP", "FHD+ (Resolution Exclusive)", "BOX OFFICE DOLBY FHD". One channel with the others (its key); its name
+       keeps the words, for who shows every version */
+    var SPARE = /\b(?:BKP|BCKP|BKUP|BACK-?UP)\b/i;
+    var VERSION = /\b(?:BKP|BCKP|BKUP|BACK-?UP|LQ|DOLBY(?: (?:AUDIO|VISION|ATMOS|DIGITAL))?(?: PLUS)?)\b\+?|[\[(] ?(?:(?:RESOLUTION|EXCLUSIVE|EXCLUSIF|QUALITY|BITRATE|HIGH|LOW|MAX) ?)+[\])]/gi;
 
-    var PRIMARY = { fr: ["FR", "FRA", "FRANCE"], it: ["IT", "ITA", "ITALIA", "ITALY"], en: ["UK", "GB", "US", "USA", "EN", "ENG"] };
+    var PRIMARY = { fr: ["FR", "FRA", "FRANCE"], it: ["IT", "ITA", "ITALIA", "ITALY"], pt: TV.langKey === "pt-pt" ? ["PT", "POR", "PORTUGAL"] : ["BR", "BRA", "BRASIL", "BRAZIL"], de: ["DE", "GER", "DEU", "DEUTSCHLAND", "GERMANY"], tr: ["TR", "TUR", "TURKIYE", "TURKEY"], en: ["UK", "GB", "US", "USA", "EN", "ENG"] };
     /* "SOUTH AFRICA" -> "South Africa"; short words (TV, HD, TNT, C+) stay as they are */
     function readable(s) {
         var letters = String(s).replace(/[^A-Za-z\u00c0-\u024f]/g, "");
@@ -84,7 +89,7 @@
 
     /* The country or region a category belongs to (Settings > Countries and Categories): spellings of one country together */
     var GROUP_OF = { FRA: "FR", FRANCE: "FR", BEL: "BE", SUI: "CH", QUEBEC: "QC", AFR: "AF", AFRICA: "AF", MAGHREB: "MAG", GB: "UK", ENG: "EN", USA: "US",
-        GER: "DE", GE: "DE", SP: "ES", ESP: "ES", ITA: "IT", POR: "PT", POL: "PL", ARAB: "AR", ARABIC: "AR", IND: "IN", YU: "EXYU", SW: "SE", ALB: "AL", KO: "KR",
+        GER: "DE", DEU: "DE", GE: "DE", SP: "ES", ESP: "ES", ITA: "IT", POR: "PT", POL: "PL", TUR: "TR", ARAB: "AR", ARABIC: "AR", IND: "IN", YU: "EXYU", SW: "SE", ALB: "AL", KO: "KR",
         EUR: "EU", EUROPE: "EU", ASIA: "AS", AMERICA: "AM", LATAM: "LAT", LATINO: "LAT", WORLD: "INT" };
     var GROUP_NAMES = { FR: "France", BE: "Belgium", CH: "Switzerland", CA: "Canada", QC: "Quebec", AF: "Africa", MAG: "Maghreb", UK: "United Kingdom",
         EN: "English", US: "United States", IE: "Ireland", AU: "Australia", NZ: "New Zealand", DE: "Germany", AT: "Austria", ES: "Spain", LAT: "Latin America",
@@ -102,7 +107,7 @@
         if (GROUP_NAMES[g]) return TV.t(GROUP_NAMES[g]);
         if (!MORE_NAMES[g]) return g;
         try {
-            if (regionLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { regionNames = new global.Intl.DisplayNames([TV.lang || "en"], { type: "region" }); regionLang = TV.lang; }
+            if (regionLang !== TV.lang && global.Intl && global.Intl.DisplayNames) { regionNames = new global.Intl.DisplayNames([TV.hant || TV.langKey === "pt-pt" || TV.langKey === "ca" ? TV.locale : TV.lang || "en"], { type: "region" }); regionLang = TV.lang; }
             var n = regionNames && regionNames.of(ISO[g] || g);
             if (n && n !== (ISO[g] || g)) return n;
         } catch (e) {}
@@ -120,7 +125,7 @@
         "spain": "ES", "spanish": "ES", "espana": "ES", "latino": "LAT", "latin": "LAT", "mexico": "MX",
         "argentina": "LAT", "bolivia": "LAT", "chile": "LAT", "colombia": "LAT", "ecuador": "LAT", "el salvador": "LAT", "costa rica": "LAT", "honduras": "LAT",
         "paraguay": "LAT", "peru": "LAT", "uruguay": "LAT", "venezuela": "LAT", "panama": "LAT", "dominican rep": "LAT", "dominican republic": "LAT",
-        "portugal": "PT", "portuguese": "PT", "brazil": "BR", "brasil": "BR", "germany": "DE", "german": "DE", "deutschland": "DE", "austria": "AT",
+        "portugal": "PT", "portuguese": "PT", "brazil": "BR", "brasil": "BR", "germany": "DE", "german": "DE", "deutschland": "DE", "deutsch": "DE", "deutsche": "DE", "austria": "AT", "osterreich": "AT",
         "italy": "IT", "italia": "IT", "italian": "IT", "netherlands": "NL", "dutch": "NL", "holland": "NL",
         "poland": "PL", "polish": "PL", "polska": "PL", "polski": "PL", "polskie": "PL", "po polsku": "PL",
         "turkey": "TR", "turkish": "TR", "turk": "TR", "turkiye": "TR", "arabic": "AR", "arabe": "AR", "arab": "AR",
@@ -203,10 +208,25 @@
                 q = /UHD|4K|2160/.test(v) ? "4K" : /FHD|1080/.test(v) ? "FHD" : /HD|720/.test(v) ? "HD" : "SD";
             }
             var base = cleanSpaces(s.replace(QUALITY, " ").replace(/[\[\(]\s*[\]\)]/g, " "));
-            var key = base.toLowerCase().replace(/[^a-z0-9À-ɏ+]+/g, "").replace(/\+/g, "plus");
+            function flat(x) { return x.toLowerCase().replace(/[^a-z0-9À-ɏ+]+/g, "").replace(/\+/g, "plus"); }
+            var key = flat(base.replace(VERSION, " ")) || flat(base) || flat(s);          // (a channel called "HD+" or "4K": its whole name)
             return { name: base || s || name, quality: q, key: (t.lang || "") + ":" + key, tag: t.tag, lang: t.lang };
         },
         qualityRank: function (q) { return { "4K": 4, FHD: 3, HD: 2, SD: 1 }[q] || 0; },
+        /* (3.8.1, #247) To sort the versions of a channel: the best quality this screen plays first; of one quality, the plain
+           one, then "FHD+ (Exclusive)" or "DOLBY FHD", then the spare copy ("FHD BKP"). The names are read for two of one quality only */
+        versionOrder: function (uhd) {
+            var S = this;
+            function rank(c) { var n = S.qualityRank(c.q); return n === 4 && !uhd ? 1.5 : n; }      // 4K first only where it plays
+            function extra(c) { var s = plain(c.raw || c.cname || c.name); VERSION.lastIndex = 0; return SPARE.test(s) ? 2 : VERSION.test(s) ? 1 : 0; }
+            return function (a, b) { return rank(b) - rank(a) || extra(a) - extra(b); };
+        },
+        // a list saved by an APL TV from before 3.8.1: this channel's key made again, when its name has one of these words
+        rekey: function (c) {
+            var s = c.raw || c.name || "";
+            VERSION.lastIndex = 0;
+            if (/D\+/i.test(s) || /K\+/i.test(s) || VERSION.test(s)) { var i = this.channel(s); c.key = i.key; if (c.raw) c.name = i.name; }
+        },
 
         /* "FR - Avatar (2009) [MULTI] 4K" -> { title: "Avatar", year: 2009 } */
         title: function (name) {
@@ -242,6 +262,17 @@
             return cats.map(function (c, i) { return { c: c, i: i, r: rank(c) }; })
                 .sort(function (a, b) { return a.r - b.r || a.i - b.i; })
                 .map(function (x) { return x.c; });
+        },
+
+        /* (2.5, #84) The country a category's name writes out, whatever its tag says ("EN| USA" -> "US", "UK SPORTS" -> "UK"):
+           its code as above, "" when it names none. For the public guides and logos (js/epg.js), the right country's */
+        country: function (name) {
+            var r = readTag(name).rest, w = null;
+            // (2.5.2, #84) a language, then a country: "ENGLISH | USA LOCAL" was British, its channels' logos asked in the United Kingdom
+            var m = /^\s*(?:english|spanish|french|german|portuguese|arabic|italian|dutch)\b[\s|:\/\-]*(\S.*)$/i.exec(r);
+            if (m) w = written(m[1]);
+            w = w || written(r);
+            return w ? w.code : "";
         },
 
         /* Text compared for search: lower case, no accents, no punctuation */

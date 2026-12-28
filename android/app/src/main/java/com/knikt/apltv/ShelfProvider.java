@@ -23,11 +23,11 @@ import java.security.MessageDigest;
    such folder: APL TV keeps it in its own files (js/app.js pushShelf, through MainActivity's Bridge.shelf) and
    hands it over here, to APL Launcher only (its package name AND its signing certificate). Titles, pictures,
    progress and the ids to open them in APL TV: no address, no account, as on Samsung.
-   content://com.knikt.apltv.shelf/shelf, one row, one column "json". */
+   content://com.knikt.apltv.shelf/shelf (com.aplsuite.apltv.shelf for a store's app), one row, one column "json". */
 public class ShelfProvider extends ContentProvider {
     static final String FILE = "apltv-shelf.json";
     static final int MAX = 60000;
-    private static final String LAUNCHER = "com.knikt.apllauncher";
+    private static final String LAUNCHER = "com.knikt.apllauncher", LAUNCHER_STORE = "com.aplsuite.apllauncher";
     // APL Launcher's own key (docs/android.md of APL Launcher): CN=APL Launcher, O=Gero Corp., C=FR
     private static final String LAUNCHER_CERT = "d93ce36b3cd7011e01817ff319c1ae386a8c48489de006ef0f6153876bd686a6";
 
@@ -71,7 +71,7 @@ public class ShelfProvider extends ContentProvider {
     private boolean fromLauncher() {
         Context ctx = getContext();
         String pkg = Build.VERSION.SDK_INT >= 19 ? getCallingPackage() : null;
-        if (ctx == null || !LAUNCHER.equals(pkg)) return false;
+        if (ctx == null || !(LAUNCHER.equals(pkg) || LAUNCHER_STORE.equals(pkg))) return false;
         try {
             PackageManager pm = ctx.getPackageManager();
             Signature[] sigs;

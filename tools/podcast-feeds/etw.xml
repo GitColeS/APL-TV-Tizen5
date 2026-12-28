@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="/feed.css"?>
+<?xml-stylesheet type="text/css" href="data:text/css,%3Aroot%7B--cover%3Aurl%28%22https%3A%2F%2Fcdn.fireside.fm%2Ffile%2Ffireside-images-2024%2Fpodcasts%2Fimages%2F8%2F8dd8a56f-9636-415a-8c00-f9ca6778e511%2Fcover_small.jpg%3Fv%3D4%22%29%7D"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:admin="http://webns.net/mvcb/" xmlns:atom="http://www.w3.org/2005/Atom/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:fireside="https://fireside.fm/modules/rss/fireside" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <channel>
+    
+    
+    
+    <xhtml:nav aria-label="Listen">
+      <xhtml:a href="https://itunes.apple.com/podcast/id1183662640">Apple Podcasts</xhtml:a>
+      <xhtml:a href="https://open.spotify.com/show/4g90u0gDleBx82Am08SmkN">Spotify</xhtml:a>
+      <xhtml:a href="https://overcast.fm/itunes1183662640">Overcast</xhtml:a>
+      <xhtml:a href="https://castro.fm/itunes/1183662640">Castro</xhtml:a>
+      <xhtml:a href="https://tunein.com/radio/Sound-east-hit-west-p1056435/?topicId=117901104">TuneIn</xhtml:a>
+      <xhtml:a href="https://etw.fm">Website</xhtml:a>
+    </xhtml:nav>
+    <generator>Fireside (https://fireside.fm)</generator>
+    <title>声东击西</title>
+    <link>https://etw.fm</link>
+    <atom:link href="https://feeds.fireside.fm/shengdongjixi/rss" rel="self" type="application/rss+xml"/>
+    <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub"/>
+    <pubDate>Thu, 24 Dec 2026 16:30:56 +0800</pubDate>
+    <description>社会剧烈变动，我们如何理解自己所处的坐标？ 作为拥有记者背景的观察者和记录者，我们以审慎的视角捕捉当下的社会切片，不仅对话提供启发的专业人士，也记录那些身处风暴中心的个体叙事。 声东击西试图推开那些被日常限制的窗户，通过创新的声音实验与深度访谈，帮你厘清社会变迁的脉络，并探寻这些宏大变化如何真实地投影在你我的生活之中。 🎙 本节目由声动活泼制作播出</description>
+    <language>zh-cn</language>
+    <copyright>© 2026 声动活泼</copyright>
+    <itunes:type>episodic</itunes:type>
+    <itunes:subtitle>理解那些结构性变动对我们的影响</itunes:subtitle>
+    <itunes:author>ETW Studio</itunes:author>
+    <itunes:summary>社会剧烈变动，我们如何理解自己所处的坐标？ 作为拥有记者背景的观察者和记录者，我们以审慎的视角捕捉当下的社会切片，不仅对话提供启发的专业人士，也记录那些身处风暴中心的个体叙事。 声东击西试图推开那些被日常限制的窗户，通过创新的声音实验与深度访谈，帮你厘清社会变迁的脉络，并探寻这些宏大变化如何真实地投影在你我的生活之中。 🎙 本节目由声动活泼制作播出</itunes:summary>
+    <itunes:image href="https://cdn.fireside.fm/file/fireside-images-2024/podcasts/images/8/8dd8a56f-9636-415a-8c00-f9ca6778e511/cover.jpg?v=4"/>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:keywords>声东击西, 播客, etw, 声动活泼, 结构性变动</itunes:keywords>
+    <itunes:owner>
+      <itunes:name>ETW Studio</itunes:name>
+      <itunes:email>show@example.com</itunes:email>
+    </itunes:owner>
+    <podcast:locked>yes</podcast:locked>
+    <podcast:podping usesPodping="true"/>
+<itunes:category text="Society &amp; Culture"/>
+<itunes:category text="Leisure"/>
+    <item>
+      <title>#415 请收下这枚记录 2026 年的声音时光胶囊</title>
+      <link>https://etw.fm/2236</link>
+      <guid isPermaLink="false">82da302d-3c87-4e95-a776-c65737f3ef9f</guid>
+      <pubDate>Thu, 24 Dec 2026 16:00:00 +0800</pubDate>
+      <author>show@example.com (ETW Studio)</author>
+      <enclosure url="https://aphid.fireside.fm/d/1437767933/8dd8a56f-9636-415a-8c00-f9ca6778e511/82da302d-3c87-4e95-a776-c65737f3ef9f.mp3" length="44873222" type="audio/mpeg"/>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:author>ETW Studio</itunes:author>
+      <itunes:subtitle></itunes:subtitle>
+      <itunes:duration>30:55</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://cdn.fireside.fm/file/fireside-images-2024/podcasts/images/8/8dd8a56f-9636-415a-8c00-f9ca6778e511/cover.jpg?v=4"/>
+      <description><![CDATA[<p><strong>“旧秩序不会回来了。”</strong></p>
+
+<p>这是加拿大总理马克·卡尼 2026 年年初在达沃斯世界经济论坛演讲中的一句话。他当时谈论的是一个这个正在发生深刻变化的世界，以及那些曾经支撑国际秩序、如今却正逐渐失去效力的规则。</p>
+
+<p>而这一年，我们似乎在不断见证这句话成为现实。</p>
+
+<p>AI 开始挑战人类积累了数百年的知识；战争让远方的危机影响眼前]]></description>
+      <content:encoded><![CDATA[<p><strong>“旧秩序不会回来了。”</strong></p>
+
+<p>这是加拿大总理马克·卡尼 2026 年年初在达沃斯世界经济论坛演讲中的一句话。他当时谈论的是一个这个正在发生深刻变化的世界，以及那些曾经支撑国际秩序、如今却正逐渐失去效力的规则。</p>
+
+<p>而这一年，我们似乎在不断见证这句话成为现实。</p>
+
+<p>AI 开始挑战人类积累了数百年的知识；战争让远方的危机影响眼前]]></content:encoded>
+      <itunes:summary><![CDATA[<p><strong>“旧秩序不会回来了。”</strong></p>
+
+<p>这是加拿大总理马克·卡尼 2026 年年初在达沃斯世界经济论坛演讲中的一句话。他当时谈论的是一个这个正在发生深刻变化的世界，以及那些曾经支撑国际秩序、如今却正逐渐失去效力的规则。</p>
+
+<p>而这一年，我们似乎在不断见证这句话成为现实。</p>
+
+<p>AI 开始挑战人类积累了数百年的知识；战争让远方的危机影响眼前]]></itunes:summary>
+      <xhtml:audio controls="controls" preload="none" src="https://aphid.fireside.fm/d/1437767933/8dd8a56f-9636-415a-8c00-f9ca6778e511/82da302d-3c87-4e95-a776-c65737f3ef9f.mp3" aria-label="Latest Episode"/>
+      <xhtml:a href="https://aphid.fireside.fm/d/1437767933/8dd8a56f-9636-415a-8c00-f9ca6778e511/82da302d-3c87-4e95-a776-c65737f3ef9f.mp3">Play in Browser</xhtml:a>
+      
+      
+      <podcast:person email="" href="" role="host">徐涛</podcast:person>
+    </item>
+    <item>
+      <title>#414 梁杰财案背后，少年司法的两难与美国社会的困局</title>
+      <link>https://etw.fm/2235</link>
+      <guid isPermaLink="false">76591355-ad38-40a5-bff3-c15067034c41</guid>
+      <pubDate>Mon, 21 Dec 2026 12:00:00 +0800</pubDate>
+      <author>show@example.com (ETW Studio)</author>
+      <enclosure url="https://aphid.fireside.fm/d/1437767933/8dd8a56f-9636-415a-8c00-f9ca6778e511/76591355-ad38-40a5-bff3-c15067034c41.mp3" length="74331347" type="audio/mpeg"/>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:author>ETW Studio</itunes:author>
+      <itunes:subtitle></itunes:subtitle>
+      <itunes:duration>1:17:04</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://cdn.fireside.fm/file/fireside-images-2024/podcasts/images/8/8dd8a56f-9636-415a-8c00-f9ca6778e511/cover.jpg?v=4"/>
+      <description><![CDATA[<p>12 月 18 日，哀悼者涌入纽约布鲁克林，参加一位素未谋面的华人厨师——梁杰财——的葬礼。他在几周前于下班回家的途中遭到三名未成年人的袭击，最终不治身亡。而他原本已经买好了回国的机票，准备与年迈的母亲和 11 岁的儿子团聚。</p>
+
+<p>哀悼者为梁杰财悲伤，也为说共同面对的治安问题感到愤怒。人们密切关注导致梁杰财死亡的三名施暴者会面临什么样的司法处理和审判，这三名施暴者分别是 17 岁、15 岁和 12]]></description>
+      <content:encoded><![CDATA[<p>12 月 18 日，哀悼者涌入纽约布鲁克林，参加一位素未谋面的华人厨师——梁杰财——的葬礼。他在几周前于下班回家的途中遭到三名未成年人的袭击，最终不治身亡。而他原本已经买好了回国的机票，准备与年迈的母亲和 11 岁的儿子团聚。</p>
+
+<p>哀悼者为梁杰财悲伤，也为说共同面对的治安问题感到愤怒。人们密切关注导致梁杰财死亡的三名施暴者会面临什么样的司法处理和审判，这三名施暴者分别是 17 岁、15 岁和 12]]></content:encoded>
+      <itunes:summary><![CDATA[<p>12 月 18 日，哀悼者涌入纽约布鲁克林，参加一位素未谋面的华人厨师——梁杰财——的葬礼。他在几周前于下班回家的途中遭到三名未成年人的袭击，最终不治身亡。而他原本已经买好了回国的机票，准备与年迈的母亲和 11 岁的儿子团聚。</p>
+
+<p>哀悼者为梁杰财悲伤，也为说共同面对的治安问题感到愤怒。人们密切关注导致梁杰财死亡的三名施暴者会面临什么样的司法处理和审判，这三名施暴者分别是 17 岁、15 岁和 12]]></itunes:summary>
+      
+      
+      <podcast:person email="" href="" role="host">徐涛</podcast:person>
+      <podcast:person email="" href="" role="host">张晶</podcast:person>
+      <podcast:person email="" href="" role="host">Gabriel Yin</podcast:person>
+      <podcast:person email="" href="" role="host">可宣</podcast:person>
+      <podcast:person email="" href="" role="host">Mengyi</podcast:person>
+    </item>
+  </channel>
+</rss>

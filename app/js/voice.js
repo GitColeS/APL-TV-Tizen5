@@ -8,6 +8,10 @@
    - "Open Shrek": the title's page (or the channel).
    - While a video plays: play, pause, skip forward / back N seconds, go to
      a position, start over, next / previous episode (or channel).
+   - (2.5, #129) "Select <title>": a card on the screen, chosen as OK on it.
+     "Search ..." stays Samsung's own search (only the apps registered with
+     it receive it): with Bixby, the TV's keyboard in Search and the remote's
+     microphone button type the words instead ("Go to Search" opens it).
    Whatever APL TV does not handle returns false: the screen then does its
    own thing (usually the matching remote key, which APL TV handles too).
    Also reachable without voice: app control search=<words> (APL Launcher…).
@@ -134,10 +138,10 @@
         if (!want) return null;
         var r = D.channelsNamed(want).slice();
         if (!r.length) return null;
-        var fav = D.favIds(), rec = TV.load("recent", []) || [];
+        var rec = TV.load("recent", []) || [];
         function score(c) {
             var ri = rec.indexOf(c.id), mine = String(c.key).indexOf(TV.lang + ":") === 0 || D.catOf(c).lang === TV.lang;
-            return (fav.indexOf(c.id) !== -1 ? 1000 : 0) + (ri !== -1 ? 500 - ri : 0) +
+            return (D.isFav(c.id) ? 1000 : 0) + (ri !== -1 ? 500 - ri : 0) +
                    (mine ? 100 : 0) + TV.smart.qualityRank(c.q) * 10 - (c.num || 0) / 100000;
         }
         r.sort(function (a, b) { return score(b) - score(a); });
@@ -148,6 +152,8 @@
         var asSaid = clean(text, true) || String(text || "").toLowerCase().trim();   // "Up": a title made only of small words
         var q = clean(text) || asSaid;
         kind = kind || kindOf(text);
+        // (2.6) while a movie plays, "the scene ...": js/findline.js looks for these words in its lines
+        if (TV.findLine && TV.findLine.ask(text)) return true;
         whenReady(function () {
             // "Mets M6", « la chaîne TF1 »: the channel itself, straight away (not when movies or series were asked for)
             if (kind !== "movies" && kind !== "series") {
@@ -178,6 +184,84 @@
         if (r.live.length === 1) { toTop(); TV.live.play(r.live[0]); return true; }
         if (all.length || r.live.length) return search(text);       // several possible: let the person choose
         return false;
+    }
+
+    /* ---------- (2.5, #129) "Select <title>": what is on the screen ----------
+       Samsung's assistant (Bixby, or another) asks, at the start of each request, which titles the screen shows
+       (onrequestcontentcontext, Tizen 6.5 and newer, any app: Samsung keeps its search for the apps registered with its own
+       search, so "Search Dragon Ball" stays Samsung's there). "Select Dragon Ball" then comes back as one of them
+       (ontitleselection), and the card is chosen as OK on it would: the page in front (a title's, a person's, else the
+       tab's), the cards in sight, by their row and place. */
+    var shown = [];
+    function layer() {
+        var e = document.elementFromPoint ? document.elementFromPoint(Math.round(global.innerWidth / 2), Math.round(global.innerHeight / 2)) : null;
+        for (; e && e !== document.body; e = e.parentNode) if (e.id === "detail" || e.id === "person" || (e.classList && e.classList.contains("view"))) return e;
+        return document.querySelector(".view.is-on");
+    }
+    function bare(t) {      // a title without its year, its brackets, its language or quality marks ("|FR| Arte HD" -> "Arte")
+        return String(t || "").replace(/[\(\[][^\)\]]*[\)\]]/g, " ").replace(/^\s*\|[^|]{1,6}\|\s*|^\s*[A-Z]{2,3}\s*[:|]\s+/, "").replace(/\s+(FHD|UHD|HD|SD|4K|HEVC|H265)\s*$/i, "").replace(/\s+/g, " ").trim();
+    }
+    function onScreen() {
+        shown = [];
+        // the player, or a question or a menu on top: no title of the page behind it
+        if (state() === "Player" || document.querySelector("#alert.is-open, #menu.is-open")) return shown;
+        var root = layer(), W = global.innerWidth, H = global.innerHeight, rows = [];
+        if (!root) return shown;
+        var cards = root.querySelectorAll(".card, .lcard"), i, j;
+        for (i = 0; i < cards.length && shown.length < 60; i++) {
+            var c = cards[i], it = c._item, r;
+            if (!it || !(r = c.getBoundingClientRect()) || !r.width || r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H) continue;
+            var t = String(it.title || it.name || (it.u && it.u.name) || "").trim();
+            if (!t) continue;
+            shown.push({ card: c, item: it, title: t, alias: bare(t) !== t && bare(t) ? [bare(t)] : [], top: Math.round(r.top / 40), left: r.left, on: c.classList.contains("is-focused") });
+        }
+        shown.forEach(function (s) { if (rows.indexOf(s.top) < 0) rows.push(s.top); });
+        rows.sort(function (a, b) { return a - b; });
+        shown.forEach(function (s) {
+            s.y = rows.indexOf(s.top);
+            s.x = 0;
+            for (j = 0; j < shown.length; j++) if (shown[j].top === s.top && TV.along(shown[j].left) < TV.along(s.left)) s.x++;
+        });
+        return shown;
+    }
+    function contentContext() {
+        var vi = api() || {}, list = onScreen().map(function (s) {
+            try { if (vi.buildVoiceInteractionContentContextItem) return vi.buildVoiceInteractionContentContextItem(s.x, s.y, s.title, s.alias, s.on); } catch (e) {}
+            return { positionX: s.x, positionY: s.y, title: s.title, alias: s.alias, bFocused: s.on };
+        });
+        log("content context: " + list.length + " titles");
+        try { if (vi.buildVoiceInteractionContentContextResponse) return vi.buildVoiceInteractionContentContextResponse(list); } catch (e) {}
+        return JSON.stringify({ list: list });
+    }
+    // the card heard: chosen as OK on it (the page's own way: a channel plays, Continue Watching resumes, a service opens)
+    function selectTitle(title) {
+        var f = TV.smart.fold, want = f(String(title || "")), hit = null, i;
+        if (!want) return false;
+        if (!shown.length) onScreen();
+        for (i = 0; i < shown.length && !hit; i++) if (f(shown[i].title) === want || shown[i].alias.some(function (a) { return f(a) === want; })) hit = shown[i];
+        for (i = 0; i < shown.length && !hit; i++) if (f(shown[i].title).indexOf(want) === 0 || f(bare(shown[i].title)).indexOf(want) === 0) hit = shown[i];
+        if (!hit || !hit.card.isConnected) return openTitle(title);
+        log("select " + hit.title);
+        var s = TV.topNav(), sh = TV.shell, pointed = false;
+        try {
+            if (s === sh.screen) { if (sh.focusOn() !== "view") sh.toView(); pointed = sh.pointAt(hit.card); }
+            else if (s && s.pointAt) pointed = !!s.pointAt(hit.card);
+        } catch (e) {}
+        if (pointed) { pressOk(); return true; }
+        var it = hit.item;
+        if (it.kind === "movie" || it.kind === "series") { toTop(); TV.detail.open(it); return true; }
+        if (D.channel && it.id && D.channel(it.id)) { toTop(); TV.live.play(it); return true; }
+        return openTitle(title);
+    }
+    function pressOk() {
+        ["keydown", "keyup"].forEach(function (type) {
+            var e;
+            try { e = new KeyboardEvent(type, { bubbles: true, cancelable: true }); } catch (x) { return; }
+            Object.defineProperty(e, "keyCode", { get: function () { return TV.KEY.ENTER; } });
+            Object.defineProperty(e, "which", { get: function () { return TV.KEY.ENTER; } });
+            e._aplKey = true;
+            (document.activeElement || document.body).dispatchEvent(e);
+        });
     }
 
     /* ---------- the APL TV skill for Alexa ----------
@@ -240,7 +324,11 @@
                     log("onchangeappstate " + s);
                     var tab = { Home: "home", Search: "search", Setting: "settings", List: "movies" }[s];
                     if (!tab || !TV.views[tab]) return false;
-                    toTop(); TV.shell.go(tab, true); return true;
+                    toTop(); TV.shell.go(tab, true);
+                    /* (2.5, #129) "Go to Search": the TV's own keyboard open at once, its microphone ready (hold the remote's
+                       microphone button and speak: the words are typed, the results come as with the keys) */
+                    if (tab === "search" && TV.search && TV.search.keyboard) setTimeout(function () { if (TV.shell.current() === "search") TV.search.keyboard(); }, 600);
+                    return true;
                 },
                 // Not handled by APL TV (the screen does its own thing), only noted in test builds
                 oncustom: function (p) { log("oncustom " + safe(p)); return false; },
@@ -251,7 +339,9 @@
                 onexit: function () { log("onexit"); return false; },
                 onfastforward: function () { log("onfastforward"); return false; },
                 onrewind: function () { log("onrewind"); return false; },
-                ontitleselection: function (title) { log("ontitleselection " + title); return openTitle(title); },
+                // (2.5, #129) "Select <title>": the titles on the screen first (onrequestcontentcontext), else the catalog's
+                onrequestcontentcontext: function () { try { return contentContext(); } catch (e) { log("content context: " + e.message); return ""; } },
+                ontitleselection: function (title) { log("ontitleselection " + title); return selectTitle(title); },
                 onplay: function () { log("onplay"); return P().play(true); },
                 onpause: function () { log("onpause"); return P().play(false); },
                 onskipforward: function (sec) { log("onskipforward " + sec); return P().seekBy(Number(sec) || 30); },
@@ -274,6 +364,6 @@
         }
     }
 
-    TV.voice = { search: search, openTitle: openTitle, clean: clean, kindOf: kindOf, start: start,
+    TV.voice = { search: search, openTitle: openTitle, clean: clean, kindOf: kindOf, start: start, onScreen: onScreen, selectTitle: selectTitle,
                  relayCode: relayCode, setRelayCode: setRelayCode, newRelayCode: newRelayCode };
 })(window);

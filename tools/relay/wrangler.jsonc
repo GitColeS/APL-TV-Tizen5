@@ -1,0 +1,15 @@
+// APL TV on the web: the relay for playlists and provider answers (text only, never video). See worker.js.
+// Deploy (from a folder where wrangler is installed): npx wrangler deploy -c <path>/tools/relay/wrangler.jsonc
+{
+  "name": "apl-tv-relay",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "routes": [ { "pattern": "relay.aplsuite.com", "custom_domain": true } ],
+  "vars": {
+    "ORIGINS": "http://web.aplsuite.com:8080,http://web.aplsuite.com,https://web.aplsuite.com"
+  },
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } }
+  ]
+}

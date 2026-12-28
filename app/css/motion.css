@@ -1,0 +1,39 @@
+/* (2.6) How APL TV moves (js/motion.js): one curve to come to rest, for the focus, the lists, the pages and the menus */
+:root { --zoom: cubic-bezier(0.25, 1, 0.5, 1); --spring: cubic-bezier(0.25, 1, 0.5, 1); --glide: cubic-bezier(0.25, 1, 0.5, 1); }
+
+/* a tab's page, a page over it, a menu: moved by js/motion.js */
+.is-lively .view.is-on, .is-lively:not(.is-phone) .detail.is-open, .is-lively:not(.is-phone) .person.is-open, .is-lively:not(.is-phone) .catalog.is-open, .is-lively:not(.is-phone) .sfav.is-open,
+.is-lively:not(.is-phone) .match.is-open, .is-lively:not(.is-phone) .dlp.is-open, .is-lively:not(.is-phone) .sheet.is-open { animation: none; }
+.is-lively:not(.is-phone) .menu.is-open .menu__panel { transition: none; }
+/* on its way out: still there, and it takes no key nor finger */
+.view.is-going { display: block; pointer-events: none; animation: none; }
+.detail.is-leaving, .person.is-leaving, .catalog.is-leaving, .sfav.is-leaving, .match.is-leaving, .dlp.is-leaving, .sheet.is-leaving, .menu.is-leaving { display: block; animation: none; pointer-events: none; }
+.menu.is-leaving .menu__panel { opacity: 1; transition: none; }
+
+/* the words of the banner when it turns, those of a title's page when it opens: in one piece */
+@keyframes comeIn { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+.is-lively:not(.is-phone) .hero.is-turning > *:not(.hero__dots) { animation: comeIn 420ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+.is-lively:not(.is-phone) .detail__in.is-arriving .detail__main > *,
+.is-lively:not(.is-phone) .detail__in.is-arriving .detail__section { animation: comeIn 420ms cubic-bezier(0.25, 1, 0.5, 1) both; animation-delay: var(--late, 0ms); }
+
+/* Play: the page stays until it is covered; the controls wait for the film */
+.night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 28; background: #000; pointer-events: none; }
+.night--front { z-index: 57; }
+body.is-covering .bg, body.is-covering .views, body.is-covering .detail, body.is-covering .match, body.is-covering .dlp, body.is-covering:not(.in-rows) .top:not(.is-hidden) { opacity: 1 !important; }
+body.is-coming .osd__bar, body.is-coming .osd__shade, body.is-coming .osd__clock, body.is-coming .osd__stay, body.is-coming:not(.is-slow) .osd__state { opacity: 0 !important; }
+
+/* the light under the tab you are on: one, that glides (it was the tab's own, on and off) */
+.tabs__pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 40px; background: var(--focus-bg); box-shadow: 0 16px 30px -12px rgba(0,0,0,0.5); opacity: 0; pointer-events: none;
+    transition: transform 340ms var(--glide), width 340ms var(--glide), opacity 160ms ease; will-change: transform; }
+.tabs__pill.is-on { opacity: 1; }
+.tabs.has-pill .tab { z-index: 1; transition: transform 240ms var(--zoom), color 80ms ease 30ms; }          /* (while the light is still under it) */
+.tabs.has-pill.is-far .tab:not(.is-focused) { transition: none; }          /* (its light is gone at once: its word is dark again at once) */
+.tabs.has-pill .tab.is-focused { transition: transform 240ms var(--zoom), color 80ms ease 50ms; }          /* (once the light is there) */
+html:not(.is-portrait) .tabs.has-pill .tab.is-focused { background: none; box-shadow: none; }
+.is-portrait .tabs__pill { display: none; }
+
+/* a cover's name, shown while its picture is on its way: not for one that is there at once (the page flashed with names) */
+@keyframes nameIn { from { opacity: 0; } to { opacity: 1; } }
+.is-lively .card__fallback { animation: nameIn 260ms ease 420ms backwards; }
+/* the covers come up softly as they arrive (a phone, a computer: a TV has enough to do) */
+.is-lively.is-phone .card__img, .is-lively.is-desktop .card__img { animation: nameIn 260ms ease both; }

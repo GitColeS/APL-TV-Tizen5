@@ -1,0 +1,73 @@
+{
+  "about": "Who shows each competition on TV, country by country, for the 2026-27 season (Sports' likely channels when no TV guide names the match). net: the broadcaster; chans: its channels as a playlist writes them (a name ending in * stands for all its numbered channels: BEIN SPORTS* is beIN SPORTS 1, 2, MAX 4...); leagues: ESPN's names of the competitions (football's without its sport); src: where it was read. A country key can name several countries. Only what was found in public sources; a competition left out is one not checked.",
+  "season": "2026-27",
+  "updated": "2026-12-21",
+  "rights": {
+    "TR": [
+      { "net": "beIN SPORTS", "chans": "BEIN SPORTS*|BEIN SPORT*|BEIN SPORTS HABER", "leagues": "tur.1 eng.1", "src": "beinsports.com.tr: Trendyol Super Lig on beIN SPORTS only until the end of 2026-27; beIN SPORTS Turkiye Premier League rights 2022-28" },
+      { "net": "TRT / tabii", "chans": "TRT 1|TRT SPOR*|TABII*", "leagues": "uefa.champions uefa.europa uefa.europa.conf uefa.super_cup", "src": "trthaber.com: UEFA club competitions on TRT for three seasons, 2024-25 to 2026-27" }
+    ],
+    "FR MC": [
+      { "net": "CANAL+", "chans": "CANAL+ FOOT|CANAL+ SPORT*|CANAL+|CANAL+ PREMIER LEAGUE|CANAL+ LIVE*", "leagues": "uefa.champions uefa.europa uefa.europa.conf uefa.super_cup eng.1 eng.league_cup rugby/270559", "src": "APL TV 2.4 list (CANAL+ UEFA 2024-27, Premier League to 2028, Top 14 to 2027)" },
+      { "net": "DAZN", "chans": "DAZN*", "leagues": "esp.1 ita.1", "src": "APL TV 2.4 list" },
+      { "net": "beIN SPORTS", "chans": "BEIN SPORTS*|BEIN SPORT*", "leagues": "ger.1 ger.dfb_pokal eng.fa fra.2 ita.coppa_italia esp.copa_del_rey basketball/nba handball/s365:6182 handball/s365:542", "src": "APL TV 2.4 list" },
+      { "net": "Ligue 1+", "chans": "LIGUE 1+*|LIGUE1+*", "leagues": "fra.1", "src": "LFP: Ligue 1+, the league's own channel, from 2025-26" },
+      { "net": "France Télévisions", "chans": "FRANCE 2|FRANCE 3|FRANCE 4", "leagues": "fra.coupe_de_france rugby/180659 rugby/271937 rugby/272073", "src": "APL TV 2.4 list" },
+      { "net": "TF1", "chans": "TF1", "leagues": "rugby/17567 rugby/289234", "src": "APL TV 2.4 list" }
+    ],
+    "GB IE": [
+      { "net": "Sky Sports", "chans": "SKY SPORTS*", "leagues": "eng.1 eng.2 eng.3 eng.4 eng.league_cup sco.1 ger.1", "src": "premierleague.com 2025-29 UK rights (Sky Sports, TNT Sports); EFL 2024-29 on Sky Sports; SPFL 2024-29 on Sky Sports; APL TV 2.4 list" },
+      { "net": "TNT Sports", "chans": "TNT SPORTS*|TNT SPORT*", "leagues": "eng.1 uefa.champions uefa.europa uefa.europa.conf uefa.super_cup ita.1 eng.fa rugby/267979", "src": "premierleague.com 2025-29 UK rights; UEFA 2024-27 UK rights (TNT Sports); FA Cup 2025-29 on BBC and TNT Sports; APL TV 2.4 list" },
+      { "net": "BBC", "chans": "BBC ONE|BBC TWO|BBC THREE", "leagues": "eng.fa rugby/180659", "src": "thefa.com: FA Cup on BBC and TNT Sports from 2025-26" },
+      { "net": "Premier Sports", "chans": "PREMIER SPORTS*", "leagues": "esp.1", "src": "APL TV 2.4 list" }
+    ],
+    "ES": [
+      { "net": "Movistar Plus+", "chans": "M+*|MOVISTAR*", "leagues": "uefa.champions uefa.europa uefa.europa.conf uefa.super_cup esp.1 esp.copa_del_rey ger.1", "src": "APL TV 2.4 list" },
+      { "net": "DAZN", "chans": "DAZN*", "leagues": "esp.1 eng.1 ita.1", "src": "APL TV 2.4 list" }
+    ],
+    "IT": [
+      { "net": "Sky Sport", "chans": "SKY SPORT*", "leagues": "uefa.champions uefa.europa uefa.europa.conf uefa.super_cup eng.1 ger.1 ita.1", "src": "legaseriea.it: Serie A 2024-29 on DAZN, 3 matches a round on Sky; APL TV 2.4 list" },
+      { "net": "DAZN", "chans": "DAZN*", "leagues": "ita.1 esp.1", "src": "legaseriea.it: Serie A 2024-29 on DAZN" }
+    ],
+    "DE AT": [
+      { "net": "DAZN", "chans": "DAZN*", "leagues": "uefa.champions uefa.super_cup esp.1 ita.1 fra.1", "src": "APL TV 2.4 list (kicker.de, November 2026)" },
+      { "net": "Sky Sport", "chans": "SKY SPORT*", "leagues": "ger.1 ger.2 ger.dfb_pokal eng.1", "src": "DFL: Bundesliga 2025-29 (Sky Friday and Saturday); APL TV 2.4 list" },
+      { "net": "RTL", "chans": "RTL|RTL+|NITRO", "leagues": "uefa.europa uefa.europa.conf", "src": "APL TV 2.4 list" },
+      { "net": "Sat.1", "chans": "SAT.1", "leagues": "ger.super_cup", "src": "APL TV 2.4 list" }
+    ],
+    "PL": [
+      { "net": "CANAL+", "chans": "CANAL+ SPORT*|CANAL+ PREMIUM|CANAL+ EXTRA*", "leagues": "uefa.champions eng.1 esp.1 s365:153", "src": "APL TV 2.4 list (satkurier.pl, October 2026)" },
+      { "net": "Eleven Sports", "chans": "ELEVEN SPORTS*", "leagues": "ger.1 ger.2 ita.1 fra.1", "src": "APL TV 2.4 list" },
+      { "net": "Polsat Sport", "chans": "POLSAT SPORT*", "leagues": "uefa.europa uefa.europa.conf ned.1 sco.1 ita.coppa_italia ksa.1 conmebol.libertadores conmebol.sudamericana volleyball/s365:5772 volleyball/s365:8093", "src": "APL TV 2.4 list" },
+      { "net": "TVP", "chans": "TVP SPORT|TVP 1|TVP 2", "leagues": "eng.fa eng.league_cup eng.2 eng.3 por.taca.portugal s365:157", "src": "APL TV 2.4 list" }
+    ],
+    "US": [
+      { "net": "NBC / Peacock", "chans": "NBC*|USA NETWORK|PEACOCK*", "leagues": "eng.1", "src": "premierleague.com: NBC Sports 2022-28" },
+      { "net": "CBS / Paramount+", "chans": "CBS*|PARAMOUNT*", "leagues": "uefa.champions uefa.europa uefa.europa.conf uefa.super_cup ita.1", "src": "CBS Sports: UEFA club competitions 2024-30" },
+      { "net": "ESPN", "chans": "ESPN*", "leagues": "esp.1 ger.1", "src": "ESPN: LaLiga and Bundesliga on ESPN+" },
+      { "net": "Apple TV", "chans": "MLS*|APPLE TV*", "leagues": "usa.1 concacaf.leagues.cup", "src": "mlssoccer.com: every MLS match on Apple TV, 2023-32" }
+    ],
+    "CA": [
+      { "net": "Sportsnet / TVA Sports", "chans": "SPORTSNET*|TVA SPORTS*", "leagues": "hockey/nhl", "src": "NHL national rights in Canada (Rogers)" },
+      { "net": "DAZN", "chans": "DAZN*", "leagues": "uefa.champions uefa.europa uefa.europa.conf", "src": "DAZN Canada: UEFA club competitions 2024-27" },
+      { "net": "Apple TV", "chans": "MLS*|APPLE TV*", "leagues": "usa.1", "src": "mlssoccer.com: every MLS match on Apple TV, 2023-32" }
+    ],
+    "AU": [
+      { "net": "Stan Sport", "chans": "STAN SPORT*", "leagues": "uefa.champions uefa.europa uefa.europa.conf", "src": "Stan Sport: UEFA club competitions 2024-27" },
+      { "net": "Optus Sport", "chans": "OPTUS SPORT*", "leagues": "eng.1", "src": "Optus Sport: Premier League to 2028" },
+      { "net": "Paramount+ / 10", "chans": "PARAMOUNT*|10 BOLD|NETWORK 10|CHANNEL 10", "leagues": "aus.1 aus.w.1", "src": "A-Leagues on Paramount+ and Network 10, 2023-28" }
+    ],
+    "NL": [
+      { "net": "ESPN", "chans": "ESPN*", "leagues": "ned.1 ned.2 ned.cup", "src": "ESPN Nederland: Eredivisie, Keuken Kampioen Divisie and KNVB Beker" },
+      { "net": "Ziggo Sport", "chans": "ZIGGO SPORT*", "leagues": "uefa.champions uefa.europa uefa.europa.conf", "src": "Ziggo Sport: UEFA club competitions 2024-27" }
+    ],
+    "BR": [
+      { "net": "Globo / Premiere", "chans": "PREMIERE*|SPORTV*|GLOBO*|TV GLOBO*", "leagues": "bra.1", "src": "Globo: Brasileirao on Premiere, SporTV and TV Globo" },
+      { "net": "TNT Sports / SBT", "chans": "TNT SPORTS*|TNT SPORT*|SBT*", "leagues": "uefa.champions", "src": "UEFA Champions League 2024-27 in Brazil: TNT Sports, Max and SBT" },
+      { "net": "ESPN", "chans": "ESPN*", "leagues": "eng.1 esp.1", "src": "ESPN Brasil: Premier League and LaLiga" }
+    ],
+    "SA AE QA KW BH OM JO LB IQ EG MA DZ TN LY SY PS YE SD": [
+      { "net": "beIN SPORTS", "chans": "BEIN SPORTS*|BEIN SPORT*", "leagues": "eng.1 esp.1 uefa.champions uefa.europa uefa.europa.conf uefa.super_cup", "src": "beIN MENA: Premier League 2022-28, UEFA club competitions 2024-27, LaLiga" }
+    ]
+  }
+}

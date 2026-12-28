@@ -1,0 +1,62 @@
+/* (3.0) js/opencard.js: the poster you stay on widens into a wide card. The sizes and the moves along the row are set there
+   (they depend on the poster's own size and are mirrored in Arabic). Only transform and opacity move. */
+.oc { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.oc__clip, .oc__win, .oc__in, .oc__pic, .oc__tv, .oc__shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.oc__clip { overflow: hidden; border-radius: 18px; }
+.oc__win { overflow: hidden; border-radius: inherit; background: #14171f; transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.oc__in { transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.oc.is-off .oc__win, .oc.is-off .oc__in { transition-duration: 120ms; }
+/* (3.2, #211) Large: it grows from the poster's own height, from its top, as its window opens */
+.oc--large { transform-origin: left top; transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.oc--large.is-off { transition-duration: 120ms; }
+.oc--large .oc__name { left: 34px; bottom: 32px; } .oc--large .oc__name.is-up { bottom: 52px; }
+.oc--large .oc__logo { max-width: 390px; max-height: 134px; }
+.oc--large .oc__title { font-size: 44px; max-height: 99px; }
+.oc--large .card__bar { left: 34px; right: 34px; bottom: 26px; }
+/* the rows under it, stepping down; its own row draws outside itself meanwhile (css/tv.css: content-visibility cuts it) */
+.row.is-aside { transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+.row.is-back { transition: transform 120ms cubic-bezier(0.25, 1, 0.5, 1); }
+.view--home .row.has-open, .row.has-open { content-visibility: visible; contain: none; }
+.oc__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.oc__shade { background: linear-gradient(8deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 26%, rgba(0,0,0,0) 56%); }
+.oc__name { position: absolute; left: 24px; bottom: 22px; width: 60%; }
+.oc__name.is-up { bottom: 38px; }
+.oc__logo { display: block; max-width: 270px; max-height: 92px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 10px rgba(0,0,0,0.6)); }
+.oc__title { font-size: 32px; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; color: #fff; max-height: 72px; overflow: hidden; text-shadow: 0 2px 12px rgba(0,0,0,0.7); }
+.oc .card__bar { left: 24px; right: 24px; bottom: 18px; }
+/* its edge and its shadow are those of any selected card (the choices of Card Borders, the themes' frames): an empty cover over it */
+.card .oc__ring { position: absolute; left: 0; top: 0; width: 100% !important; height: 100% !important; background: none !important; opacity: 0; transition: opacity 180ms linear 130ms; }
+.oc.is-on .oc__ring { opacity: 1; }
+.oc.is-off .oc__ring { opacity: 0; transition: opacity 80ms linear; }
+.oc__meta { position: absolute; left: 0; top: 100%; margin-top: 14px; height: 32px; display: flex; align-items: center; white-space: nowrap; font-size: 22px; font-weight: 600; color: rgba(255,255,255,0.86); opacity: 0; }
+.oc.is-on .oc__meta { opacity: 1; transition: opacity 160ms linear 90ms; }
+.oc.is-off .oc__meta { transition: opacity 60ms linear; }
+/* the trailer plays: nothing on it but the time bar, the name is under the card */
+.oc__name, .oc__shade { transition: opacity 400ms cubic-bezier(0.33, 0, 0.4, 1); }
+.oc.is-playing .oc__name, .oc.is-playing .oc__shade, .oc.is-on.is-playing .oc__meta { opacity: 0; }
+.oc__meta--named { right: 0; }
+.oc.is-on .oc__meta--named { opacity: 0; }
+.oc.is-on.is-playing .oc__meta--named { opacity: 1; transition: opacity 260ms linear 160ms; }
+.oc__meta--named > * { flex: none; }
+.oc__meta--named > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #fff; }
+.oc__meta .imdb { height: 28px; font-size: 20px; padding: 0; background: none; }
+.oc__meta .dot { width: 4px; height: 4px; margin: 0 14px; border-radius: 50%; background: rgba(255,255,255,0.45); }
+.oc__state.is-new { color: var(--blue); } .oc__state.is-mine { color: #ff9f0a; }          /* (the colors of the covers' own marks) */
+/* the poster is over it and dissolves into it, so that the wide picture slides out from behind it, whole, never see-through;
+   its own words under it go first, then the line comes */
+.card > .card__cap, .card > .card__sub, .card__linetxt { transition: opacity 70ms linear; }
+.card.is-open > .card__art { z-index: 3; opacity: 0; transition: opacity 170ms linear; }
+.card.is-back > .card__art { z-index: 3; transition: opacity 90ms linear; }
+.card.is-open > .card__cap, .card.is-open > .card__sub, .card.is-open .card__linetxt { opacity: 0; }
+.card.is-aside { transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1); }
+/* (3.1, #211) the others are over it: nothing of the wide card, of its shadow or of its video is ever on their pictures */
+.card.is-aside:not(.is-open) { z-index: 4; }
+.card.is-back { transition: transform 120ms cubic-bezier(0.25, 1, 0.5, 1); }
+/* Light Mode and Reduce Motion, when the setting was turned on there: open or closed, nothing in between */
+.oc.is-still, .oc.is-still *, html:not(.is-lively) .card.is-aside, html:not(.is-lively) .row.is-aside, html:not(.is-lively) .card.is-open > * { transition: none !important; }
+/* the trailer inside it (js/preview.js): bigger than its window, YouTube's marks left out */
+.tpv--card iframe { -webkit-transform: none; transform: none; }
+html.w-on .oc__clip { border-radius: var(--card-r); }
+html.w-on .oc__win { background: var(--t2); }
+html.w-on .oc__meta { margin-top: 28px; color: var(--bright); }
+html.w-on .oc__meta--named > b { color: inherit; }

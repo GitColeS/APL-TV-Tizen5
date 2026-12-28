@@ -1,0 +1,725 @@
+/* worlds.css: (2.6) the themes that dress the whole app (js/worlds.js). The pictures are variables, --w-..., given by js/worlds.js
+   from looks/<theme>.json; html.w-on while one is worn, html.w-still when nothing may move (Reduce Motion, Light Mode).
+   Only opacity and transform ever move: the graphics chip does it alone, on a TV too. */
+
+.wld, .wld__lobby, .wld__hall { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; }
+.wld i, .wldf i { position: absolute; display: block; background: 0 0 / 100% 100% no-repeat; }
+/* the lobby lies over the hall, and only it fades: the hall is not drawn once it is quite covered. The hall is for the
+   banner of Home; the rows, the grids and the other pages are in the lobby */
+.wld__lobby { opacity: 1; transition: opacity 260ms ease; }
+.wld__hall { visibility: hidden; transition: visibility 0s linear 260ms; }
+body:not(.in-rows):not(.in-live):not(.in-guide):not(.in-sports) .bg.has-img:not(.is-dark) .wld__lobby { opacity: 0; }
+body:not(.in-rows):not(.in-live):not(.in-guide):not(.in-sports) .bg.has-img:not(.is-dark) .wld__hall { visibility: visible; transition-delay: 0s; }
+html.w-on .bg { background: var(--bg0); }
+html.w-on .bg__anim { display: none; }
+html.w-on:not(.is-portrait) .bg__img { left: 124px; right: 124px; top: 40px; bottom: 232px; background-position: center 22%; }
+html.w-on:not(.is-portrait) .bg__scrim, html.w-on.is-lively .bg__scrim { left: 124px; right: 124px; top: 40px; bottom: 232px; background: var(--w-shade) 0 0 / 100% 100% no-repeat; }
+.wld__stage { left: 0; top: 0; width: 1920px; height: 1080px; background-image: var(--w-stage) !important; }
+.wld__flat { left: 0; top: 0; width: 1920px; height: 1080px; background-image: var(--w-hall) !important; }
+.wld__tint { left: 0; right: 0; top: 888px; height: 192px; opacity: 0; transition: opacity 420ms ease; background: radial-gradient(62% 120% at 50% 0%, rgba(var(--film, 255,220,180),0.42) 0%, rgba(var(--film, 255,220,180),0.13) 52%, rgba(var(--film, 255,220,180),0) 100%) !important; }
+.wld__tint.is-on { opacity: 1; }
+/* --- what closes in front of everything at Play, and opens on the film: a curtain, a door --- */
+.wldf { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: 58; visibility: hidden; overflow: hidden; pointer-events: none; }
+.wldf.is-there { visibility: visible; }
+.wldf > i { will-change: transform; transition: transform 1000ms cubic-bezier(0.6, 0, 0.2, 1); }
+.wldf.is-down > i { transition: transform 640ms cubic-bezier(0.4, 0, 0.2, 1); }
+.wldf.is-set > i { transition: none; }
+.wldf__wait { position: absolute; left: 50%; bottom: 96px; width: 64px; height: 64px; margin-left: -32px; opacity: 0; transition: opacity 260ms ease; }
+.wldf__wait .osd__spin { position: static; box-sizing: border-box; background: none; }
+.wldf.is-slow .wldf__wait { opacity: 1; }
+
+/* ===================== GRAND CINEMA ===================== */
+html.w-cinema { --w-text: "SF Pro Display", "Inter Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --gold: #f0c777; --cream: #fbeccb; --lacquer: linear-gradient(180deg, #451014 0%, #2b080b 46%, #1c0507 100%);
+    --gilt: 0 0 0 1px #1d0805, 0 0 0 3px #b8843a, 0 0 0 4px #5d3512, 0 0 0 5px #1d0805;
+    --focus-bg: linear-gradient(180deg, #ffe7b4 0%, #edbb62 52%, #d29338 100%); --focus-fg: #35100a; --blue: #e9b04e; --accent-fg: #35100a;
+    --rim: 184,132,58; --glow: 255,180,84; --shine: 255,214,150; --ink: #1d0805; --ink-f: #2b0a06; --ring: #ffe9bd; --bright: #ffe6b4; --soft: #ecd5ab; --faint: rgba(246,222,178,0.64); --tick: #e9b04e;
+    --bg0: #0a0203; --bg1: #0e0405; --low: 14,4,5; --pan: 70,18,20; --pan-lo: 48,14,14; --pan-hi: 126,35,36; --t1: #571719; --t2: #2c090b; --f1: #3b0f11; --f2: #200608;
+    --face: radial-gradient(90% 90% at 50% 0%, #7c2025 0%, #4a1116 46%, #25070a 100%); --face-on: radial-gradient(90% 90% at 50% 0%, #a5353a 0%, #64191e 50%, #3a0c10 100%);
+    --veil: radial-gradient(90% 90% at 50% 46%, rgba(52,14,16,0.97) 0%, rgba(22,6,7,0.985) 56%, rgba(9,2,3,0.99) 100%); --knob: radial-gradient(circle at 50% 26%, #64201f 0%, #2d090b 62%, #1b0507 100%);
+    --halo: radial-gradient(closest-side, rgba(255,184,92,0.34), rgba(255,160,70,0)); --prog: linear-gradient(90deg, #d08a2c, #ffdf9c); --pill: linear-gradient(180deg, #b3161e, #7d0b12);
+    --sign: #e6d3b0; --tab: #26100a; --tab-on: #a3121a; --btn: #571417; --btn-on: #cd963d; --btn-o: #1f0a08; --dot: #6d3f16; --fsub: #6b3510; --fchk: #7d0b12;
+    --room: var(--w-foyer) center / cover no-repeat; --top-h: 133px; --dk: 1; --sk: 1; --sl: 1; --card-r: 4px; --tab-f: #ffe6b4; }
+
+/* --- the hall: the film on the screen, the arch, the curtains, the seats --- */
+html.w-cinema .wld__tied { left: 0; top: 0; width: 207px; height: 876px; background-image: var(--w-tied) !important; }
+html.w-cinema .wld__tied.is-r { left: auto; right: 0; transform: scaleX(-1); }
+html.w-cinema .wld__val { left: 0; top: 0; width: 1920px; height: 133px; background-image: var(--w-top) !important; }
+html.w-cinema .wld__seats { left: 0; top: 1004px; width: 1920px; height: 76px; background-image: var(--w-seats) !important; }
+html.w-cinema .wld__beam { left: 60px; top: 60px; width: 1800px; height: 800px; background-image: var(--w-beam) !important; opacity: 0.9; }
+/* the dust in the light of the projector: the only thing of the hall that moves */
+html.w-cinema .wld__dust { left: 480px; top: 60px; width: 960px; height: 1420px; opacity: 0.45; background-image: var(--w-dust1) !important; background-size: 640px 640px !important; background-repeat: repeat !important; animation: wDust 60s steps(1800) infinite; }
+@keyframes wDust { from { transform: translate(0, 0); } to { transform: translate(-90px, -640px); } }
+/* --- the lobby: the rows, the grids, the other pages --- */
+/* (the panels of the wall are kept in the shade where the words and the covers are, its lamps stay lit at the sides) */
+html.w-cinema .wld__lobby { background: radial-gradient(74% 78% at 50% 54%, rgba(14,3,4,0.90) 0%, rgba(14,3,4,0.86) 58%, rgba(14,3,4,0.30) 100%), var(--w-foyer) center / cover no-repeat #0a0203; }
+
+/* --- the curtain in front of everything: its two panels slide as they are, the velvet is never stretched --- */
+html.w-cinema .wldf .wld__cur { left: 0; top: 0; width: 986px; height: 1210px; background-image: var(--w-curtain) !important; transform-origin: 0 0; }
+html.w-cinema .wldf .wld__cur.is-l { transform: translateX(-1030px); }
+html.w-cinema .wldf .wld__cur.is-r { transform: translateX(2950px) scaleX(-1); }
+html.w-cinema .wldf .wld__val { transform: translateY(-160px); opacity: 0; transition: transform 1000ms cubic-bezier(0.6, 0, 0.2, 1), opacity 1ms linear 1000ms; }
+html.w-cinema .wldf.is-down .wld__cur.is-l { transform: translateX(0); }
+html.w-cinema .wldf.is-down .wld__cur.is-r { transform: translateX(1920px) scaleX(-1); }
+html.w-cinema .wldf.is-down .wld__val { transform: translateY(0); opacity: 1; transition: opacity 260ms ease; }          /* (in its place at once: a page may have the same one) */
+html.w-cinema .wldf.is-page:not(.is-down) .wld__val { transform: translateY(0); opacity: 0; transition: opacity 200ms ease; }
+/* the lamps of the frame run around it */
+html.w-cinema .card.is-focused .card__art::before { animation: nameIn 160ms ease both; }
+html.w-cinema .card.is-focused .card__art::after { border-image-source: var(--w-frame-b); animation: wChase 1100ms steps(1) 160ms infinite backwards; }
+@keyframes wChase { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+html.w-cinema.is-portrait .wld__lobby { opacity: 0.55; }
+html.w-cinema .pv__title { font-size: 52px; }
+
+/* ===================== SPACE STATION ===================== */
+html.w-station { --w-text: "SF Pro Display", "Inter Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --gold: #d5d8dc; --cream: #f3f1ec; --lacquer: linear-gradient(180deg, #2b3038 0%, #191c22 46%, #101216 100%);
+    --gilt: 0 0 0 1px #050608, 0 0 0 3px #8e8c87, 0 0 0 4px #45464a, 0 0 0 5px #050608;
+    --focus-bg: linear-gradient(180deg, #fdfbf7 0%, #e9e6df 60%, #d3cfc6 100%); --focus-fg: #15181d; --blue: #ff7a2a; --accent-fg: #1d0c02;
+    --rim: 118,125,135; --glow: 255,122,42; --shine: 214,228,248; --ink: #050608; --ink-f: #07080a; --ring: #ff7a2a; --bright: #ffffff; --soft: #c6cbd2; --faint: rgba(206,214,224,0.62); --tick: #ff7a2a;
+    --bg0: #030406; --bg1: #06080b; --low: 4,6,10; --pan: 31,36,44; --pan-lo: 21,25,31; --pan-hi: 66,75,88; --t1: #2d333c; --t2: #13161b; --f1: #14171c; --f2: #0a0c0f;
+    --face: radial-gradient(90% 90% at 50% 0%, #3d4550 0%, #22272f 46%, #111419 100%); --face-on: radial-gradient(90% 90% at 50% 0%, #56606f 0%, #303741 50%, #191d23 100%);
+    --veil: radial-gradient(90% 90% at 50% 46%, rgba(21,25,32,0.97) 0%, rgba(9,11,15,0.985) 56%, rgba(3,4,6,0.99) 100%); --knob: radial-gradient(circle at 50% 26%, #3f4651 0%, #1d2128 62%, #101317 100%);
+    --halo: radial-gradient(closest-side, rgba(255,196,140,0.12), rgba(255,196,140,0)); --prog: linear-gradient(90deg, #e2530a, #ff9a4c); --pill: linear-gradient(180deg, #fdfbf7, #d8d4cb);
+    --sign: #14171c; --tab: #c3c9d0; --tab-on: #ff8f47; --tab-f: #15181d; --btn: #1c2026; --btn-on: #e4e1da; --btn-o: #14171c; --dot: #4d545e; --fsub: #5c6067; --fchk: #c94b06;
+    --room: var(--w-foyer) center / cover no-repeat; --top-h: 128px; --dk: 0.80; --sk: 0.76; --sl: 0.35; --card-r: 8px; }
+html.w-station:lang(ar), html.w-station:lang(zh) { --dk: 0.94; --sk: 0.86; }      /* (the letters of these languages are the app's own: not as wide) */
+
+/* ===================== WHAT EVERY THEME SHARES =====================
+   Its colors, its metal and its typefaces are the variables a theme gives (GRAND CINEMA and SPACE STATION, above) */
+/* --- words --- */
+html.w-on .hero__title, html.w-on .person__name, html.w-on .detail__title, html.w-on .empty__title, html.w-on .boot__msg { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on .row__title, html.w-on .detail__h { font-family: "World display", var(--w-text); font-weight: 400; font-size: calc(30px * var(--dk)); letter-spacing: 0.01em; color: var(--gold); text-shadow: 0 2px 0 var(--ink), 0 4px 14px rgba(0,0,0,0.8); }
+html.w-on .hero__kicker { font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(30px * var(--sk)); letter-spacing: calc(0.08em * var(--sl)); color: var(--gold); }
+
+/* --- the tabs: the lit sign over the doors, its letters slid on their rails --- */
+html.w-on:not(.is-portrait) .tabs { top: 38px; padding: 0 14px; gap: 8px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 0; }
+html.w-on:not(.is-portrait) .tabs::before { content: ""; display: block; position: absolute; z-index: -1; left: -26px; right: -26px; top: -20px; bottom: -20px; padding: 0; border-radius: 0; background: none; opacity: 1;
+    -webkit-mask: none; mask: none; box-sizing: border-box; border: 36px solid transparent; border-image: var(--w-sign) 108 210 fill / 36px 70px round; }
+html.w-on:not(.is-portrait) .tabs::after { content: ""; position: absolute; z-index: -2; left: -120px; right: -120px; top: -90px; bottom: -110px; background: var(--halo); }
+html.w-on:not(.is-portrait) .tab { height: 64px; padding: 0 22px; border-radius: 6px; font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(40px * var(--sk)); letter-spacing: calc(0.03em * var(--sl)); color: var(--tab); text-shadow: none; }
+html.w-on:not(.is-portrait) .tab.is-current { background: none; color: var(--tab-on); }
+html.w-on:not(.is-portrait) .tab.is-focused { background: var(--pill); color: var(--tab-f); box-shadow: 0 0 0 2px var(--ink-f), 0 8px 18px rgba(0,0,0,0.45); }
+html.w-on:not(.is-portrait) .tabs.has-pill .tab.is-focused { background: none; box-shadow: none; }
+html.w-on .tabs__pill { border-radius: 6px; background: var(--pill); box-shadow: 0 0 0 2px var(--ink-f); }
+html.w-on .status { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 0; }
+html.w-on .status::before { content: ""; display: block; position: absolute; z-index: -1; left: -2px; right: -2px; top: -1px; bottom: -1px; padding: 0; background: none; opacity: 1; -webkit-mask: none; mask: none; box-sizing: border-box; border: 29px solid transparent; border-image: var(--w-plate) 86 116 fill / 29px 40px stretch; border-radius: 0; }
+html.w-on .status__clock { font-family: "World sign", var(--w-text); font-size: calc(32px * var(--sk)); letter-spacing: calc(0.05em * var(--sl)); color: var(--gold); }
+
+/* --- the banner: its words on the screen, inside the arch. What goes up passes behind the molding of the lobby --- */
+html.w-on:not(.is-portrait) .view--home, html.w-on:not(.is-portrait) .view--library { top: 60px; }
+html.w-on:not(.is-portrait) .view--home > .home { top: -60px; }
+html.w-on:not(.is-portrait) .hero { height: 884px; padding: 208px 0 0 206px; }
+html.w-on:not(.is-portrait) .hero__dots { right: 206px; bottom: 82px; }
+html.w-on .hero__dots i { width: 12px; height: 12px; border-radius: 6px; background: var(--dot); box-shadow: 0 0 0 2px var(--ink); }
+html.w-on .hero__dots i.is-on { width: 12px; background: var(--bright); box-shadow: 0 0 0 2px var(--ink), 0 0 16px 5px rgba(var(--glow),0.85); }
+
+/* --- the buttons: tickets; the one you are on is the golden one --- */
+html.w-on .btn { position: relative; z-index: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 22px; background: var(--btn); color: var(--cream); font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(36px * var(--sk)); letter-spacing: calc(0.035em * var(--sl)); }
+html.w-on .btn::before { content: ""; display: block; position: absolute; z-index: -1; left: -4px; right: -4px; top: -4px; bottom: -4px; padding: 0; border-radius: 0; background: none; opacity: 1; -webkit-mask: none; mask: none; box-sizing: border-box; border: 34px solid transparent; border-image: var(--w-key) 102 120 fill / 34px 40px stretch; }
+html.w-on .btn.is-focused { background: var(--btn-on); color: var(--focus-fg); box-shadow: 0 22px 34px -12px rgba(0,0,0,0.8), 0 0 60px 4px rgba(var(--glow),0.32); z-index: 2; }
+html.w-on .btn.is-focused::before { border-image-source: var(--w-key-on); }
+html.w-on .btn--round { background: var(--btn-o); }
+html.w-on .btn--round.is-focused { background: var(--btn-o); }
+html.w-on .btn--round::before { border-image: var(--w-plate) 86 116 fill / 30px 38px stretch; }
+html.w-on .btn--round.is-focused::before { border-image-source: var(--w-plate); }
+html.w-on .btn--round.is-focused { color: var(--bright); }
+/* (a finger: the main button of a page is always lit, and a tap leaves no other one lit, css/tv2.css 2.5) */
+html.w-on.is-phone.is-touch .btn.btn--primary { background: var(--btn-on); color: var(--focus-fg); box-shadow: none; }
+html.w-on.is-phone.is-touch .btn.btn--primary::before { border-image-source: var(--w-key-on); }
+html.w-on.is-phone.is-touch .btn.is-focused:not(.btn--primary):not(.btn--round) { background: var(--btn); color: var(--cream); box-shadow: none; }
+html.w-on.is-phone.is-touch .btn.is-focused:not(.btn--primary):not(.btn--round)::before { border-image-source: var(--w-key); }
+
+/* --- the chips: enamel plates --- */
+html.w-on .chip { position: relative; z-index: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--soft); }
+html.w-on .chip::before { content: ""; display: block; position: absolute; z-index: -1; left: -1px; right: -1px; top: -1px; bottom: -1px; padding: 0; border-radius: 0; background: none; opacity: 1; -webkit-mask: none; mask: none; box-sizing: border-box; border: 30px solid transparent; border-image: var(--w-plate) 86 84 fill / 29px 28px stretch; }
+html.w-on.is-portrait .vod__chips .chip, html.w-on.is-portrait .vod__chips .chip.is-current, html.w-on.is-portrait .vod__chips .chip.is-focused { background: none; }
+html.w-on .chip.is-current { background: none; color: var(--bright); text-shadow: 0 0 16px rgba(var(--glow),0.95); }
+html.w-on .chip.is-focused { background: none; color: var(--focus-fg); box-shadow: none; text-shadow: none; z-index: 2; }
+html.w-on .chip.is-focused::after { content: ""; position: absolute; z-index: -1; left: 6px; right: 6px; top: 6px; bottom: 6px; border-radius: 24px; background: var(--focus-bg); }
+/* (a finger: a tap leaves no filter lit; the chosen one keeps its own mark) */
+html.w-on.is-phone.is-touch .chip.is-focused, html.w-on.is-phone.is-touch.is-portrait .vod__chips .chip.is-focused { color: var(--soft); z-index: 0; }
+html.w-on.is-phone.is-touch .chip.is-focused.is-current, html.w-on.is-phone.is-touch.is-portrait .vod__chips .chip.is-focused.is-current { color: var(--bright); text-shadow: 0 0 16px rgba(var(--glow),0.95); }
+html.w-on.is-phone.is-touch .chip.is-focused::after { display: none; }
+
+/* --- the covers: lobby posters in their gilt frames; the lamps of the one you are on run around it --- */
+html.w-on .card__art, html.w-on .ep__art, html.w-on .lcard__art { border-radius: var(--card-r); background-color: var(--t2); box-shadow: var(--gilt), 0 16px 26px -8px rgba(0,0,0,0.85); }
+html.w-on .pcard__photo { box-shadow: var(--gilt), 0 16px 26px -8px rgba(0,0,0,0.85); }
+html.w-on .card.is-focused { transform: scale(1.045); }
+html.w-on .card.is-focused .card__art { overflow: visible; box-shadow: 0 0 54px 8px rgba(var(--glow),0.40), 0 26px 34px -10px rgba(0,0,0,0.9); }
+html.w-on .card.is-focused .card__art > * { border-radius: var(--card-r); }
+html.w-on .card.is-focused .card__art::before, html.w-on .card.is-focused .card__art::after { content: ""; position: absolute; z-index: 4; left: -18px; right: -18px; top: -18px; bottom: -18px; opacity: 1; background: none; box-shadow: none; border-radius: 0; box-sizing: border-box;
+    border: 30px solid transparent; border-image: var(--w-frame-a) 144 / 30px round; pointer-events: none; transition: none; }
+html.w-on .card__cap { color: var(--soft); } html.w-on .card__sub { color: var(--faint); }
+html.w-on .card.is-focused .card__cap { transform: translateY(14px); color: var(--bright); }
+html.w-on .card.is-focused .card__sub { transform: translateY(14px); }
+html.w-on .card__fallback { background: linear-gradient(160deg, var(--t1), var(--f2)); color: var(--gold); font-family: "World display", var(--w-text); }
+html.w-on .ep.is-focused .ep__art, html.w-on .lcard.is-focused .lcard__art, html.w-on .pcard.is-focused .pcard__photo { box-shadow: 0 0 0 2px var(--ink-f), 0 0 0 5px var(--ring), 0 0 0 9px rgb(var(--rim)), 0 0 0 11px var(--ink-f), 0 0 70px 10px rgba(var(--glow),0.5); }
+
+/* --- panels: red lacquer edged with gold --- */
+html.w-on .glass, html.w-on .menu__panel, html.w-on .osd__list { background: var(--lacquer); box-shadow: var(--gilt), 0 40px 80px rgba(0,0,0,0.6); }
+html.w-on .catcol { border-radius: 16px; background: rgba(var(--pan-lo),0.86); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.62); } html.w-on .catcol__clip { border-radius: 12px; }      /* (3.6) js/catcol.js */
+html.w-on .glass::before, html.w-on .menu__panel::before, html.w-on .osd__list::before { display: none; }
+
+/* --- progress: lamplight on brass --- */
+html.w-on .bar, html.w-on .card__bar { background: rgba(var(--low),0.78); box-shadow: 0 0 0 1px rgba(var(--rim),0.85); }
+html.w-on .bar i, html.w-on .card__bar i { background: var(--prog); }
+
+/* --- channels: their logo on red velvet, the light of the frame above it --- */
+html.w-on .card--channel .card__art, html.w-on .ccard__art, html.w-on .osd__logo, html.w-on .crow__logo { background-color: var(--t2); }
+html.w-on .card--channel .card__art, html.w-on .ccard__art { background-image: var(--face); }
+
+/* --- lists: rows of lacquer with a brass edge; the one you are on is brass --- */
+html.w-on .srow, html.w-on .menu__item, html.w-on .field { border-radius: 10px; }
+html.w-on .srow, html.w-on .kb__key, html.w-on .field { background: rgba(var(--pan),0.82); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.62), inset 0 1px 0 rgba(var(--shine),0.16); color: var(--cream); }
+html.w-on .kb__key { border-radius: 10px; font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(38px * var(--sk)); }
+html.w-on .lrow { border-radius: 10px; color: var(--soft); } html.w-on .crow { border-radius: 10px; }
+html.w-on .lrow.is-current, html.w-on .crow.is-current { background: rgba(var(--pan-hi),0.62); box-shadow: 0 0 0 1px rgba(var(--rim),0.62); color: var(--bright); }
+html.w-on .gcell { border-radius: 8px; background: rgba(var(--pan),0.72); } html.w-on .gcell.is-now { background: rgba(var(--pan-hi),0.86); } html.w-on .gcell.is-empty { background: rgba(var(--pan-lo),0.55); }
+html.w-on .srow.is-focused, html.w-on .kb__key.is-focused, html.w-on .menu__item.is-focused, html.w-on .lrow.is-focused, html.w-on .crow.is-focused, html.w-on .gcell.is-focused, html.w-on .field.is-focused {
+    background: var(--focus-bg); color: var(--focus-fg); box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 3px var(--ring), 0 0 0 4px var(--ink-f), 0 14px 30px rgba(0,0,0,0.5), 0 0 44px rgba(var(--glow),0.30); }
+html.w-on .srow.is-focused .srow__value, html.w-on .srow.is-focused .srow__acc, html.w-on .lrow.is-focused .lrow__n, html.w-on .crow.is-focused .crow__num, html.w-on .crow.is-focused .crow__prog, html.w-on .gcell.is-focused .gcell__h, html.w-on .gcell.is-empty.is-focused .gcell__t { color: var(--fsub); }
+/* (the guide's cells touch the edges of their frame: the ring is inside, whole. A cell without a program: a lit frame, not a white bar across the screen) */
+html.w-on .gcell.is-focused { box-shadow: inset 0 0 0 4px var(--ring), inset 0 0 0 5px var(--ink-f); }
+html.w-on .gcell.is-empty.is-focused { background: rgba(var(--pan-hi),0.96); } html.w-on .gcell.is-empty.is-focused .gcell__t { color: var(--bright); }
+html.w-on .srow__section, html.w-on .osd__listhead { font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(30px * var(--sk)); letter-spacing: calc(0.05em * var(--sl)); color: var(--gold); }
+
+/* --- the pages over the app (forms, pickers): the lobby too --- */
+html.w-on .sheet { background: radial-gradient(74% 78% at 50% 54%, rgba(var(--low),0.84) 0%, rgba(var(--low),0.78) 58%, rgba(var(--low),0.26) 100%), var(--room); }
+html.w-on .sheet__title, html.w-on .guide__title, html.w-on .osd__title { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on .sheet__icon { border-radius: 16px; background: var(--lacquer); box-shadow: var(--gilt), 0 30px 60px rgba(0,0,0,0.6); }
+
+/* --- the player: a lacquer console edged with gold --- */
+html.w-on .osd__bar { background: var(--lacquer); box-shadow: var(--gilt), 0 30px 60px rgba(0,0,0,0.6); border-radius: 14px; }
+html.w-on .osd__bar::before { display: none; }
+html.w-on .osd__logo { border-radius: 8px; box-shadow: var(--gilt); }
+html.w-on .osd__clock { font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(42px * var(--sk)); letter-spacing: calc(0.05em * var(--sl)); color: var(--bright); }
+html.w-on .osd__spin { border-color: rgba(var(--rim),0.30); border-top-color: var(--bright); }
+html.w-on .osd__seek .bar u { background: var(--ring); box-shadow: 0 0 0 2px var(--ink-f), 0 0 18px 4px rgba(var(--glow),0.7); }
+html.w-on .toast { background: var(--lacquer); box-shadow: var(--gilt), 0 20px 40px rgba(0,0,0,0.6); border-radius: 12px; color: var(--cream); }
+
+/* the player of the films: brass knobs, small tickets, the sign's letters */
+html.w-on .osd--vod .osd__bar { background: none; box-shadow: none; border-radius: 0; }
+html.w-on .pv__title, html.w-on .lv__title { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on .pv__sub, html.w-on .pv__times { color: var(--soft); }
+html.w-on .pv__btn { background: var(--knob); color: var(--bright); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px rgb(var(--rim)), 0 0 0 4px var(--ink); }
+html.w-on .pv__tab { border-radius: 8px; background: rgba(var(--pan),0.90); color: var(--cream); font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(31px * var(--sk)); letter-spacing: calc(0.035em * var(--sl)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.70); }
+html.w-on .pv__btn.is-focused, html.w-on .pv__tab.is-focused { background: var(--focus-bg); color: var(--focus-fg); box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 3px var(--ring), 0 0 0 4px var(--ink-f), 0 0 40px 6px rgba(var(--glow),0.38); }
+html.w-on .osd__pop, html.w-on .osd__skip, html.w-on .osd__nextcard { background: var(--lacquer); box-shadow: var(--gilt), 0 30px 60px rgba(0,0,0,0.6); border-radius: 14px; }
+html.w-on .osd__popitem { border-radius: 8px; }
+html.w-on .osd__popitem.is-focused small, html.w-on .osd__popitem.is-focused em { color: var(--fsub); }
+html.w-on .osd__pophead, html.w-on .osd__popsec { font-family: "World sign", var(--w-text); font-weight: 400; font-size: calc(26px * var(--sk)); color: var(--gold); }
+html.w-on .osd__popcheck, html.w-on .menu__check { color: var(--tick); }
+html.w-on .osd__popitem.is-focused .osd__popcheck, html.w-on .menu__item.is-focused .menu__check { color: var(--fchk); }
+
+/* --- Live and the guide --- */
+html.w-on .guide__shade { background: linear-gradient(90deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.2) 45%, rgba(0,0,0,0) 70%), linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0) 18%, rgba(var(--low),0.55) 38%, rgba(var(--low),0.84) 48%, rgba(var(--low),0.90) 100%); }
+html.w-on .lcard__art { background: var(--face); }
+html.w-on .grow__ch { background: rgba(var(--pan-lo),0.92); }
+
+/* --- the choice of what you follow, and every other page over the app --- */
+html.w-on .sfav, html.w-on .person, html.w-on .choose, html.w-on .scal, html.w-on .lcards, html.w-on body:not(.has-sbehind) #v-sports { background: radial-gradient(74% 78% at 50% 54%, rgba(var(--low),0.90) 0%, rgba(var(--low),0.86) 58%, rgba(var(--low),0.36) 100%), var(--room); }
+html.w-on .sfav__tile { border-radius: 10px; background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.55); }
+html.w-on .sfav__tile.is-on { box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--tick), 0 0 0 5px var(--ink); }
+html.w-on .sfav__tile.is-focused, html.w-on .sfav__tile.is-focused.is-on { background: var(--focus-bg); color: var(--focus-fg); box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 4px var(--ring), 0 0 0 5px var(--ink-f), 0 0 50px 6px rgba(var(--glow),0.36); }
+html.w-on .sfav__check { color: var(--focus-fg); }
+
+/* --- a title's page: its picture is the film on the screen, under the valance --- */
+html.w-on .detail { background: var(--bg0); }
+html.w-on:not(.is-portrait) .detail__scrim { background: linear-gradient(90deg, rgba(var(--low),0.96) 0%, rgba(var(--low),0.80) 34%, rgba(var(--low),0.22) 66%, rgba(var(--low),0.06) 100%), linear-gradient(180deg, rgba(var(--low),0.35) 0%, rgba(var(--low),0) 26%, rgba(var(--low),0.62) 72%, var(--bg0) 100%); }
+/* (its valance is the hall's, at the same place: from the banner to the page it does not move) */
+html.w-on:not(.is-portrait) .detail__main::before { content: ""; position: absolute; left: 0; top: 0; width: 1920px; height: var(--top-h); background: var(--w-top) 0 0 / 100% 100% no-repeat; pointer-events: none; animation: none !important; }
+html.w-on:not(.is-portrait) .detail__in.is-waiting { opacity: 1; }
+html.w-on:not(.is-portrait) .detail__in.is-waiting .detail__main > *, html.w-on:not(.is-portrait) .detail__in.is-waiting .detail__section { opacity: 0; }
+
+/* (the scenery goes on under the buttons: the list fades out by itself, a shade over it stopped short on the picture) */
+html.w-on .sfav__grid::after { display: none; }
+html.w-on:not(.w-still) .sfav__grid { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 calc(100% - 74px), transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 calc(100% - 74px), transparent 100%); }
+html.w-on .sfav__step b { color: var(--soft); } html.w-on .sfav__step.is-on b, html.w-on .sfav__step.is-done b { color: var(--focus-fg); }
+html.w-on .lcard.is-focused .lcard__art { background: var(--face-on); }
+
+/* --- its picture in Settings > Appearance --- */
+html.w-on .lookprev { background: var(--w-hall, none) center / 100% auto no-repeat, var(--bg0) !important; }
+html.w-on .lookprev::before { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--w-stage) center / 100% auto no-repeat; }
+html.w-on .lookprev__bar { background: var(--sign); box-shadow: 0 0 0 2px rgb(var(--rim)), 0 0 18px rgba(var(--glow),0.6); }
+html.w-on .lookprev__w { background: var(--tab); }
+html.w-on .lookprev__row { font-family: "World display", var(--w-text); font-weight: 400; color: var(--focus-fg); }
+html.w-on .lookprev__card { border-radius: 3px; background: linear-gradient(160deg, var(--t1), var(--f2)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgb(var(--rim)); }
+html.w-on .lookprev__card.is-focused { box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 4px var(--ring), 0 0 26px 4px rgba(var(--glow),0.6); }
+
+html.w-on:not(.is-portrait) .vod__info { top: 56px; text-shadow: 0 2px 10px var(--bg0), 0 0 4px var(--bg0); }   /* (under the molding of the wall) */
+html.w-on:not(.is-portrait) .vod__info .imdb b { text-shadow: none; }
+html.w-on:not(.is-portrait) .vod__imeta { margin-top: 4px; }
+html.w-on:not(.is-portrait) .vod__iplot { margin-top: 6px; }
+html.w-on .vod__ititle, html.w-on .sfav__title { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on .search__field, html.w-on .tf { background: linear-gradient(180deg, var(--f1), var(--f2)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.70); border-radius: 12px; }
+
+/* --- a phone upright: the valance over the banner, the lobby behind the pages, the bar in lacquer and brass --- */
+html.w-on.is-portrait .home__pics::before, html.w-on.is-portrait .detail__main::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: calc(var(--safe-top, 0px) + 96px);
+    background: var(--w-top) center bottom / auto 100% no-repeat; pointer-events: none; }
+html.w-on.is-portrait .home__pics::before { height: calc(var(--safe-top, 0px) + 108px); }
+html.w-cinema.is-wide .home__pics::before, html.w-cinema.is-wide .detail__main::before { background-size: 100% 130%; }      /* (a phone lying down: the valance from edge to edge) */
+html.w-on.is-portrait .phead__title, html.w-on.is-portrait .home__title, html.w-on.is-portrait .sheet__title { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on.is-portrait #tabs.is-split .tabs__glass, html.w-on.is-portrait #tabs .tab--search { background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px rgb(var(--rim)), 0 0 0 4px var(--ink), 0 18px 40px rgba(0,0,0,0.6); }
+html.w-on.is-portrait .sheet__ptitle { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on.is-portrait .lv__scrim { background: linear-gradient(180deg, rgba(0,0,0,0) 0, rgba(0,0,0,0) calc(92px + var(--lvh)), rgba(var(--low),0.95) calc(132px + var(--lvh))); }
+html.w-on.is-portrait .detail { background: var(--bg1); }
+html.w-on.is-portrait .detail__scrim { background: linear-gradient(180deg, rgba(var(--low),0.3) 0%, rgba(var(--low),0.85) 60%, var(--bg1) 100%); }
+html.w-on .seg { background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.70); }
+html.w-on .seg__i.is-on { background: var(--focus-bg); color: var(--focus-fg); }
+html.w-on .lcard.is-focused .lcard__txt, html.w-on.is-portrait .lcard.is-focused { background-color: rgba(var(--pan-hi),0.34); }
+
+/* --- the windows (a question, Supporter, a movie to come), the menus: the lobby's lamps low, words on a lacquer panel --- */
+html.w-on .alert { background: var(--veil); }
+html.w-on .alert__title { font-family: "World display", var(--w-text); font-weight: 400; letter-spacing: 0; color: var(--cream); }
+html.w-on .alert__msg { color: var(--soft); }
+html.w-on .alert__btn { border-radius: 12px; background: var(--lacquer); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.70), inset 0 1px 0 rgba(var(--shine),0.16); color: var(--cream); }
+html.w-on .alert__btn.is-danger { color: #ff9a86; }
+html.w-on .alert__btn.is-focused { background: var(--focus-bg); color: var(--focus-fg); box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 3px var(--ring), 0 0 0 4px var(--ink-f), 0 0 44px rgba(var(--glow),0.34); }
+html.w-on .setup__row { border-radius: 10px; background: rgba(var(--pan),0.82); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.62); color: var(--cream); }
+html.w-on .setup__row.is-focused { background: var(--focus-bg); color: var(--focus-fg); }
+html.w-on .kb1__key.is-on { background: var(--focus-bg); color: var(--focus-fg); box-shadow: 0 0 0 1px var(--ink-f), 0 0 0 3px var(--ring), 0 0 30px rgba(var(--glow),0.34); }
+html.w-on .soon__pic { border-radius: 6px; box-shadow: var(--gilt), 0 24px 60px rgba(0,0,0,0.6); }
+html.w-on .soon__t .soon__saga { color: var(--gold); }
+html.w-on .search__mic { background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px rgb(var(--rim)), 0 0 0 4px var(--ink); color: var(--cream); }
+html.w-on .search__mic.is-focused { background: var(--focus-bg); color: var(--focus-fg); }
+html.w-on.is-phone.is-touch .srow.is-focused { background: var(--t1); color: var(--cream); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px rgba(var(--rim),0.62), inset 0 1px 0 rgba(var(--shine),0.16); }
+html.w-on.is-phone.is-touch .srow.is-focused .srow__value, html.w-on.is-phone.is-touch .srow.is-focused .srow__acc { color: var(--faint); }
+html.w-on.is-portrait .bg.has-img .wld__lobby { opacity: 0; }
+html.w-on.is-portrait .wld__hall { display: none; }
+
+/* nothing moves: Reduce Motion, Light Mode */
+html.w-still .wld *, html.w-still .card__art::before, html.w-still .card__art::after { animation: none !important; transition: none !important; }
+html.w-still.w-cinema .card.is-focused .card__art { box-shadow: 0 26px 34px -10px rgba(0,0,0,0.9); }
+
+/* ===================== SPACE STATION: its own scenery and shapes ===================== */
+/* --- the cabin: the film in the big window, the beam over it, the desk under it --- */
+html.w-station .wld__val { left: 0; top: 0; width: 1920px; height: 128px; background-image: var(--w-top) !important; }
+html.w-station:not(.is-portrait) .bg__img, html.w-station:not(.is-portrait) .bg__scrim, html.w-station.is-lively:not(.is-portrait) .bg__scrim { left: 128px; right: 128px; top: 84px; bottom: 238px; }
+html.w-station.is-rtl .wld__stage, html.w-station.is-rtl .wld__flat { transform: scaleX(-1); }      /* (read from the right: the lights of the desk are on the side without words) */
+html.w-station:not(.is-portrait) .hero__dots { right: 250px; bottom: 90px; }
+html.w-station .hero__dots i { width: 22px; height: 6px; border-radius: 2px; }
+html.w-station .hero__dots i.is-on { width: 22px; background: var(--ring); }
+/* --- the other pages: the window on the Earth. It turns around its own center, 2060 px under the horizon: the horizon stays,
+   the cities go by. Three layers, two of them half a screen high: js/worlds.js --- */
+html.w-station .wld__lobby { background: var(--w-room) center / cover no-repeat #030406; }
+html.w-station.w-still .wld__lobby, html.w-station.is-portrait .wld__lobby { background-image: var(--w-foyer); }
+/* (upright: right up to the glass, its frame past the edges: it ran through the title. And the beam is tall enough for the title and the picture of the profile) */
+html.w-station.is-portrait .wld__lobby { background-size: auto 122%; background-position: center 62%; }
+html.w-station.is-portrait { --room: var(--w-foyer) center 62% / auto 122% no-repeat #030406; }
+html.w-station.is-portrait .home__pics::before { height: calc(var(--safe-top, 0px) + 138px); }
+html.w-station.is-portrait .detail__main::before { height: calc(var(--safe-top, 0px) + 128px); }
+html.w-station.is-wide .hero__kicker { display: none; }      /* (it stood behind the bar) */
+html.w-station.is-wide .detail__main { padding-top: calc(var(--safe-top, 0px) + 150px); }      /* (a phone lying down: the title of a film under the bar, not behind it) */
+html.w-station .wld__earth { left: -280px; top: 500px; width: 2480px; height: 700px; background-image: var(--w-earth) !important; transform-origin: 1240px 2210px; animation: wEarth 260s steps(1040) infinite alternate; }          /* four times a second, a fifth of a pixel each: seen as gliding, and the screen is not drawn again 60 times a second for it */
+@keyframes wEarth { from { transform: rotate(2.4deg); } to { transform: rotate(-2.4deg); } }
+/* (its shade is in the picture already: over the forms and the pages, only a little more) */
+html.w-station .sheet, html.w-station .sfav, html.w-station .person, html.w-station .choose, html.w-station .scal, html.w-station .lcards, html.w-station body:not(.has-sbehind) #v-sports { background: linear-gradient(rgba(var(--low),0.42), rgba(var(--low),0.42)), var(--room); }
+html.w-station .wld__sill { left: 0; top: 500px; width: 1920px; height: 580px; background-image: var(--w-sill) !important; }
+/* nothing turns behind a film, nor on the banner */
+.is-fullscreen .wld__earth, html.w-station body:not(.in-rows):not(.in-live):not(.in-guide):not(.in-sports) .bg.has-img:not(.is-dark) .wld__earth { animation-play-state: paused; }
+
+/* --- the airlock: two doors that meet, their wheel that turns once they are shut --- */
+html.w-station .wldf .wld__door { left: 0; top: 0; width: 1020px; height: 1080px; transform: translateX(-1100px); background-image: var(--w-door-l) !important; }
+html.w-station .wldf .wld__door.is-r { left: auto; right: 0; transform: translateX(1100px); background-image: var(--w-door-r) !important; }
+html.w-station .wldf.is-down .wld__door { transform: translateX(0); }
+html.w-station .wldf .wld__lock { left: 844px; top: 424px; width: 232px; height: 232px; background-image: var(--w-lock) !important; transition: transform 420ms cubic-bezier(0.5, 0, 0.2, 1); }
+html.w-station .wldf.is-down .wld__lock { transform: rotate(120deg); transition: transform 460ms cubic-bezier(0.5, 0, 0.2, 1) 620ms; }
+html.w-station .wldf.is-set .wld__lock { transition: none; }
+html.w-station .wldf .wld__ring { left: 836px; top: 416px; width: 248px; height: 248px; box-sizing: border-box; border: 5px solid #ff7a2a; border-radius: 50%; box-shadow: 0 0 34px rgba(255,122,42,0.55), inset 0 0 20px rgba(255,122,42,0.35); opacity: 0; transition: opacity 200ms ease; }
+html.w-station .wldf .wld__ring.is-go { border-color: #6fe3a0; box-shadow: 0 0 34px rgba(111,227,160,0.55), inset 0 0 20px rgba(111,227,160,0.35); opacity: 1; }
+html.w-station .wldf.is-down .wld__ring { opacity: 1; transition: opacity 200ms ease 700ms; }
+html.w-station .wldf.is-down .wld__ring.is-go { opacity: 0; transition: none; }
+html.w-station .wldf.is-down.is-slow .wld__ring { opacity: 0.22; transition: opacity 260ms ease; }
+html.w-station .wldf.is-down.is-slow .wld__ring.is-go { opacity: 0; }
+html.w-station .wldf__wait { left: 836px; top: 416px; bottom: auto; width: 248px; height: 248px; margin: 0; }
+html.w-station .wldf__wait .osd__spin { width: 248px; height: 248px; border-width: 5px; border-color: transparent; border-top-color: #ff9a4c; }
+
+/* --- the settings: the picture of the page is an instrument, bolted on, its dial around the sign --- */
+html.w-station:not(.is-portrait) .row__title { position: relative; top: 7px; }          /* (on the desk, under its edge) */
+html.w-station:not(.is-portrait):not(.is-wide) .sheet__icon { position: relative; border-radius: 12px; color: #f3efe6;
+    background: radial-gradient(circle at 24px 24px, #050607 0, #050607 5px, rgba(255,255,255,0.34) 6px, rgba(0,0,0,0) 7px), radial-gradient(circle at calc(100% - 24px) 24px, #050607 0, #050607 5px, rgba(255,255,255,0.34) 6px, rgba(0,0,0,0) 7px),
+        radial-gradient(circle at 24px calc(100% - 24px), #050607 0, #050607 5px, rgba(255,255,255,0.34) 6px, rgba(0,0,0,0) 7px), radial-gradient(circle at calc(100% - 24px) calc(100% - 24px), #050607 0, #050607 5px, rgba(255,255,255,0.34) 6px, rgba(0,0,0,0) 7px),
+        radial-gradient(circle at 50% 50%, #0a1016 0, #05080c 164px, #020304 168px, #7d7a73 170px, #35342f 178px, rgba(0,0,0,0) 180px), linear-gradient(180deg, #5b5a55 0%, #3f3e3b 12%, #2c2c2a 88%, #1d1d1c 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -2px 0 rgba(0,0,0,0.6), 0 0 0 2px #0b0b0b, 0 26px 54px rgba(0,0,0,0.6); }
+html.w-station:not(.is-portrait):not(.is-wide) .sheet__icon::before { content: ""; position: absolute; left: 50%; top: 50%; width: 308px; height: 308px; margin: -154px 0 0 -154px; border-radius: 50%; pointer-events: none;
+    background: repeating-conic-gradient(from -0.5deg, rgba(255,148,80,0.95) 0deg, rgba(255,148,80,0.95) 1deg, rgba(0,0,0,0) 1deg, rgba(0,0,0,0) 6deg);
+    -webkit-mask-image: radial-gradient(circle closest-side, transparent 0, transparent 136px, #000 137px, #000 150px, transparent 151px); mask-image: radial-gradient(circle closest-side, transparent 0, transparent 136px, #000 137px, #000 150px, transparent 151px); }
+
+/* --- its signs and its words: painted letters, wide for the names, narrow for the keys --- */
+html.w-station .hero__title, html.w-station .detail__title, html.w-station .person__name, html.w-station .guide__title, html.w-station .osd__title, html.w-station .pv__title, html.w-station .lv__title, html.w-station .vod__ititle, html.w-station .sfav__title, html.w-station .sheet__title, html.w-station .alert__title, html.w-station .phead__title, html.w-station .home__title, html.w-station .sheet__ptitle { line-height: 1.3; }      /* (the tail of its letters goes low) */
+html.w-station .hero__title { font-size: 58px; } html.w-station .detail__title { font-size: 56px; } html.w-station .person__name { font-size: 52px; }
+html.w-station .empty__title, html.w-station .alert__title { font-size: 36px; } html.w-station .alert__box.is-sup .alert__title, html.w-station .alert__box.is-soon .alert__title { font-size: 38px; }
+html.w-station .sheet__title { font-size: 40px; } html.w-station .guide__title { font-size: 34px; } html.w-station .osd__title { font-size: 30px; } html.w-station .pv__title { font-size: 40px; } html.w-station .lv__title { font-size: 44px; }
+html.w-station .vod__ititle { font-size: 31px; } html.w-station .sfav__title { font-size: 42px; } html.w-station .boot__msg { font-size: 20px; }
+html.w-station .hero__kicker, html.w-station .srow__section, html.w-station .osd__listhead, html.w-station .osd__pophead, html.w-station .osd__popsec, html.w-station .status__clock, html.w-station .soon__t .soon__saga { color: #ff9450; }
+html.w-station.is-portrait .hero__title { font-size: 44px; } html.w-station.is-portrait .detail__title { font-size: 40px; } html.w-station.is-portrait .person__name { font-size: 38px; }
+html.w-station.is-portrait .phead__title { font-size: 42px; } html.w-station.is-portrait .home__title { font-size: 46px; } html.w-station.is-portrait .sheet__title, html.w-station.is-portrait .guide__title { font-size: 30px; }
+html.w-station.is-portrait .sheet__ptitle { font-size: 38px; } html.w-station.is-portrait .sheet__ptitle.is-long { font-size: 34px; } html.w-station.is-portrait .sheet__ptitle.is-longer { font-size: 28px; }
+html.w-station.is-portrait .lv__title, html.w-station.is-portrait .alert__title, html.w-station.is-portrait .alert__box.is-sup .alert__title, html.w-station.is-portrait .alert__box.is-soon .alert__title { font-size: 30px; }
+
+/* --- the ceiling: one long window of dark glass (20 to 82 px), the tabs and the clock are written behind it. A lamp under
+   the tab of the page; the one you are on is a key that lights up --- */
+html.w-station:not(.is-portrait) .top::before { content: ""; position: absolute; left: 0; top: 0; width: 1920px; height: 128px; background: var(--w-top) 0 0 / 1920px 128px no-repeat; }      /* (on every page: it comes and goes with the tabs) */
+html.w-station:not(.is-portrait) .top.is-hidden { transform: none; }      /* (it fades where it stands: it is a part of the ship) */
+html.w-station:not(.is-portrait) .detail__main::before { height: 42px; background-position: 0 -86px; background-size: 1920px 128px; }                /* (a title's page has no tabs: only the lamp of the ceiling) */
+html.w-station:not(.is-portrait) .tabs { top: 25px; }
+html.w-station:not(.is-portrait) .tabs::before, html.w-station:not(.is-portrait) .tabs::after, html.w-station .status::before { display: none; }
+html.w-station:not(.is-portrait) .tab { height: 52px; padding: 0 24px; border-radius: 12px; }
+html.w-station:not(.is-portrait) .tab.is-current { color: var(--bright); }
+html.w-station:not(.is-portrait) .tab.is-current::after { content: ""; position: absolute; left: 24px; right: 24px; bottom: 0; height: 3px; border-radius: 2px; background: var(--ring); box-shadow: 0 0 14px 2px rgba(var(--glow),0.75); }
+html.w-station:not(.is-portrait) .tab.is-focused { background: none; box-shadow: none; color: var(--tab-f); }
+html.w-station:not(.is-portrait) .tab.is-focused::after { display: none; }
+html.w-station .tabs__pill { border-radius: 12px; background: none; box-shadow: none; }
+html.w-station:not(.is-portrait) .status { top: 21px; right: 90px; padding: 0 10px; }
+
+/* --- the keys: a picture for each end, a line drawn out between them. Their sign is behind a lens, lit on the first one --- */
+html.w-station .btn, html.w-station .btn.is-focused, html.w-station .btn--round, html.w-station .btn--round.is-focused { background: none; box-shadow: none; }
+html.w-station .btn::before, html.w-station .chip::before, html.w-station .alert__btn::before, html.w-station .pv__tab::before, html.w-station .pv__btn::before, html.w-station:not(.is-portrait) .tabs:not(.has-pill) .tab.is-focused::before, html.w-station .tabs__pill::before { --kw: 44px; content: ""; display: block; opacity: 1; position: absolute; z-index: -1; left: -6px; right: -6px; top: -6px; bottom: -6px; border: 0; border-image: none;
+    background: var(--w-key-l) left top / var(--kw) 100% no-repeat, var(--w-key-r) right top / var(--kw) 100% no-repeat, var(--w-key-m) center top / calc(100% - var(--kw) - var(--kw) + 6px) 100% no-repeat; }
+html.w-station .btn.is-focused::before, html.w-station .chip.is-focused::before, html.w-station .alert__btn.is-focused::before, html.w-station .pv__tab.is-focused::before, html.w-station .pv__btn.is-focused::before, html.w-station:not(.is-portrait) .tabs:not(.has-pill) .tab.is-focused::before, html.w-station .tabs__pill::before { background-image: var(--w-key-on-l), var(--w-key-on-r), var(--w-key-on-m); }
+html.w-station .btn.is-focused { color: var(--focus-fg); }
+html.w-station.is-phone.is-touch .btn.btn--primary, html.w-station.is-phone.is-touch .btn.is-focused:not(.btn--primary):not(.btn--round) { background: none; }
+html.w-station.is-phone.is-touch .btn.btn--primary::before { background-image: var(--w-key-on-l), var(--w-key-on-r), var(--w-key-on-m); }
+html.w-station.is-phone.is-touch .btn.is-focused:not(.btn--primary):not(.btn--round)::before { background-image: var(--w-key-l), var(--w-key-r), var(--w-key-m); }
+html.w-station .btn > svg:first-child:not([data-ic="chevron"]) { box-sizing: content-box; padding: 16px; margin: 0 -4px 0 -32px; background: var(--w-lens) center / 100% 100% no-repeat; color: #cfd5dc; flex: none; }
+html.w-station .btn--primary > svg:first-child:not([data-ic="chevron"]), html.w-station .btn.is-focused > svg:first-child:not([data-ic="chevron"]) { color: #ff9450; }
+html.w-station.is-phone.is-touch .btn.is-focused:not(.btn--primary) > svg:first-child:not([data-ic="chevron"]) { color: #cfd5dc; }
+html.w-station.is-portrait .btn > svg:first-child:not([data-ic="chevron"]) { padding: 14px; margin-left: -24px; }
+html.w-station .btn.btn--round > svg:first-child:not([data-ic="chevron"]), html.w-station.is-portrait:not(.is-wide) .hero__btns .btn:not(.btn--primary) > svg:first-child:not([data-ic="chevron"]) { padding: 0; margin: 0; background: none; }
+html.w-station .btn.btn--round.is-focused > svg:first-child:not([data-ic="chevron"]) { color: var(--focus-fg); }
+html.w-station .alert__btn, html.w-station .alert__btn.is-focused { position: relative; z-index: 0; background: none; box-shadow: none; font-family: "World sign", var(--w-text); }
+html.w-station .alert__btn::before { --kw: 49px; }
+/* the player's: the same keys, square for the ones that are a sign alone */
+html.w-station .pv__tab, html.w-station .pv__btn, html.w-station .pv__tab.is-focused, html.w-station .pv__btn.is-focused { position: relative; z-index: 0; background: none; box-shadow: none; }
+html.w-station .pv__tab.is-focused, html.w-station .pv__btn.is-focused { z-index: 2; }
+html.w-station .pv__tab::before { --kw: 32px; left: -4px; right: -4px; top: -4px; bottom: -4px; }
+html.w-station .pv__btn::before { --kw: 38px; left: -4px; right: -4px; top: -4px; bottom: -4px; }
+html.w-station .chip::before { --kw: 34px; left: -4px; right: -4px; top: -4px; bottom: -4px; }
+html.w-station.is-phone.is-touch .chip.is-focused::before { background-image: var(--w-key-l), var(--w-key-r), var(--w-key-m); }
+/* the chosen filter has its lamp, as the page's tab */
+html.w-station .chip.is-current { color: #fff; text-shadow: none; }
+html.w-station .chip.is-focused { color: var(--focus-fg); }          /* (3.4) after the line above: the category chosen, under the focus, was white on its white key */
+html.w-station .chip.is-current:not(.is-focused)::after, html.w-station.is-phone.is-touch .chip.is-current::after { content: ""; display: block; position: absolute; z-index: 1; left: 16px; right: 16px; top: auto; bottom: 5px; height: 3px; border-radius: 2px; background: #ff8a3c; box-shadow: 0 0 10px 1px rgba(255,122,40,0.60); }
+html.w-station .tabs__pill::before, html.w-station:not(.is-portrait) .tabs:not(.has-pill) .tab.is-focused::before { --kw: 32px; left: -4px; right: -4px; top: -4px; bottom: -4px; }
+
+/* --- the covers: each in its white case; four brackets close on the one you are on, its line of light is lit --- */
+html.w-station .card.is-focused .card__art { box-shadow: 0 0 40px 2px rgba(var(--glow),0.16), 0 26px 34px -10px rgba(0,0,0,0.9); }
+html.w-station .card.is-focused .card__art::before, html.w-station .card.is-focused .card__art::after { left: -21px; right: -21px; top: -21px; bottom: -21px; border-width: 34px; border-image: var(--w-frame) 144 / 34px stretch; }
+html.w-station .card.is-focused .card__art::after { animation: wCase 160ms ease both; }
+html.w-station .card.is-focused .card__art::before { left: -23px; right: -23px; top: -23px; bottom: -23px; border-image-source: var(--w-dock); animation: wDock 260ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes wCase { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wDock { from { opacity: 0; transform: scale(1.09); } to { opacity: 1; transform: none; } }
+
+/* ---- GENERATED by tools/make-build.py from the gaps above: do not edit ---- */
+.no-gap * { row-gap: 0 !important; column-gap: 0 !important; }
+.no-gap .tabs > * + * { margin-left: 4px; }
+.no-gap .tabs > .dot { margin-left: calc(14px + 4px); }
+.no-gap .btn > * + * { margin-left: 14px; }
+.no-gap .btn > .dot { margin-left: calc(14px + 14px); }
+.no-gap .osd__bar > * + * { margin-left: 34px; }
+.no-gap .osd__bar > .dot { margin-left: calc(14px + 34px); }
+.no-gap .tab > * + * { margin-left: 10px; }
+.no-gap .tab > .dot { margin-left: calc(14px + 10px); }
+.no-gap .imdb > * + * { margin-left: 8px; }
+.no-gap .imdb > .dot { margin-left: calc(14px + 8px); }
+.no-gap .hero__btns > * + * { margin-left: 22px; }
+.no-gap .hero__btns > .dot { margin-left: calc(14px + 22px); }
+.no-gap .hero__dots > * + * { margin-left: 10px; }
+.no-gap .hero__dots > .dot { margin-left: calc(14px + 10px); }
+.no-gap .row__title > * + * { margin-left: 14px; }
+.no-gap .row__title > .dot { margin-left: calc(14px + 14px); }
+.no-gap .row__strip > * + * { margin-left: 36px; }
+.no-gap .row__strip > .dot { margin-left: calc(14px + 36px); }
+.no-gap .card__sub > * + * { margin-left: 10px; }
+.no-gap .card__sub > .dot { margin-left: calc(14px + 10px); }
+.no-gap .live__holemsg > * + * { margin-top: 14px; }
+.no-gap .crow__name > * + * { margin-left: 10px; }
+.no-gap .crow__name > .dot { margin-left: calc(14px + 10px); }
+.no-gap .live__chan > * + * { margin-left: 16px; }
+.no-gap .live__chan > .dot { margin-left: calc(14px + 16px); }
+.no-gap .live__time > * + * { margin-left: 18px; }
+.no-gap .live__time > .dot { margin-left: calc(14px + 18px); }
+.no-gap .guide__cat > * + * { margin-left: 14px; }
+.no-gap .guide__cat > .dot { margin-left: calc(14px + 14px); }
+.no-gap .guide__meta > * + * { margin-left: 14px; }
+.no-gap .guide__meta > .dot { margin-left: calc(14px + 14px); }
+.no-gap .grow__ch > * + * { margin-left: 14px; }
+.no-gap .grow__ch > .dot { margin-left: calc(14px + 14px); }
+.no-gap .vod__chipstrip > * + * { margin-left: 16px; }
+.no-gap .vod__chipstrip > .dot { margin-left: calc(14px + 16px); }
+.no-gap .detail__btns > * + * { margin-left: 22px; }
+.no-gap .detail__btns > .dot { margin-left: calc(14px + 22px); }
+.no-gap .detail__progress > * + * { margin-left: 16px; }
+.no-gap .detail__progress > .dot { margin-left: calc(14px + 16px); }
+.no-gap .detail__seasons > * + * { margin-left: 14px; }
+.no-gap .detail__seasons > .dot { margin-left: calc(14px + 14px); }
+.no-gap .detail__epstrip > * + * { margin-left: 32px; }
+.no-gap .detail__epstrip > .dot { margin-left: calc(14px + 32px); }
+.no-gap .person__head > * + * { margin-left: 64px; }
+.no-gap .person__head > .dot { margin-left: calc(14px + 64px); }
+.no-gap .osd__ch > * + * { margin-left: 14px; }
+.no-gap .osd__ch > .dot { margin-left: calc(14px + 14px); }
+.no-gap .osd__time > * + * { margin-left: 20px; }
+.no-gap .osd__time > .dot { margin-left: calc(14px + 20px); }
+.no-gap .osd__seek > * + * { margin-left: 22px; }
+.no-gap .osd__seek > .dot { margin-left: calc(14px + 22px); }
+.no-gap .mvt__label > * + * { margin-left: 10px; }
+.no-gap .mvt__label > .dot { margin-left: calc(14px + 10px); }
+.no-gap .mvt__empty > * + * { margin-top: 18px; }
+.no-gap .srow__label > * + * { margin-left: 14px; }
+.no-gap .srow__label > .dot { margin-left: calc(14px + 14px); }
+.no-gap .qr__state > * + * { margin-left: 14px; }
+.no-gap .qr__state > .dot { margin-left: calc(14px + 14px); }
+.no-gap .step > * + * { margin-left: 26px; }
+.no-gap .step > .dot { margin-left: calc(14px + 26px); }
+.no-gap .steps__btns > * + * { margin-left: 24px; }
+.no-gap .steps__btns > .dot { margin-left: calc(14px + 24px); }
+.no-gap .search__field > * + * { margin-left: 20px; }
+.no-gap .search__field > .dot { margin-left: calc(14px + 20px); }
+.no-gap .menu__item > * + * { margin-left: 40px; }
+.no-gap .menu__item > .dot { margin-left: calc(14px + 40px); }
+.no-gap .alert__buttons > * + * { margin-top: 18px; }
+.no-gap .boot > * + * { margin-top: 40px; }
+.no-gap .setup__row > * + * { margin-left: 24px; }
+.no-gap .setup__row > .dot { margin-left: calc(14px + 24px); }
+.no-gap .sports__bar > * + * { margin-left: 14px; }
+.no-gap .sports__bar > .dot { margin-left: calc(14px + 14px); }
+.no-gap .match__kicker > * + * { margin-left: 14px; }
+.no-gap .match__kicker > .dot { margin-left: calc(14px + 14px); }
+.no-gap .match__board > * + * { margin-left: 60px; }
+.no-gap .match__board > .dot { margin-left: calc(14px + 60px); }
+.no-gap .match__score > * + * { margin-left: 28px; }
+.no-gap .match__score > .dot { margin-left: calc(14px + 28px); }
+.no-gap .match__st > * + * { margin-left: 12px; }
+.no-gap .match__st > .dot { margin-left: calc(14px + 12px); }
+.no-gap .match__btns > * + * { margin-left: 28px; }
+.no-gap .match__btns > .dot { margin-left: calc(14px + 28px); }
+.no-gap .sfav__steps > * + * { margin-left: 34px; }
+.no-gap .sfav__steps > .dot { margin-left: calc(14px + 34px); }
+.no-gap .sfav__step > * + * { margin-left: 12px; }
+.no-gap .sfav__step > .dot { margin-left: calc(14px + 12px); }
+.no-gap .sfav__chips > * + * { margin-left: 14px; }
+.no-gap .sfav__chips > .dot { margin-left: calc(14px + 14px); }
+.no-gap .sfav__find > * + * { margin-left: 10px; }
+.no-gap .sfav__find > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sfav__tiles > * + * { margin-left: 22px; }
+.no-gap .sfav__tiles > .dot { margin-left: calc(14px + 22px); }
+.no-gap .sfav__field > * + * { margin-left: 18px; }
+.no-gap .sfav__field > .dot { margin-left: calc(14px + 18px); }
+.no-gap .sfav__tile > * + * { margin-top: 14px; }
+.no-gap .sfav__foot > * + * { margin-left: 22px; }
+.no-gap .sfav__foot > .dot { margin-left: calc(14px + 22px); }
+.no-gap .mc__badge > * + * { margin-left: 8px; }
+.no-gap .mc__badge > .dot { margin-left: calc(14px + 8px); }
+.no-gap .mc__sub > * + * { margin-left: 10px; }
+.no-gap .mc__sub > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sh__cap > * + * { margin-left: 14px; }
+.no-gap .sh__cap > .dot { margin-left: calc(14px + 14px); }
+.no-gap .sh__ours > * + * { margin-left: 8px; }
+.no-gap .sh__ours > .dot { margin-left: calc(14px + 8px); }
+.no-gap .sh__team > * + * { margin-left: 22px; }
+.no-gap .sh__team > .dot { margin-left: calc(14px + 22px); }
+.no-gap .sh__kicker > * + * { margin-left: 12px; }
+.no-gap .sh__kicker > .dot { margin-left: calc(14px + 12px); }
+.no-gap .sh__tv > * + * { margin-left: 10px; }
+.no-gap .sh__tv > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sh__btns > * + * { margin-left: 20px; }
+.no-gap .sh__btns > .dot { margin-left: calc(14px + 20px); }
+.no-gap .sh__dots > * + * { margin-left: 10px; }
+.no-gap .sh__dots > .dot { margin-left: calc(14px + 10px); }
+.no-gap .sh__score > * + * { margin-left: 16px; }
+.no-gap .sh__score > .dot { margin-left: calc(14px + 16px); }
+.no-gap .match__tabs > * + * { margin-left: 14px; }
+.no-gap .match__tabs > .dot { margin-left: calc(14px + 14px); }
+.no-gap .mev__l > * + * { margin-left: 12px; }
+.no-gap .mev__l > .dot { margin-left: calc(14px + 12px); }
+.no-gap .mev__r > * + * { margin-left: 12px; }
+.no-gap .mev__r > .dot { margin-left: calc(14px + 12px); }
+.no-gap .mst__row > * + * { margin-left: 24px; }
+.no-gap .mst__row > .dot { margin-left: calc(14px + 24px); }
+.no-gap .mst__bar > * + * { margin-left: 6px; }
+.no-gap .mst__bar > .dot { margin-left: calc(14px + 6px); }
+.no-gap .mlu > * + * { margin-left: 60px; }
+.no-gap .mlu > .dot { margin-left: calc(14px + 60px); }
+.no-gap .mlu__head > * + * { margin-left: 14px; }
+.no-gap .mlu__head > .dot { margin-left: calc(14px + 14px); }
+.no-gap .mlu__p > * + * { margin-left: 16px; }
+.no-gap .mlu__p > .dot { margin-left: calc(14px + 16px); }
+.no-gap .lv__brand > * + * { margin-left: 22px; }
+.no-gap .lv__brand > .dot { margin-left: calc(14px + 22px); }
+.no-gap .lv__meta > * + * { margin-left: 18px; }
+.no-gap .lv__meta > .dot { margin-left: calc(14px + 18px); }
+.no-gap .lv__chipstrip > * + * { margin-left: 14px; }
+.no-gap .lv__chipstrip > .dot { margin-left: calc(14px + 14px); }
+.no-gap .lv__next > * + * { margin-left: 14px; }
+.no-gap .lv__next > .dot { margin-left: calc(14px + 14px); }
+.no-gap .lv__nextitem > * + * { margin-left: 12px; }
+.no-gap .lv__nextitem > .dot { margin-left: calc(14px + 12px); }
+.no-gap .detail__seen > * + * { margin-left: 6px; }
+.no-gap .detail__seen > .dot { margin-left: calc(14px + 6px); }
+.no-gap .ep__seen > * + * { margin-left: 6px; }
+.no-gap .ep__seen > .dot { margin-left: calc(14px + 6px); }
+.no-gap .card__seen > * + * { margin-left: 5px; }
+.no-gap .card__seen > .dot { margin-left: calc(14px + 5px); }
+.no-gap .pv__top > * + * { margin-left: 40px; }
+.no-gap .pv__top > .dot { margin-left: calc(14px + 40px); }
+.no-gap .pv__icons > * + * { margin-left: 22px; }
+.no-gap .pv__icons > .dot { margin-left: calc(14px + 22px); }
+.no-gap .pv__times > * + * { margin-left: 14px; }
+.no-gap .pv__times > .dot { margin-left: calc(14px + 14px); }
+.no-gap .pv__tabs > * + * { margin-left: 16px; }
+.no-gap .pv__tabs > .dot { margin-left: calc(14px + 16px); }
+.no-gap .osd__popitem > * + * { margin-left: 12px; }
+.no-gap .osd__popitem > .dot { margin-left: calc(14px + 12px); }
+.no-gap .osd__ts > * + * { margin-left: 16px; }
+.no-gap .osd__ts > .dot { margin-left: calc(14px + 16px); }
+.no-gap .osd__sync > * + * { margin-left: 34px; }
+.no-gap .osd__sync > .dot { margin-left: calc(14px + 34px); }
+.no-gap .osd__line > * + * { margin-left: 24px; }
+.no-gap .osd__line > .dot { margin-left: calc(14px + 24px); }
+.no-gap .osd__nextbtn > * + * { margin-left: 10px; }
+.no-gap .osd__nextbtn > .dot { margin-left: calc(14px + 10px); }
+.no-gap .age > * + * { margin-left: 6px; }
+.no-gap .age > .dot { margin-left: calc(14px + 6px); }
+.no-gap .pv__subline > * + * { margin-left: 14px; }
+.no-gap .pv__subline > .dot { margin-left: calc(14px + 14px); }
+.no-gap .card__line > * + * { margin-left: 14px; }
+.no-gap .card__line > .dot { margin-left: calc(14px + 14px); }
+.no-gap .mc__ev > * + * { margin-top: 6px; }
+.no-gap .evl__row > * + * { margin-left: 22px; }
+.no-gap .evl__row > .dot { margin-left: calc(14px + 22px); }
+.no-gap .evm__p > * + * { margin-left: 18px; }
+.no-gap .evm__p > .dot { margin-left: calc(14px + 18px); }
+.no-gap .scores > * + * { margin-top: 14px; }
+.no-gap .scores__row > * + * { margin-left: 10px; }
+.no-gap .scores__row > .dot { margin-left: calc(14px + 10px); }
+.no-gap .scores__line > * + * { margin-left: 14px; }
+.no-gap .scores__line > .dot { margin-left: calc(14px + 14px); }
+.no-gap .scores__btns > * + * { margin-left: 16px; }
+.no-gap .scores__btns > .dot { margin-left: calc(14px + 16px); }
+.no-gap .pin > * + * { margin-left: 26px; }
+.no-gap .pin > .dot { margin-left: calc(14px + 26px); }
+.no-gap .rate__row > * + * { margin-left: 64px; }
+.no-gap .rate__row > .dot { margin-left: calc(14px + 64px); }
+.no-gap .rmap__row > * + * { margin-left: 4px; }
+.no-gap .rmap__row > .dot { margin-left: calc(14px + 4px); }
+.no-gap .rmap__legend > * + * { margin-left: 26px; }
+.no-gap .rmap__legend > .dot { margin-left: calc(14px + 26px); }
+.no-gap .detail__formats > * + * { margin-left: 10px; }
+.no-gap .detail__formats > .dot { margin-left: calc(14px + 10px); }
+.no-gap .who__row > * + * { margin-left: 70px; }
+.no-gap .who__row > .dot { margin-left: calc(14px + 70px); }
+.no-gap .who__p > * + * { margin-top: 22px; }
+.no-gap .osd__ripin > * + * { margin-top: 14px; }
+.no-gap .osd[data-own-touch] .osd__tc > * + * { margin-left: 150px; }
+.no-gap .osd[data-own-touch] .osd__tc > .dot { margin-left: calc(14px + 150px); }
+.no-gap .catalog__seg > * + * { margin-left: 4px; }
+.no-gap .catalog__seg > .dot { margin-left: calc(14px + 4px); }
+.no-gap .lv__cards.is-down .lcard__side > * + * { margin-left: 12px; }
+.no-gap .lv__cards.is-down .lcard__side > .dot { margin-left: calc(14px + 12px); }
+.no-gap .is-portrait .lv__stage > * + * { margin-top: 24px; }
+.no-gap .pip__keys > * + * { margin-left: 7px; }
+.no-gap .pip__keys > .dot { margin-left: calc(14px + 7px); }
+.no-gap .lookprev__bar > * + * { margin-left: 12px; }
+.no-gap .lookprev__bar > .dot { margin-left: calc(14px + 12px); }
+.no-gap .lookprev__cards > * + * { margin-left: 14px; }
+.no-gap .lookprev__cards > .dot { margin-left: calc(14px + 14px); }
+.no-gap .who__sup > * + * { margin-left: 6px; }
+.no-gap .who__sup > .dot { margin-left: calc(14px + 6px); }
+.no-gap .alert.has-field .alert__buttons > * + * { margin-left: 18px; }
+.no-gap .alert.has-field .alert__buttons > .dot { margin-left: calc(14px + 18px); }
+.no-gap .typesheet__line > * + * { margin-left: 14px; }
+.no-gap .typesheet__line > .dot { margin-left: calc(14px + 14px); }
+.no-gap html.is-portrait .phead.is-on > * + * { margin-left: 22px; }
+.no-gap html.is-portrait .phead.is-on > .dot { margin-left: calc(14px + 22px); }
+.no-gap .schips > * + * { margin-left: 12px; }
+.no-gap .schips > .dot { margin-left: calc(14px + 12px); }
+.no-gap .schip > * + * { margin-left: 10px; }
+.no-gap .schip > .dot { margin-left: calc(14px + 10px); }
+.no-gap .who__acts > * + * { margin-left: 20px; }
+.no-gap .who__acts > .dot { margin-left: calc(14px + 20px); }
+.no-gap .who__gear > * + * { margin-left: 12px; }
+.no-gap .who__gear > .dot { margin-left: calc(14px + 12px); }
+.no-gap .rmt__tv > * + * { margin-left: 8px; }
+.no-gap .rmt__tv > .dot { margin-left: calc(14px + 8px); }
+.no-gap .rmt__keys > * + * { margin-left: 16px; }
+.no-gap .rmt__keys > .dot { margin-left: calc(14px + 16px); }
+.no-gap .rmt__btn > * + * { margin-top: 6px; }
+.no-gap .fban > * + * { margin-left: 22px; }
+.no-gap .fban > .dot { margin-left: calc(14px + 22px); }
+.no-gap .fban__btns > * + * { margin-left: 14px; }
+.no-gap .fban__btns > .dot { margin-left: calc(14px + 14px); }
+.no-gap .fadd > * + * { margin-top: 18px; }
+.no-gap .rfeed > * + * { margin-top: 12px; }
+.no-gap .rbub > * + * { margin-left: 14px; }
+.no-gap .rbub > .dot { margin-left: calc(14px + 14px); }
+.no-gap .rpanel__row > * + * { margin-left: 26px; }
+.no-gap .rpanel__row > .dot { margin-left: calc(14px + 26px); }
+.no-gap .rpanel__msgs > * + * { margin-left: 14px; }
+.no-gap .rpanel__msgs > .dot { margin-left: calc(14px + 14px); }
+.no-gap .rpanel__m > * + * { margin-left: 10px; }
+.no-gap .rpanel__m > .dot { margin-left: calc(14px + 10px); }
+.no-gap .ask__heard > * + * { margin-top: 22px; }
+.no-gap .dlp__chips > * + * { margin-left: 16px; }
+.no-gap .dlp__chips > .dot { margin-left: calc(14px + 16px); }
+.no-gap .sfav__count, .no-gap .pv__end, .no-gap .osd__liveicons, .no-gap .scores__st, .no-gap .phead__me, .no-gap .scal__next { margin-left: auto !important; }
+html.has-tx .hero__meta { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .hero__desc { font-size: calc(27px * var(--tx, 1)); }
+html.has-tx .card__cap { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .card__sub { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .crow__name { font-size: calc(27px * var(--tx, 1)); }
+html.has-tx .crow__prog { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .live__now { font-size: calc(38px * var(--tx, 1)); }
+html.has-tx .live__desc { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .live__next { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .guide__meta { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .guide__desc { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .grow__name { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .gcell__t { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .gcell__h { font-size: calc(18px * var(--tx, 1)); }
+html.has-tx .detail__meta { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .detail__tagline { font-size: calc(26px * var(--tx, 1)); }
+html.has-tx .detail__desc { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx .detail__people { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .ep__n { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .ep__t { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .ep__d { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .person__bio { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .osd__next { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .sheet__desc { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .menu__item { font-size: calc(30px * var(--tx, 1)); }
+html.has-tx .alert__msg { font-size: calc(29px * var(--tx, 1)); }
+html.has-tx .lv__desc { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx .lcard__t { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .lcard__p { font-size: calc(19px * var(--tx, 1)); }
+html.has-tx .pv__sub { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx .pz__plot { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .srow.is-long .srow__label { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx .srow.is-long .srow__value { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .hero__meta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait .hero__desc { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx.is-portrait:not(.is-wide) .hero__meta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait:not(.is-wide) .hero__desc { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx.is-portrait .lv__desc { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .lv__cards.is-down .lcard__t { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx .lv__cards.is-down .lcard__p { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait .guide__meta { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .guide__desc { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .gcell__t { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .gcell__h { font-size: calc(17px * var(--tx, 1)); }
+html.has-tx.is-portrait .sheet__desc { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__meta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__tagline { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__desc { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx.is-portrait .detail__people { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx.is-portrait .person__bio { font-size: calc(24px * var(--tx, 1)); }
+html.has-tx.is-portrait .alert__box.is-sup .alert__msg { font-size: calc(26px * var(--tx, 1)); }
+html.has-tx .is-ph .srow__label { font-size: calc(28px * var(--tx, 1)); }
+html.has-tx .is-ph .srow__desc { font-size: calc(21px * var(--tx, 1)); }
+html.has-tx .is-ph .srow__value { font-size: calc(25px * var(--tx, 1)); }
+html.has-tx .frow__label { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .frow__desc { font-size: calc(20px * var(--tx, 1)); }
+html.has-tx .vod__imeta { font-size: calc(22px * var(--tx, 1)); }
+html.has-tx .vod__iplot { font-size: calc(23px * var(--tx, 1)); }
+html.has-tx.is-portrait .osd:not(.osd--vod) .osd__next { font-size: calc(20px * var(--tx, 1)); }
+/* ---- end of the generated spacing ---- */

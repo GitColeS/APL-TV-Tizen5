@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "APL TV skill for Alexa: voice search sent to APL TV on your screen",
   "main": "index.js",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "ask-sdk-core": "^2.14.0",
     "ask-sdk-model": "^1.86.0"

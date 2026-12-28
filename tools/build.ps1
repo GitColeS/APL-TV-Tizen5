@@ -4,9 +4,11 @@
   app. When the screen has Vetro (http://<screen>:8099), the package goes through Vetro instead, so
   Developer Mode can stay off.
 
-    .\tools\build.ps1 -TizenCli <path to tizen.bat> [-Profile APLPartner] [-Install -Ip 192.168.1.50] [-Dev] [-Launch]
+    .\tools\build.ps1 -TizenCli <path to tizen.bat> [-Profile APLPartner] [-Install -Ip 192.168.1.50] [-Dev] [-Launch] [-Tizen4]
 
   -Dev keeps js/dev.local.js: the app's log can then be read from the PC at http://<screen>:8765/dev/log.
+  -Tizen4 (2.1.3) makes the package for Samsung TVs of 2018 to 2020 (Tizen 4.0 to 5.5), apl-tv-tizen4-v<version>.wgt:
+  its config.xml asks for Tizen 4.0, without the voice privileges (tools/make-tizen4.py, needs Python).
   Never published: js/keys.local.js (your TMDB key) and the fonts and sounds copied from APL Launcher.
 #>
 param(
@@ -15,7 +17,8 @@ param(
     [switch]$Install,
     [string]$Ip,
     [switch]$Dev,
-    [switch]$Launch
+    [switch]$Launch,
+    [switch]$Tizen4
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -31,12 +34,18 @@ Write-Host "APL TV $version" -ForegroundColor Cyan
 if (Test-Path $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 Copy-Item -Path (Join-Path $app "*") -Destination $work -Recurse -Force
+Remove-Item -LiteralPath (Join-Path $work "js\store3d.room.js") -Force -ErrorAction SilentlyContinue      # the Video Store in 3D: a TV shows the simple one (js/store3d.js)
+Remove-Item -LiteralPath (Join-Path $work "3d") -Recurse -Force -ErrorAction SilentlyContinue                      # its scene (13 MB)
 Get-ChildItem -LiteralPath $work -Recurse -File | Where-Object { $_.Name -like "*signature*.xml" -or $_.Name -eq ".manifest.tmp" -or $_.Extension -eq ".wgt" } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false }
 if (-not $Dev) {
     Remove-Item -LiteralPath (Join-Path $work "js\dev.local.js") -Force -ErrorAction SilentlyContinue
     Set-Content -LiteralPath (Join-Path $work "js\dev.local.js") -Value "/* release build */" -Encoding UTF8
 }
 if (-not (Test-Path (Join-Path $work "js\keys.local.js"))) { Copy-Item (Join-Path $work "js\keys.example.js") (Join-Path $work "js\keys.local.js") }
+if ($Tizen4) {
+    & python (Join-Path $root "tools\make-tizen4.py") (Join-Path $work "config.xml")
+    if ($LASTEXITCODE -ne 0) { throw "tools\make-tizen4.py could not change config.xml" }
+}
 
 # ---------- zip, then sign ----------
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -61,7 +70,7 @@ if (-not $wgt) { $wgt = Get-Item -LiteralPath $unsigned }
 $zip = [IO.Compression.ZipFile]::OpenRead($wgt.FullName)
 try { $hasSig = [bool]($zip.Entries | Where-Object { $_.FullName -eq "author-signature.xml" }) } finally { $zip.Dispose() }
 if (-not $hasSig) { throw "The package was not signed. Tizen said: $out" }
-$final = Join-Path $dist ("apl-tv-v$version" + $(if ($Dev) { "-dev" } else { "" }) + ".wgt")
+$final = Join-Path $dist ("apl-tv-" + $(if ($Tizen4) { "tizen4-" } else { "" }) + "v$version" + $(if ($Dev) { "-dev" } else { "" }) + ".wgt")
 Copy-Item -LiteralPath $wgt.FullName -Destination $final -Force
 Remove-Item -LiteralPath $signed -Recurse -Force; Remove-Item -LiteralPath $unsigned -Force
 Write-Host "Signed: $final" -ForegroundColor Green

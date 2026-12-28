@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0">
+<channel>
+    <title>Terra X Lesch &amp; Co (VIDEO)</title>
+    <link>https://www.zdf.de/rss/podcast/video/zdf/dokumentation/terra-x/lesch-und-co</link>
+	<language>de-de</language>
+	<copyright>Copyright Zweites Deutsches Fernsehen, ZDF</copyright>
+	<itunes:subtitle></itunes:subtitle>
+	<itunes:author>ZDFde</itunes:author>
+	<itunes:summary>Wissenschaft, Technik und Zukunftsthemen auf den Punkt gebracht. Professor Harald Lesch ordnet die gro&#223;en Fragen unserer Zeit ein: fundiert, verst&#228;ndlich und unterhaltsam. </itunes:summary>
+	<itunes:owner>
+		<itunes:name>ZDF</itunes:name>
+		<itunes:email>show@example.com</itunes:email>
+    </itunes:owner>
+	<itunes:explicit>no</itunes:explicit>
+	<itunes:image href="http://module.zdf.de/podcasts/lesch-to-go_1400x1400.jpg" />
+	<itunes:category text="TV &amp; Film"/>
+		<item>
+        <title>Brachte ein Komet das Leben auf die Erde?</title>
+		<itunes:author>ZDFde</itunes:author>
+		<itunes:subtitle></itunes:subtitle>
+		<itunes:summary>Vom Ungl&#252;cksboten zum m&#246;glichen Lebenslieferanten: Was steckt wirklich in Kometen? Harald Lesch folgt ihren Spuren bis zum Ursprung unseres Sonnensystems. </itunes:summary>
+		<link>https://www.zdf.de/video/dokus/terra-x-lesch-und-co-alle-videos-100/lesch-und-co-kometen-102</link>
+		<enclosure url="https://podfileszdf-a.akamaihd.net/podcast/zdf_podcasts/26/12/261216_lc_455_kometen_tex/1/261216_lc_455_kometen_tex_1528k_p20v17.mp4" length="195741418" type="video/mp4"/>
+		<guid>https://www.zdf.de/uri/61111f0f-e802-42d7-b77b-231b73f9982c</guid>
+		<pubDate>Wed, 16 Dec 2026 15:00:00 +0100</pubDate>
+		<itunes:duration>1258</itunes:duration>
+    </item>
+    <item>
+        <title>Wir m&#252;ssen reden</title>
+		<itunes:author>ZDFde</itunes:author>
+		<itunes:subtitle></itunes:subtitle>
+		<itunes:summary>20.000 Hitzetote in einem Sommer. Fakt oder &#220;bertreibung? Was sind &#8222;Hitzetote&#8220; &#252;berhaupt, warum war der Sommer 2026 so gef&#228;hrlich und wie k&#246;nnen wir uns auf kommende Hitzewellen vorbereiten?</itunes:summary>
+		<link>https://www.zdf.de/video/dokus/terra-x-lesch-und-co-alle-videos-100/lesch-und-co-extremhitze-und-die-folgen-wir-muessen-reden-100</link>
+		<enclosure url="https://podfileszdf-a.akamaihd.net/podcast/zdf_podcasts/26/08/260825_lc_463_hitze_tex/3/260825_lc_463_hitze_tex_1528k_p20v17.mp4" length="372950117" type="video/mp4"/>
+		<guid>https://www.zdf.de/uri/2e99fdb3-912c-4800-9259-52bd748a433f</guid>
+		<pubDate>Tue, 25 Aug 2026 15:00:00 +0200</pubDate>
+		<itunes:duration>2343</itunes:duration>
+    </item>
+    <item>
+        <title>Warum Transformation so schwer ist </title>
+		<itunes:author>ZDFde</itunes:author>
+		<itunes:subtitle></itunes:subtitle>
+		<itunes:summary>Warum handeln wir trotz Klimakrise oft zu sp&#228;t? Die Transformationsforscherin Maja G&#246;pel spricht &#252;ber Blockaden, Mehrheiten f&#252;r Wandel und die Chancen, die Demokratie uns bietet.</itunes:summary>
+		<link>https://www.zdf.de/video/dokus/terra-x-lesch-und-co-alle-videos-100/lesch-und-co-fragen-an-maja-goepel-104</link>
+		<enclosure url="https://podfileszdf-a.akamaihd.net/podcast/zdf_podcasts/26/08/260806_lc_453_goepel_tex/1/260806_lc_453_goepel_tex_1528k_p20v17.mp4" length="102568329" type="video/mp4"/>
+		<guid>https://www.zdf.de/uri/248c08fd-0548-46c1-9397-7777d9e800d0</guid>
+		<pubDate>Thu, 6 Aug 2026 15:00:00 +0200</pubDate>
+		<itunes:duration>657</itunes:duration>
+    </item>
+  </channel>
+</rss>
