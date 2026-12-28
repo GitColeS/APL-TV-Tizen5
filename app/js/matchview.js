@@ -1,5 +1,5 @@
 /* ============================================================
-   matchview.js: (3.0, Supporter) Match View. While a match in play is on
+   matchview.js: (3.0) Match View. While a match in play is on
    the channel, the picture goes to two thirds of the screen and the match
    is beside and under it: its moments, its lineups, its numbers, the other
    matches. The channel never stops.
@@ -273,7 +273,6 @@
 
     /* ---------- open ---------- */
     var v = null;          // the view open: { m, ch, tab, y, ... }
-    function fan() { return !!(TV.supporter && TV.supporter()); }
     function kid() { return !!(TV.profiles && TV.profiles.isKid && TV.profiles.isKid()); }
     function on() { return TV.pref("sportsTab") !== false && !kid() && !(TV.simple && TV.simple.on && TV.simple.on()); }
     function hidden() { return !!TV.pref("spoilerFree") && !(v && TV.sports.shown(v.m.id)); }
@@ -304,14 +303,12 @@
     function ask() {
         var ch = TV.osd.current(), l = here(ch);
         if (!l.length) return;
-        if (!fan()) { TV.becomeSupporter(T("Match View")); return; }
         // several matches a network may be showing here: you say which
         if (l.length > 1) TV.menu(T("Match View"), l.slice(0, 8).map(function (m) { return { label: cal().label(m), sub: T(m.league[1]), run: function () { start(m, true); } }; }));
         else start(l[0], true);
     }
     // the match's page (js/sports.js): the channel first, then the match beside it
     function fromPage(m, play) {
-        if (!fan()) { TV.becomeSupporter(T("Match View")); return; }
         play();
         setTimeout(function () { if (TV.osd.isOpen() && !v) start(m, false); }, 60);
     }
@@ -803,7 +800,7 @@
     global.addEventListener("resize", function () { if (v) setTimeout(laid, 90); });
 
     /* ---------- its button in the player's bar and menu ---------- */
-    if (TV.osd && TV.osd.addButton) TV.osd.addButton({ id: "matchview", modes: ["live"], icon: function () { return fan() ? "matchview" : "lock"; }, label: function () { return T("Match View"); }, show: function (m) { return m === "live" && offered(); }, run: ask });
+    if (TV.osd && TV.osd.addButton) TV.osd.addButton({ id: "matchview", modes: ["live"], icon: function () { return "matchview"; }, label: function () { return T("Match View"); }, show: function (m) { return m === "live" && offered(); }, run: ask });
     /* Sports not opened since APL TV started: no match is known yet. A channel that looks like sport asks for the boards of
        what you follow (js/sports.js pulse: nothing without favorites, one kind of board each time, and none read twice in
        45 s), four times in a row on a new channel, then once a minute until its match is found, then every five: it ends one day. */
