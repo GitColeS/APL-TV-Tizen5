@@ -1530,7 +1530,14 @@
         return /\.m3u8$|\/hls\//.test(u) || /format=m3u8/.test(String(url)) ? "HLS" : /\.mpd$/.test(u) ? "DASH" : /\.mkv$/.test(u) ? "MKV" : /\.(mp4|m4v)$/.test(u) ? "MP4" :
                /\.avi$/.test(u) ? "AVI" : /\.ts$/.test(u) || /\/live\//.test(u) ? "MPEG-TS" : "";
     }
-    function stats() {
+    function relayStats(c) {
+        if (!TV.helper || !TV.helper.relayFps || !/\/(px|mpa)\/f\//.test(c.url)) return;
+        var match = /[?&]f=([a-z0-9]{8,40})(?:&|$)/.exec(c.url);
+        if (!match || (c.fpsAsked && Date.now() - c.fpsAsked < 2500)) return;
+        c.fpsAsked = Date.now();
+        TV.helper.relayFps(match[1]).then(function (fps) { if (cur === c) c.estimatedFps = fps; });
+    }
+    function stats(wantFps) {
         if (!cur) return null;
         var s = { format: formatOf(cur.url), engine: TV.ANDROID ? "ExoPlayer" : useAv ? "Samsung AVPlay" : TV.WEBOS ? "LG webOS" : "HTML5" };
         var B = global.APLAndroid;
@@ -1564,6 +1571,8 @@
             if (s.fps > 1000) s.fps = s.fps / 1000;
             try { s.bandwidth = +av.getStreamingProperty("CURRENT_BANDWIDTH") || 0; } catch (e) {}
             s.streamRate = cur.streamRate;
+            if (wantFps && !(s.fps > 0)) relayStats(cur);
+            if (!(s.fps > 0)) s.estimatedFps = cur.estimatedFps;
             return s;
         }
         if (video) {

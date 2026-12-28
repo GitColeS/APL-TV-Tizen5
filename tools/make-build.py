@@ -28,7 +28,7 @@ STYLES = ["css/tv.css", "css/tv2.css", "css/motion.css", "css/opencard.css", "cs
 # proves it. Add a file here (and in SCRIPTS) to keep it off the TVs.
 PHONE_ONLY = ["js/downloads.js"]
 LOADER = 1           # raise it when boot.js changes: the screens then ask for APL Launcher Setup, once
-REINSTALL = "3.8.5"  # minimum installed version: raise it when config.xml or service/service.js change
+REINSTALL = "3.8.6"  # minimum installed version: raise it when config.xml or service/service.js change
 
 # Each TV checks the part of version.json that is its own ("platforms"): the app's code is the same
 # everywhere, but each TV has its own installed part.

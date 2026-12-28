@@ -1523,7 +1523,7 @@ html.is-wide { --lvw: calc((var(--pw) - var(--safe-left, 0px) - var(--safe-right
 .has-pip.has-video .top { opacity: 1; }
 .osd.is-on.is-pip { display: none; }
 .has-pip .live__hole { background: #0c0f16; }      /* (no preview in Live TV while the corner plays) */
-.pip { position: fixed; z-index: 38; display: none; border-radius: 14px; pointer-events: auto;
+.pip { position: fixed; z-index: 39; display: none; border-radius: 14px; pointer-events: auto;
        box-shadow: 0 0 0 7px #07080c, 0 0 0 9px rgba(255,255,255,0.26), 0 26px 70px rgba(0,0,0,0.65); }
 .pip.is-on { display: block; }
 /* (3.4, #224) Android's small window (Pip.java): the picture and its subtitles, nothing else of the page */

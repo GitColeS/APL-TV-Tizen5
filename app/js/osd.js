@@ -1015,10 +1015,13 @@
     }
     function chName(n) { n = +n || 0; return n >= 8 ? "7.1" : n >= 6 ? "5.1" : n === 2 ? T("Stereo") : n === 1 ? "Mono" : n ? n + " ch" : ""; }
     function infoItems() {
-        var s = TV.player.stats() || {}, items = [];
+        var s = TV.player.stats(true) || {}, items = [];
         function row(label, value) { if (value) items.push({ label: label, value: value, run: function () {} }); }
         var fps = +s.fps ? Math.round(+s.fps * 100) / 100 : 0;
-        row(T("Picture"), s.w ? s.w + " × " + s.h + (fps ? " · " + T("{n} fps", { n: fps }) : "") : "");
+        row(T("Picture"), s.w && s.h ? s.w + " × " + s.h : "");
+        if (fps > 0) row(T("Frame Rate"), T("{n} fps", { n: fps }));
+        else if (s.estimatedFps > 0) row(T("Estimated Stream FPS"), T("{n} fps", { n: s.estimatedFps }));
+        else row(T("Frame Rate"), T("Unavailable"));
         row(T("Video Format"), [codecName(s.vcodec), s.hdr || ""].filter(Boolean).join(" · "));
         row(T("Video Bitrate"), +s.vbitrate > 0 ? mbps(s.vbitrate) : "");
         if (!(+s.vbitrate > 0) && s.streamRate > 0) row(T("Stream Bitrate"), mbps(s.streamRate));
@@ -2576,7 +2579,7 @@
        and Back on Home's tabs brings it back full screen. Another video takes its place (js/player.js asks here
        first: pipYield); Live TV and the Guide show no preview meanwhile. Not on a phone (its system has its own). */
     var PIP = [1296, 708, 576, 324], pip = false, pipEl = null, pipCss = null, vodOpts = null, pipShown = 0;
-    var PIP_LAYERS = [".bg", ".views", ".detail", ".match", ".sfav", ".scal", ".person", ".sheet", ".vs"];
+    var PIP_LAYERS = [".bg", ".views", ".detail", ".match", ".sfav", ".scal", ".person", ".sheet", ".vs", ".lcards"];
     /* (2.4, #142) the button and the menu's line from Live TV and the Guide too: they were kept away from them (their
        pages show a preview beside the list), so a channel opened from Favorites had no corner unless Back Keeps Playing
        was on, while the same channel opened from Search had one. The preview only shows the channel focused; the corner
@@ -2591,7 +2594,18 @@
         if (!on) { pipCss.textContent = ""; return; }
         var x1 = PIP[0], y1 = PIP[1], x2 = PIP[0] + PIP[2], y2 = PIP[1] + PIP[3], px = function (x, y) { return x + "px " + y + "px"; };
         var poly = "polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, " + [px(x1, y1), px(x1, y2), px(x2, y2), px(x2, y1), px(x1, y1)].join(", ") + ", 0 0)";
-        pipCss.textContent = PIP_LAYERS.map(function (l) { return ".has-pip " + l; }).join(", ") + " { -webkit-clip-path: " + poly + "; clip-path: " + poly + "; }";
+        var layers = PIP_LAYERS.map(function (l) { return ".has-pip " + l; }).join(", ");
+        pipCss.textContent = layers + " { -webkit-clip-path: " + poly + "; clip-path: " + poly + "; }";
+        if (TV.TIZEN && TV.TIZEN_MAJOR < 6) {
+            // Keep separately composited focused cards inside their parent’s video cutout.
+            var solid = "linear-gradient(#000, #000) ", h = PIP[3] + "px", mask = [
+                solid + "0 0 / 100% " + y1 + "px no-repeat",
+                solid + "0 " + y2 + "px / 100% calc(100% - " + y2 + "px) no-repeat",
+                solid + "0 " + y1 + "px / " + x1 + "px " + h + " no-repeat",
+                solid + x2 + "px " + y1 + "px / calc(100% - " + x2 + "px) " + h + " no-repeat"
+            ];
+            pipCss.textContent += ".has-pip .views, .has-pip .detail, .has-pip .lcards { -webkit-mask: " + mask.join(", ") + "; }";
+        }
     }
     function pipTitle() { return mode === "vod" && vod ? vod.title + (vod.sub ? "  ·  " + vod.sub : "") : ch ? ch.name : ""; }
     function pipFrame(on) {

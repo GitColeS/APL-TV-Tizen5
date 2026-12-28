@@ -7,7 +7,8 @@
 (function (global) {
     "use strict";
 
-    var TV = global.TV;
+    var TV = global.TV, relaySequence = 0;
+    function relayMeasurement() { return Date.now().toString(36) + (++relaySequence).toString(36); }
     var PORT = 8765;
     var bases = null, baseIndex = 0, starting = null, lastAnswer = "", hasBt = null;
     /* A helper that didn't start is not asked to start again for 10 minutes: each try took 17 s of the TV's time, and
@@ -679,12 +680,17 @@
         },
         /* A Stalker portal's movie through the helper, asked with the portal's headers (#30: its server refused the TV's
            own player, HTTP 403). Gives the address to play; a helper from before 1.4.6 doesn't have it (e.old). */
+        relayFps: function (id) {
+            return call("/px/fps?f=" + encodeURIComponent(id), { timeout: 2000 }).then(function (r) {
+                return r.status === 200 ? +json(r).fps || 0 : 0;
+            }).catch(function () { return 0; });
+        },
         relay: function (url, id, headers) {
             return call("/px/hd", { method: "POST", body: JSON.stringify({ id: id, headers: headers || {} }), timeout: 5000 }).then(function (r) {
                 if (r.status === 404) { var n = new Error("helper too old"); n.old = true; throw n; }
                 if (r.status !== 200) throw new Error("relay: HTTP " + r.status);
                 var name = String(url).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60) || "x";     // index.m3u8: HLS to the player
-                return hosts()[baseIndex] + "/px/f/" + name + "?h=" + encodeURIComponent(id) + "&u=" + encodeURIComponent(url);
+                return hosts()[baseIndex] + "/px/f/" + name + "?h=" + encodeURIComponent(id) + "&u=" + encodeURIComponent(url) + "&f=" + relayMeasurement();
             });
         },
         /* #54: the address of a master playlist with its best picture only, its sound kept (the helper's /hls/best);
@@ -706,7 +712,7 @@
             if (n < 20402 || helperOld) return "";
             var name = String(url).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60) || "live";
             if (!/\.ts$/i.test(name)) name += ".ts";            // a TV's player knows MPEG-TS by its name
-            return hosts()[baseIndex] + "/mpa/f/" + name + "?u=" + encodeURIComponent(url);
+            return hosts()[baseIndex] + "/mpa/f/" + name + "?u=" + encodeURIComponent(url) + "&f=" + relayMeasurement();
         },
         // what its sound became there: "convert", "pass" (not 44.1 kHz Layer II), "slow" (too slow here), "" (not known)
         mpaInfo: function (url) {

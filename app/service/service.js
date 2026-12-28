@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.5") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.6") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.8.5";
+var PORT = 8765, VERSION = "3.8.6";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -1888,17 +1888,109 @@ function nvSend(o, u, host, port, list, at, cb, hops) {
    headers once (POST /px/hd), then plays http://127.0.0.1:8765/px?h=<id>&u=<link>: the service asks with them, and
    in an HLS playlist every address (the next playlists, the pieces, the keys) comes back through here too. A piece
    or a file is passed on as it comes, its range included (seeking). Local requests only. */
+/* Bounded, passive MPEG-TS observation. These are video presentation timestamps, not
+   playlist quality labels, audio timestamps, arrival times or TV refresh rates. */
+function relayFrameRate(points) {
+    if (points.length < 12) return 0;
+    points.sort(function (a, b) { return a - b; });
+    var gaps = [];
+    for (var i = 1; i < points.length; i++) {
+        var d = points[i] - points[i - 1];
+        if (d > 0) gaps.push(d);
+    }
+    if (gaps.length < 11) return 0;
+    gaps.sort(function (a, b) { return a - b; });
+    var mid = gaps[Math.floor(gaps.length / 2)], n = 0, sum = 0;
+    if (mid < 750 || mid > 9000) return 0; // 10–120 fps
+    gaps.forEach(function (d) { if (Math.abs(d - mid) <= mid * 0.04) { sum += d; n++; } });
+    return n >= gaps.length * 0.9 ? Math.round(9000000 * n / sum) / 100 : 0;
+}
+function relayFrameSample(done) {
+    var tail = Buffer.alloc ? Buffer.alloc(0) : new Buffer(0), locked = false, seen = 0, points = [], pid = -1, first = -1, last = false;
+    function finish() {
+        if (last) return;
+        last = true;
+        tail = null;
+        done(relayFrameRate(points));
+    }
+    function push(chunk) {
+        if (last) return;
+        var left = 12 * 1048576 - seen;
+        if (chunk.length > left) chunk = chunk.slice(0, left);
+        seen += chunk.length;
+        var b = tail.length ? Buffer.concat([tail, chunk]) : chunk, i = 0;
+        while (i + 188 <= b.length && points.length < 64) {
+            if (!locked) {
+                if (i + 376 >= b.length) break;
+                if (b[i] !== 0x47 || b[i + 188] !== 0x47 || b[i + 376] !== 0x47) { i++; continue; }
+                locked = true;
+            } else if (b[i] !== 0x47) { locked = false; i++; continue; }
+            var at = i, end = i + 188;
+            i = end;
+            if ((b[at + 1] & 0xc0) !== 0x40 || (b[at + 3] & 0xd0) !== 0x10) continue;
+            var candidate = ((b[at + 1] & 0x1f) << 8) | b[at + 2];
+            var p = at + 4;
+            if (b[at + 3] & 0x20) {
+                // A discontinuity makes the prior clock unsuitable for this sample.
+                if (candidate === pid && b[p] && (b[p + 1] & 0x80)) { points = []; first = -1; }
+                p += 1 + b[p];
+            }
+            if (p + 14 > end || b[p] || b[p + 1] || b[p + 2] !== 1 || (b[p + 3] & 0xf0) !== 0xe0 ||
+                (b[p + 6] & 0xc0) !== 0x80 || !(b[p + 7] & 0x80) || b[p + 8] < 5) continue;
+            if (pid < 0) pid = candidate;
+            if (candidate !== pid) continue;
+            p += 9;
+            var tag = b[p] >> 4;
+            if ((tag !== 2 && tag !== 3) || !(b[p] & b[p + 2] & b[p + 4] & 1)) continue;
+            var pts = ((b[p] >> 1) & 7) * 1073741824 + b[p + 1] * 4194304 + ((b[p + 2] >> 1) & 127) * 32768 + b[p + 3] * 128 + (b[p + 4] >> 1);
+            if (first < 0) first = pts;
+            var relative = pts - first;
+            if (relative > 4294967296) relative -= 8589934592;
+            else if (relative < -4294967296) relative += 8589934592;
+            points.push(relative);
+        }
+        if (points.length >= 64 || seen >= 12 * 1048576 || (!locked && seen >= 64 * 1024)) finish();
+        else tail = Buffer.from ? Buffer.from(b.slice(i)) : new Buffer(b.slice(i));
+    }
+    return { push: push, finish: finish };
+}
+var relayFps = Object.create(null);
+function validFpsId(id) { return typeof id === "string" && /^[a-z0-9]{8,40}$/.test(id); }
+function watchRelayFrames(up, id) {
+    if (!validFpsId(id)) return;
+    if (!relayFps[id] && Object.keys(relayFps).length >= 32) delete relayFps[Object.keys(relayFps)[0]];
+    var state = relayFps[id] || (relayFps[id] = { fps: 0, at: 0, active: false });
+    if (state.active || Date.now() - state.at < 8000) return;
+    state.active = true;
+    var sample = relayFrameSample(function (fps) {
+        state.active = false;
+        state.at = Date.now();
+        if (fps) {
+            if (state.fps !== fps) log("relay: estimated stream FPS " + fps + " from MPEG-TS video timestamps");
+            state.fps = fps;
+        } else state.fps = 0;
+        up.removeListener("data", sample.push);
+        up.removeListener("end", sample.finish);
+        up.removeListener("close", sample.finish);
+        up.removeListener("error", sample.finish);
+    });
+    up.on("data", sample.push);
+    up.once("end", sample.finish);
+    up.once("close", sample.finish);
+    up.once("error", sample.finish);
+}
+
 var pxHeaders = {};
 /* The address keeps the file's own name (index.m3u8, 0001.ts): a TV's player knows HLS by it */
 function pxName(u) { var n = String(u).split(/[?#]/)[0].split("/").pop().replace(/[^A-Za-z0-9._-]/g, "").slice(-60); return n || "x"; }
-function pxPath(u, h) { return "/px/f/" + pxName(u) + "?h=" + encodeURIComponent(h) + "&u=" + encodeURIComponent(u); }
-function pxRewrite(text, base, h) {
+function pxPath(u, h, f) { return "/px/f/" + pxName(u) + "?h=" + encodeURIComponent(h) + "&u=" + encodeURIComponent(u) + (validFpsId(f) ? "&f=" + f : ""); }
+function pxRewrite(text, base, h, f) {
     return String(text).split(/\r?\n/).map(function (line) {
         var t = line.trim();
         if (!t) return line;
         try {
-            if (t.charAt(0) === "#") return line.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + pxPath(new URL(u, base).toString(), h) + '"'; });
-            return pxPath(new URL(t, base).toString(), h);
+            if (t.charAt(0) === "#") return line.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + pxPath(new URL(u, base).toString(), h, f) + '"'; });
+            return pxPath(new URL(t, base).toString(), h, f);
         } catch (e) { return line; }
     }).join("\n");
 }
@@ -1948,7 +2040,7 @@ function pxServe(req, res, q) {
             up.on("end", function () {
                 var text = Buffer.concat(chunks).toString("utf8");
                 // rewritten, so whole: 200 even when the player asked a range of it (206 with another length broke ffmpeg)
-                var body = Buffer.from(/^\s*#EXTM3U/.test(text) ? pxRewrite(text, url, q.h) : text, "utf8");
+                var body = Buffer.from(/^\s*#EXTM3U/.test(text) ? pxRewrite(text, url, q.h, q.f) : text, "utf8");
                 res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": body.length, "Cache-Control": "no-store" });
                 res.end(body);
             });
@@ -1960,6 +2052,7 @@ function pxServe(req, res, q) {
         var out = { "Cache-Control": up.statusCode === 200 && !req.headers.range && /^image\//i.test(type) ? "private, max-age=86400" : "no-store" };
         ["content-type", "content-length", "content-range", "accept-ranges"].forEach(function (k) { if (up.headers[k]) out[k] = up.headers[k]; });
         res.writeHead(up.statusCode, out);
+        if (up.statusCode < 300 && !/^image\//i.test(type)) watchRelayFrames(up, q.f);
         up.pipe(res);
         up.on("error", function () { try { res.end(); } catch (e) {} });
         res.on("close", function () { try { up.destroy(); } catch (e) {} });
@@ -2578,6 +2671,7 @@ function mpaServe(req, res, q) {
         function gone() { if (open) { open = false; mpaOpen--; } }
         cors(res);
         res.writeHead(200, { "Content-Type": "video/mp2t", "Cache-Control": "no-store" });
+        watchRelayFrames(up, q.f);
         up.on("data", function (c) {
             var out = [c];
             if (!broken) {
@@ -6763,7 +6857,7 @@ function handler(req, res) {
     if (req.method === "OPTIONS") { cors(res); res.writeHead(204); res.end(); return; }
 
     // (2.4.2) mem: the TV's memory in MB (LG: Light Mode's Automatic, js/core.js TV.LOW_RAM)
-    if (path === "/ping") { send(res, 200, { ok: 1, v: VERSION, session: !!session, bt: 1, upd: 1, card: 1, stalkerDisk: 1, copy: __dirname === SVC_DIR ? 1 : 0, mem: totalMB() }); return; }
+    if (path === "/ping") { send(res, 200, { ok: 1, v: VERSION, session: !!session, bt: 1, upd: 1, card: 1, stalkerDisk: 1, relayFps: 1, copy: __dirname === SVC_DIR ? 1 : 0, mem: totalMB() }); return; }
     // (2.0) LG: the new package named by update.json, its signature checked with APL TV's key; the page then has the
     // Homebrew Channel download it, check its SHA-256 and install it (js/updater.js ipkUpdate)
     if (path === "/svc/ipk") {
@@ -7045,6 +7139,11 @@ function handler(req, res) {
             send(res, 200, { ok: 1 });
         });
         return;
+    }
+    if (path === "/px/fps") {
+        if (!local || req.method !== "GET") { send(res, 403, { error: "local only" }); return; }
+        var sample = validFpsId(q.f) && relayFps[q.f];
+        send(res, 200, { fps: sample && sample.fps || 0 }); return;
     }
     if (path === "/px" || path.indexOf("/px/f/") === 0) { pxServe(req, res, q); return; }
     if (path.indexOf("/hls/best/") === 0) { hlsBestServe(req, res, q); return; }
