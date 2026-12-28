@@ -167,7 +167,6 @@
         // (2.5) js/downloads.js: what is kept on this device (a phone, a tablet, a computer), only with a server of your own
         if (TV.downloads && TV.downloads.can() && (TV.downloads.shown() || D.sources().some(function (s) { return s.type === "jellyfin" || s.type === "plex"; }))) rows.push(TV.downloads.row());
         // (2.6) js/ask.js: a sentence said or typed
-        if (TV.ask && TV.ask.can()) rows.push({ label: T("Ask APL TV"), acc: "chevron", icon: "ask", desc: T("Say what you want to watch, what to change, or what does not work."), run: function () { TV.ask.open(); } });
         // (2.0) Trakt, for this profile: the watchlist, the history, what you watch (js/trakt.js)
         if (TV.trakt) {
             var K = TV.trakt, ku = K.user();
@@ -274,17 +273,12 @@
             run: function () { choose(T("Subtitles"), "subLang", [["auto", T("Automatic")], ["off", T("Off")]].concat(langChoices())); } });
         rows.push({ label: T("Second Subtitle Language"), value: langLabel(TV.pref("subLang2"), true), acc: "chevron", desc: ownDesc(T("Used when the first subtitle language is not in the video.")),
             run: function () { choose(T("Second Subtitle Language"), "subLang2", [["off", T("None")]].concat(langChoices())); } });
-        if (TV.learn) rows.push(TV.learn.row());
         // (2.6) js/thememusic.js: only with a Jellyfin, Emby or Plex server
-        if (TV.themeMusic && TV.themeMusic.can()) rows.push(TV.supporter && TV.supporter() ? toggleRow(T("Theme Music"), "themeMusic", T("The page of a series plays its music, softly, when your Jellyfin, Emby or Plex server has it."))
-            : { label: T("Theme Music"), icon: "lock", acc: "chevron", desc: T("The page of a series plays its music, softly, when your Jellyfin, Emby or Plex server has it."), run: function () { TV.becomeSupporter(T("Theme music"), redraw); } });
+        if (TV.themeMusic && TV.themeMusic.can()) rows.push(toggleRow(T("Theme Music"), "themeMusic", T("The page of a series plays its music, softly, when your Jellyfin, Emby or Plex server has it.")));
         // (2.6) js/subtools.js, js/osd.js sayAgain
         rows.push(toggleRow(T("Subtitles When Going Back"), "subBack", T("Go back a few seconds in a movie or an episode, and those seconds play again with their subtitles. Then they go away.")));
         rows.push(toggleRow(T("Subtitles Without [Sounds]"), "subNeat", T("Only what is said: no [door slams], no (tense music), no name before a line. For the subtitles APL TV draws.")));
-        var syncOn = !!(TV.supporter && TV.supporter());
-        rows.push(syncOn ? toggleRow(T("Automatic Subtitle Timing"), "subSync", T("Subtitles found online that come too early or too late are set in time by themselves, from the video's own lines."))
-            : { label: T("Automatic Subtitle Timing"), icon: "lock", acc: "chevron", desc: T("Subtitles found online that come too early or too late are set in time by themselves, from the video's own lines."),
-                run: function () { TV.becomeSupporter(T("Automatic subtitle timing"), redraw); } });
+        rows.push(toggleRow(T("Automatic Subtitle Timing"), "subSync", T("Subtitles found online that come too early or too late are set in time by themselves, from the video's own lines.")));
         rows.push(toggleRow(T("Two Subtitles at Once"), "subDual", T("For two people watching together: the video's own subtitles stay on when you choose OpenSubtitles', and show above them. In the player: Subtitles, choose both.")));
         rows.push({ label: T("Subtitle Style"), acc: "chevron", icon: "cc", desc: ownDesc(T("Size, color, background and position of the subtitles.")), run: function () { push(subStylePage()); } });
         // (2.0) a channel when APL TV opens
@@ -355,7 +349,7 @@
         // (2.4.7, Reddit) js/osd.js tsAuto
         if (TV.HELPED && !TV.IOS && TV.pref("timeshift") !== false) rows.push(toggleRow(T("Automatic Timeshift"), "autoTimeshift", T("Every channel you open full screen is kept from its first second: ◀ goes back in it without pausing first, a few minutes on a TV. Channels take a little longer to start, and it uses this screen's memory.")));
         // (Supporter) js/ownchannels.js: your movies and series as channels
-        if (TV.own) rows.push({ label: T("Your Channels"), value: TV.pref("ownHide") ? T("Hidden") : String(TV.own.count()), acc: "chevron", icon: TV.supporter() ? "tv" : "lock",
+        if (TV.own) rows.push({ label: T("Your Channels"), value: TV.pref("ownHide") ? T("Hidden") : String(TV.own.count()), acc: "chevron", icon: "tv",
             desc: T("Your movies and series as TV channels: you open one and something is already playing. Make your own, rename, hide or delete them."), run: function () { TV.own.manage(function () { redraw(); }); } });
         rows.push({ label: T("Live Stream Format"), value: TV.pref("liveFormat") === "m3u8" ? "HLS (m3u8)" : "MPEG-TS", desc: T("For Xtream accounts. Try HLS if channels stutter or do not start."),
             // your choice: APL TV no longer changes it by itself (a frozen picture, HLS refused; js/live.js)
@@ -459,7 +453,7 @@
             rows.push(toggleRow(T("Reminder Before a Match"), "sportsAlert", T("While you watch something full screen, a message 15 minutes before a match of a team you follow: Watch or Not Now."), TV.scores.changed));
         }
         // (2.5) Supporter: js/stadium.js (goal alerts in time with the picture, the lights), js/radio.js, js/league.js
-        [TV.stadium, TV.radio, TV.league].forEach(function (x) { var r = x && x.row(friendsKit); if (r) rows.push(r); });
+        [TV.stadium, TV.radio].forEach(function (x) { var r = x && x.row(friendsKit); if (r) rows.push(r); });
         if (TV.sports && TV.sports.behindOk && TV.sports.behindOk()) rows.push({ label: T("Match Behind the Banner"), value: TV.pref("sportsNoBehind") ? T("Off") : T("On"),
             desc: T("When a match you follow is live on one of your channels, it plays without sound behind the banner of Sports. Watch, or its page: with sound."),
             run: function () { TV.setPref("sportsNoBehind", !TV.pref("sportsNoBehind")); TV.sports.behindOff(); redraw(); } });
@@ -1645,7 +1639,6 @@
         if (P.active()) {
             rows.push({ label: T("Party Code"), value: P.code().slice(0, 3) + " " + P.code().slice(3), acc: "chevron", desc: T("Show the code to give your friends."), run: function () { P.show(); } });
             rows.push({ label: T("Playing"), value: P.title(), desc: T("Each screen plays it from its own playlists.") });
-            if (TV.talk && TV.talk.item()) rows.push({ label: T("Talk While You Watch"), icon: TV.supporter() ? "mic" : "lock", acc: "chevron", desc: T("Your phones carry the voices, never the TV."), run: function () { TV.talk.go(); } });
             if (P.canQueue()) rows.push({ label: T("Watch Next"), value: P.queueSize() ? String(P.queueSize()) : "", icon: "list", acc: "chevron", desc: T("The list for the evening: each title starts for everybody when the one before ends."), run: function () { P.queueMenu(); } });
             if (!P.playing()) rows.push({ label: T("Back to the Party"), icon: "play", acc: "chevron", desc: T("The title starts again here, at the same moment as the others."), run: function () { P.back(); } });
             P.members().forEach(function (n) { rows.push({ label: n, icon: "person", desc: T("In the party.") }); });

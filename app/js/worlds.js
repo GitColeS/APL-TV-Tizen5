@@ -44,7 +44,7 @@
     function find(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
     function still() { return !!TV.pref("reduceMotion") || TV.SMALL; }
     // they come with Supporter. The choice stays on the profile without it, and comes back with it: the plain look meanwhile
-    function fan() { return !!(TV.supporter && TV.supporter()); }
+    function fan() { return true; }
 
     /* ---------- its file ---------- */
     function bytes(b) { var s = global.atob(b), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }

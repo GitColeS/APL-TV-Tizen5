@@ -11,7 +11,7 @@
     var TV = global.TV, LOUD = 0.32, now = null;
 
     function can() { return !TV.PHONE && !!TV.data && TV.data.sources().some(function (s) { return (s.type === "jellyfin" || s.type === "plex") && !s.off; }); }
-    function on() { return TV.pref("themeMusic") && !!TV.supporter && TV.supporter() && can(); }
+    function on() { return TV.pref("themeMusic") && can(); }
     function fade(n, to, ms, then) {
         clearInterval(n.f);
         var a = n.a, from = a.volume, t0 = Date.now();

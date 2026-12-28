@@ -822,7 +822,6 @@
             TV.setPref("subDual", !dualOn());
             if (!dualOn() && ext && subsOn) { TV.player.subtitlesOff(true); subsOn = false; putSub2(""); }
         } });
-        if (mode === "vod" && TV.learn && TV.learn.can()) { var ln = TV.learn.item(), lr = ln.run; ln.run = function () { closePop(); lr(); }; items.push(ln); }          // (2.6)
         items.push({ label: T("Delay"), value: fmtDelay(), keep: true, run: function () { openPop("sync"); } });
         if (ext && ext.cues.length && ext.of && TV.subtools) items.push({ label: T("Automatic Timing"), lock: !TV.supporter(), sub: T("From the video's own lines"), run: function () {
             closePop();
@@ -832,7 +831,6 @@
         if (ext && ext.cues.length) items.push({ label: T("Sync to a Line"), sub: T("OK the moment you hear it"), keep: true, run: function () { openPop("line"); } });
         items.push({ label: T("Subtitle Style"), run: function () { closePop(); styleMenu(); } });
         // (2.5) js/phonesubs.js: right under Off, a phone's own subtitles
-        if (mode === "vod" && TV.phoneSubs && TV.room.can()) items.splice(1, 0, TV.phoneSubs.item(closePop));
         return items;
     }
     function audioItems() {
@@ -2525,15 +2523,12 @@
             items.push(TV.party.menuItem());
             var wnq = TV.party.queueItem ? TV.party.queueItem() : null;            // (2.5) Watch Next
             if (wnq) items.push(wnq);
-            var tk = TV.talk ? TV.talk.item() : null;                                // (2.5) Talk While You Watch
-            if (tk) items.push(tk);
             // (2.3) js/friends.js: reactions in a party, and friends invited to it
             if (TV.friends) items = items.concat(TV.friends.playerItems());
         }
         // (2.3) this movie or episode in a multiview tile, where it is now, beside channels (js/multiview.js)
         var mvt = vod && vod.item && !vod.noResume && TV.multiview && TV.multiview.titleItem ? TV.multiview.titleItem(vod.item, { ep: vod.ep || null, url: vod.urlNow || vod.url, start: TV.player.position() }, function () { finish(); }) : null;
         if (mvt) items.push(mvt);
-        if (TV.learn && TV.learn.can()) items.push(TV.learn.item());             // (2.6)
         items = items.concat(extraItems("vod"));
         items.push({ label: T("Stream Info"), icon: "info", run: function () { openPop("info"); } });
         if (vod && vod.prev) items.push({ label: T("Previous Episode") + "  ·  " + vod.prev.label, icon: "back10", run: function () { goEpisode(vod.prev); } });

@@ -300,7 +300,6 @@
     var st = null, last = null;                  // st: what is open now; last: where you were, for the next visit
     function open(kind) {
         if (st) return;
-        if (!TV.supporter()) { TV.becomeSupporter(T("The Video Store")); return; }
         var root = el("div", "vs");
         root.setAttribute("data-own-touch", "");
         root.innerHTML = "<div class='vs__stage' dir='ltr'></div><div class='vs__load'><div class='vs__neon' dir='ltr'><b>APL</b><i>VIDEO</i></div><p>" + esc(T("The store opens…")) + "</p></div>" +
@@ -734,6 +733,6 @@
     /* memory short (js/core.js TV.memoryLow): the store is the first thing to go */
     if (TV.onMemoryLow) TV.onMemoryLow(function (level) { if (!st || level < 15) return ""; close(); return "the video store"; });
 
-    TV.store3d = { can: can, open: open, close: close, isOpen: function () { return !!st; }, icon: function () { return TV.supporter() ? "film" : "lock"; }, shelves: shelves, part: part, scene: scene, has3d: has3d,
+    TV.store3d = { can: can, open: open, close: close, isOpen: function () { return !!st; }, icon: function () { return "film"; }, shelves: shelves, part: part, scene: scene, has3d: has3d,
                    state: function () { return st ? { held: st.held ? st.held.it.id : "", ready: st.root.classList.contains("is-open"), eng: st.eng } : null; } };
 })(window);

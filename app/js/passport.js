@@ -24,7 +24,7 @@
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data, W = TV.watchlog;
     var INKS = ["#8c1c2c", "#23305e", "#1f6b4f", "#7a4b12", "#5a2d79", "#0f6480"];
-    function supporter() { return !!(TV.supporter && TV.supporter()); }
+    function supporter() { return true; }
 
     /* ---------- countries: their name, their continent ---------- */
     var LANDS = { EU: "AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA XK", AS: "AE AF AM AZ BD BH BN BT CN GE HK ID IL IN IQ IR JO JP KG KH KP KR KW KZ LA LB LK MM MN MO MV MY NP OM PH PK PS QA SA SG SY TH TJ TL TM TR TW UZ VN YE", NA: "AW BB BS BZ CA CR CU CW DO GL GT HN HT JM MX NI PA PR SV TT US", SA: "AR BO BR CL CO EC FK GF GY PE PY SR UY VE", OC: "AU FJ NC NZ PG SB VU WS" };

@@ -266,11 +266,6 @@
     }
     // (2.4.3) "Find on YouTube": two lines under its magnifier in every language
     function findCard(it) { var c = recentCard(it), l = c.querySelector(".card__logo"); l.classList.remove("is-long"); l.classList.add("is-find"); return c; }
-    // (2.6) js/ask.js: a sentence rather than a title, and examples before anything is typed
-    function askRow(add, none) {
-        var a = !scope && TV.ask && TV.ask.row(query, none);
-        if (a) add(a.title, a.items, "ask", "ask");
-    }
     function run() {
         ranFor = query;
         resIn.innerHTML = ""; strips = [];
@@ -287,7 +282,6 @@
             // nothing typed yet: your last searches, then what is trending in your catalog (2.0)
             if (!query) {
                 add(T("Recent Searches"), recents.map(function (q) { return { id: "rq:" + q, name: q, logo: "" }; }), "recent", "recent");
-                askRow(add);
                 add(T("Trending Movies"), D.itemsIn("movies", "trend").slice(0, 20), "poster", "movies");
                 add(T("Trending Series"), D.itemsIn("series", "trend").slice(0, 20), "poster", "series");
                 if (!strips.length) resIn.innerHTML = "<div class='empty' style='top:110px'><div class='empty__text'>" + esc(T("Type at least two letters.")) + "</div></div>";
@@ -301,7 +295,6 @@
         if (first) rows = rows.filter(function (x) { return x[3] === first; }).concat(rows.filter(function (x) { return x[3] !== first; }));
         rows.forEach(function (x) { add(x[0], x[1], x[2], x[3]); });
         var none = !strips.length;
-        askRow(add, none);
         // (3.0) podcasts with these words in their name: yours and the ones we know, nothing is asked anywhere
         var pods = !scope && TV.podcasts && TV.pref("podcastsTab") !== false && query.trim().length > 2 ? TV.podcasts.known(query).slice(0, 12) : [];
         add(T("Podcasts"), pods, "podcast", "podcast");

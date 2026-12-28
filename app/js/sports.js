@@ -4578,7 +4578,6 @@
             if (TV.pref("sportsNoBehind")) behindStop(); else { behind.off = false; behindCheck(300); }
         }));
         items.push({ label: T("Countries First"), sub: ccLine(), icon: "globe", focus: at === "c", run: function () { ccMenu(""); } });          // (2.5.2, #185)
-        if (TV.league && TV.league.shown()) items.unshift({ label: TV.league.NAME, sub: T("Predict the scores with your friends"), icon: "friends", focus: at === "l", run: function () { TV.league.open(); } });       // (2.5)
         // (2.4, #141) the Konferenz cards and the button of its matches
         items.push(sw(T("Offer the Konferenz"), confOn(), "k", function () { TV.setPref("sportsConf", !confOn()); if (visible) drawRows(); }));
         items.push(sw(T("Hide Scores"), !!TV.pref("spoilerFree"), "h", function () {

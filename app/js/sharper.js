@@ -45,7 +45,7 @@
         return { key: k, live: live, src: src, srcName: (D.sources().filter(function (s) { return s.id === src; })[0] || {}).name || "", name: x && (x.raw || x.name || x.title) || "" };
     }
     function wanted(n) {
-        if (!TV.supporter() || !n) return false;
+        if (!n) return false;
         var c = cfg();
         return !!(c.ch[n.key] !== undefined ? c.ch[n.key] : c.src[n.src] !== undefined ? c.src[n.src] : c.all);
     }
@@ -389,21 +389,20 @@
         return out;
     }
     function menu() {
-        if (!TV.supporter()) { TV.becomeSupporter(T("Sharper Picture")); return; }
         TV.menu(T("Sharper Picture"), lines);
     }
     // a line of the player's Picture Size (js/osd.js)
     function item(close) {
-        var n = now(), sup = TV.supporter(), on = wanted(n);
-        return { label: T("Sharper Picture"), sub: !sup ? T("Comes with Supporter") : on ? say() || T("On") : T("For SD and soft HD, with a line to compare before and after"), check: sup && on, run: function () { if (close) close(); menu(); } };
+        var n = now(), on = wanted(n);
+        return { label: T("Sharper Picture"), sub: on ? say() || T("On") : T("For SD and soft HD, with a line to compare before and after"), check: on, run: function () { if (close) close(); menu(); } };
     }
     // Settings > Playback (js/settings.js)
     function row(redraw) {
-        var sup = TV.supporter(), c = cfg();
+        var c = cfg();
         function any(o) { return Object.keys(o).some(function (k) { return o[k]; }); }
-        return { label: T("Sharper Picture"), icon: sup ? "quality" : "lock", value: !sup ? T("Supporter") : c.all ? T("On") : any(c.src) || any(c.ch) ? T("On for Some") : T("Off"),
+        return { label: T("Sharper Picture"), icon: "quality", value: c.all ? T("On") : any(c.src) || any(c.ch) ? T("On for Some") : T("Off"),
             desc: T("SD and soft HD pictures made sharper by this computer's graphics chip, as big as your screen shows them. Pictures of 1080 lines or more, HDR and protected ones stay as they are. It stops by itself on battery and when the computer can't keep up. In the player: Picture Size, with a line to compare before and after."),
-            run: function () { if (!sup) { TV.becomeSupporter(T("Sharper Picture"), redraw); return; } set(function (c) { c.all = c.all ? 0 : 1; if (!c.all) { c.src = {}; c.ch = {}; } }); redraw(); } };
+            run: function () { set(function (c) { c.all = c.all ? 0 : 1; if (!c.all) { c.src = {}; c.ch = {}; } }); redraw(); } };
     }
 
     TV.sharper = { item: item, row: row, menu: menu, compare: compare, look: look, canvas: function () { return E && E.cv; }, tune: TUNE,

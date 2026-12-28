@@ -152,6 +152,6 @@
 
     TV.subtools = { neat: neat, align: align, begin: begin, stop: stop, heard: heard, busy: function () { return !!job; },
                     // by itself, when subtitles made for another copy come (js/osd.js useCues)
-                    auto: function () { if (TV.supporter && TV.supporter() && TV.pref("subSync") !== false) begin(false); } };
+                    auto: function () { if (TV.pref("subSync") !== false) begin(false); } };
     if (typeof module !== "undefined" && module.exports) module.exports = TV.subtools;
 })(typeof window !== "undefined" ? window : global);

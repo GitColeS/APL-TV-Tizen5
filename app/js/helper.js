@@ -933,12 +933,18 @@
     }, 400);
 
     /* Development builds (js/dev.local.js sets TV.DEV): the app's log goes to the service, which shows it to the PC */
-    var sent = 0, wasDiagnosing = false;
+    var sent = 0, wasDiagnosing = false, storageAt = 0;
     setInterval(function () {
         var diagnosing = TV.TIZEN && !!TV.pref("t5debug");
         var changed = diagnosing !== wasDiagnosing;
         wasDiagnosing = diagnosing;
         if (!TV.DEV && !diagnosing && !changed) return;
+        if (diagnosing && (changed || Date.now() - storageAt >= 60000) && global.navigator.storage && global.navigator.storage.estimate) {
+            storageAt = Date.now();
+            global.navigator.storage.estimate().then(function (e) {
+                TV.log("storage: " + Math.round(e.usage / 1048576) + " MB used of " + Math.round(e.quota / 1048576) + " MB allowed");
+            }).catch(function () {});
+        }
         // counted over the app's life: the list keeps its last 300 lines, its length stops moving
         var fresh = (TV.logTotal || 0) - sent, lines = fresh > 0 ? TV.logs.slice(-Math.min(fresh, TV.logs.length)) : [];
         sent = TV.logTotal || 0;

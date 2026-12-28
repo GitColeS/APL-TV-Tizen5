@@ -27,7 +27,7 @@
     "use strict";
     var TV = global.TV, T = TV.t, D = TV.data, el = TV.el, esc = TV.esc;
     var LONG = 105, BREAK_MIN = 5, MAX_TICKETS = 200;
-    function fan() { return !!(TV.supporter && TV.supporter()); }
+    function fan() { return true; }
     function plain() { return !!(TV.SMALL || TV.pref("reduceMotion")); }
     function film() { return TV.osd.film; }
     function rtl() { return !!TV.RTL; }

@@ -17,7 +17,7 @@
     function count(n) { return n === 1 ? T("1 title") : T("{n} titles", { n: n }); }
     function isKid() { return !!(TV.profiles && TV.profiles.isKid()); }
     // making and changing are Supporter's; true: go on
-    function mayMake(after) { if (TV.supporter()) return true; TV.becomeSupporter(T("Your own TV channels"), after); return false; }
+    function mayMake() { return true; }
     function roomLeft() { if (O.mine().length < O.MAX) return true; TV.toast(T("You can have up to {n} channels.", { n: O.MAX }), true); return false; }
     function isVod(x) { return !!x && (x.kind === "movie" || x.kind === "series") && !D.isHidden(x); }
     // a title once, whatever its versions
@@ -281,7 +281,6 @@
     }
     function watch() {
         var d = cur.d, l = O.channels(), ch = l.filter(function (c) { return c.own.id === d.id; })[0];
-        if (!ch && !TV.supporter()) { mayMake(function () { if (cur) draw(true); }); return; }
         if (!ch) { TV.toast(T("Nothing in your playlists fits this channel."), true); return; }
         TV.person.close(); cur = null;
         TV.live.play(ch, l);
@@ -469,7 +468,7 @@
     /* ---------- a title into a channel (js/ui.js titleMenu, js/detail.js) ---------- */
     function addItem(x, after) {
         if (!x || (x.kind !== "movie" && x.kind !== "series") || isKid()) return null;
-        return { label: T("Add to a Channel"), icon: TV.supporter() ? "tv" : "lock", run: function () { addMenu(x, after); } };
+        return { label: T("Add to a Channel"), icon: "tv", run: function () { addMenu(x, after); } };
     }
     function addMenu(x, after) {
         if (!mayMake(after)) return;

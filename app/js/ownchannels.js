@@ -71,7 +71,7 @@
     function autos() {
         var cat = D.catalog();
         if (!cat) return [];
-        var today = dayKey(Date.now()), F = TV.ownFind, look = !!F && (TV.supporter() || !!autos.wanted);
+        var today = dayKey(Date.now()), F = TV.ownFind, look = !!F;
         if (autoMemo && autoMemo.m === cat && autoMemo.k === kids() && autoMemo.d === today && autoMemo.look === look) return autoMemo.list;
         var st = state(), out = [], a = st.a || {};
         function add(id, name, rule) { var o = a[id] || {}; rule.id = "a:" + id; rule.name = o.name || name; rule.auto = true; rule.off = !!o.off; if (o.no) rule.no = o.no; out.push(rule); }
@@ -524,18 +524,11 @@
         return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
     function chanOf(def, i) { return { id: "own:" + def.id, name: def.name, num: i + 1, logo: logo(def.name, def.id), q: "", cat: "own", src: "own", own: def, kind: "live" }; }
-    function shown(all) {
-        // a Supporter: all of them; not one: the one of the day, to try
-        if (TV.supporter()) return all;
-        var open = all.filter(function (d) { return !d.off && !d.fresh; });
-        if (!open.length) return [];
-        return [open[dayNum(dayStart(Date.now())) % open.length]];
-    }
     function channels() {
         if (chans && chansDay === dayKey(Date.now())) return chans;
         chansDay = dayKey(Date.now());          // (3.1) a season begins and ends by itself on a screen left on
         var all = mine().concat(autos()).filter(function (d) { return !d.off; });
-        var list = shown(all).map(function (d, i) { return chanOf(d, i); });
+        var list = all.map(function (d, i) { return chanOf(d, i); });
         // never an empty channel: one whose day has nothing is not in the group
         chans = list.filter(function (c) { return listOf(c).length > 0; });
         chans.forEach(function (c, i) { c.num = i + 1; });
@@ -543,7 +536,7 @@
     }
     function offList() { return mine().concat(autos()).filter(function (d) { return d.off; }); }
     function show() { return !TV.pref("ownHide") && channels().length > 0; }
-    function trying() { return !TV.supporter(); }
+    function trying() { return false; }
     /* (#206) one of them kept in your Favorites: found by its number, while it is shown */
     function byId(id) { if (!show()) return null; var l = channels(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
 
