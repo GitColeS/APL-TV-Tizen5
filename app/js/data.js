@@ -898,6 +898,9 @@
        newest titles of every category are in, and the rest arrives in the background. */
     function loadSource(src, progress, early, liveOnly) {
         if (behind[src.id]) return behind[src.id];
+        if (diskMoves[src.id]) return diskMoves[src.id].then(function () { return loadSource(src, progress, early, liveOnly); });
+        if (usesDisk("catm:" + src.id) && !(cats[src.id] && cats[src.id].diskReady) && !liveOnly)
+            return Promise.reject(new Error(T("Catalog storage is unavailable.")));
         busyNow(1);
         var p;
         try { p = loadSource0(src, progress, early, liveOnly); } catch (e) { busyNow(-1); throw e; }
@@ -953,7 +956,7 @@
         return hasVod(c) && (c.v || 1) >= CATALOG_V && count(c) >= (c.unfinished ? 2000 : 20000) && here(c.movies) && here(c.series);
     }
     function loadFull(src, progress, liveOnly, upd) {
-        return (src.type === "xtream" ? loadXtream(src, progress, liveOnly) : src.type === "stalker" ? loadStalker(src, progress, null, liveOnly && hasVod(cats[src.id]), upd ? cats[src.id] : null, cats[src.id]) : isMedia(src) ? loadMedia(src, progress) : loadM3U(src, progress)).then(function (c) { return took(src, c); }, function (e) {
+        return (src.type === "xtream" ? loadXtream(src, progress, liveOnly) : src.type === "stalker" ? loadStalker(src, progress, null, liveOnly && (hasVod(cats[src.id]) || usesDisk("catm:" + src.id)), upd ? cats[src.id] : null, cats[src.id]) : isMedia(src) ? loadMedia(src, progress) : loadM3U(src, progress)).then(function (c) { return took(src, c); }, function (e) {
             if (TV.whyFailed) TV.whyFailed(e, src);          // (2.3) what is wrong and what to do (js/whyfailed.js)
             updateSource(src.id, { error: e.message });
             throw e;
@@ -1022,6 +1025,7 @@
             delete c.grown;
             var kept = vodKept || (same.movies || same.series || gr.movies || gr.series ? { movies: !!(same.movies || gr.movies), series: !!(same.series || gr.series) } : false);
             if ((same.movies || same.series) && kept !== true) TV.log(src.name + ": " + [same.movies ? "the same " + c.movies.items.length + " movies" : "", same.series ? "the same " + c.series.items.length + " series" : ""].filter(Boolean).join(" and ") + " as before: kept as they were");
+            if (usesDisk("catm:" + src.id)) c.diskReady = !!(prev && prev.diskReady);
             cats[src.id] = c;
             updateSource(src.id, { error: "", at: c.at, counts: { live: c.live.chans.length, movies: nOf(c.movies), series: nOf(c.series) }, account: c.account || null });
             // (2.4.2) a part the helper keeps whole: made to fit first, only what stays in memory saved here
@@ -1206,8 +1210,94 @@
        at once, then read back at once, was a second copy of a big catalog in memory at each save and each start (a
        million titles: some 250 MB more; crash reports #152 to #307, Samsung TVs closed 1 to 5 minutes after start) */
     var CHUNK = 20000;
-    function dropVod(key) { return Promise.all([TV.idb.del(key), TV.idb.drop(key + "/")]); }
+    function diskFlag(id) { return "stalkerDisk:" + id; }
+    function usesDisk(key) { return TV.TIZEN && /^cat[ms]:/.test(key) && !!TV.load(diskFlag(key.slice(5)), false); }
+    var diskWrites = {}, diskMoves = {};
+    function diskCall(key, op, id, part, value, copy) {
+        return TV.helper.stalkerDisk({ key: key, op: op, id: id, part: part, value: value, copy: copy });
+    }
+    function vodGet(key, part, header) {
+        return usesDisk(key) ? diskCall(key, "read", header && header.diskGeneration, part) :
+            TV.idb.get(part === undefined ? key : key + "/" + part);
+    }
+    function diskWrite(key, fn) {
+        var p = (diskWrites[key] || Promise.resolve()).then(fn, fn);
+        diskWrites[key] = p;
+        function done() { if (diskWrites[key] === p) delete diskWrites[key]; }
+        p.then(done, done);
+        return p;
+    }
+    function dropBrowserVod(key) { return Promise.all([TV.idb.del(key), TV.idb.drop(key + "/")]); }
+    function moveStalkerToDisk(srcId) {
+        var source = sourceOf({ src: srcId }), c = cats[srcId], keys = ["catm:" + srcId, "cats:" + srcId];
+        if (!TV.TIZEN || !source || source.type !== "stalker" || !c || c.vodSaved || !TV.helper || !TV.helper.stalkerDisk)
+            return Promise.reject(new Error(T("Catalog storage is unavailable.")));
+        if (usesDisk(keys[0])) return Promise.resolve();
+        if (diskMoves[srcId]) return diskMoves[srcId];
+        if (busyN || saving[srcId] || behind[srcId]) return Promise.reject(new Error(T("Wait for the playlist to finish loading.")));
+        var p = sequence(keys, function (key) {
+            return vodGet(key).then(function (h) {
+                if (!h || (h.capped && h.capped.helper)) throw new Error(T("Catalog storage is unavailable."));
+                return diskWrite(key, function () {
+                    return diskCall(key, "begin").then(function (draft) {
+                        var count = 0, part = 0;
+                        function next() {
+                            if (h.packed !== 3 || part >= h.parts) {
+                                if (h.packed === 3 && count !== h.n) throw new Error(T("Catalog storage is unavailable."));
+                                return diskCall(key, "commit", draft.id, undefined, h).then(function () {
+                                    return diskCall(key, "read").then(function (copy) {
+                                        if (!copy || copy.diskGeneration !== draft.id || (h.packed === 3 && copy.n !== count))
+                                            throw new Error(T("Catalog storage is unavailable."));
+                                    });
+                                });
+                            }
+                            var i = part++;
+                            return TV.idb.get(key + "/" + i).then(function (rows) {
+                                if (!Array.isArray(rows)) throw new Error(T("Catalog storage is unavailable."));
+                                count += rows.length;
+                                return diskCall(key, "put", draft.id, i, rows);
+                            }).then(next);
+                        }
+                        return next();
+                    });
+                });
+            });
+        }).then(function () {
+            if (!stillThere(srcId)) throw new Error(T("Catalog storage is unavailable."));
+            if (!TV.save(diskFlag(srcId), true)) {
+                TV.save(diskFlag(srcId), false);
+                throw new Error(T("Catalog storage is unavailable."));
+            }
+            return Promise.all(keys.map(dropBrowserVod)).then(function () {
+                c.diskReady = true;
+                TV.log("stalker: saved movies and series moved to TV files; no provider requests");
+            });
+        });
+        diskMoves[srcId] = p;
+        function done() { delete diskMoves[srcId]; }
+        p.then(done, done);
+        return p;
+    }
+    function dropVod(key) {
+        return usesDisk(key) ? diskWrite(key, function () { return diskCall(key, "drop"); }) : dropBrowserVod(key);
+    }
+    function saveDiskVod(key, part, kind, srcId) {
+        return diskWrite(key, function () {
+            return diskCall(key, "begin").then(function (draft) {
+                var list = part.items, pk = packer(part, kind, srcId), i = 0, n = Math.ceil(list.length / CHUNK);
+                function next() {
+                    if (i >= n) return diskCall(key, "commit", draft.id, undefined,
+                        { packed: 3, cats: part.cats, dirs: pk.dirs, n: list.length, parts: n, cc: pk.cc });
+                    var k = i++;
+                    return diskCall(key, "put", draft.id, k, list.slice(k * CHUNK, (k + 1) * CHUNK).map(pk.row)).then(next);
+                }
+                return next();
+            });
+        }).then(function () { return true; }, function (e) { TV.log("stalker catalog files: " + e.message); return false; });
+    }
     function saveVod(key, part, kind, srcId) {
+        if (diskMoves[srcId]) return diskMoves[srcId].then(function () { return saveVod(key, part, kind, srcId); }, function () { return false; });
+        if (usesDisk(key)) return saveDiskVod(key, part, kind, srcId);
         var list = part.items, pk = packer(part, kind, srcId), n = Math.ceil(list.length / CHUNK), i = 0;
         function next(ok) {
             if (ok === false) return dropVod(key).then(function () { return false; });
@@ -1223,7 +1313,13 @@
        already are left out. Its categories keep their places, new ones after them. Promise of { n, cats, added }, or null
        when there is no such copy (or no room): the copy stays as it was. */
     function appendVod(key, kind, srcId, items, cats0) {
-        return TV.idb.get(key).then(function (h) {
+        if (diskMoves[srcId]) return diskMoves[srcId].then(function () { return appendVod(key, kind, srcId, items, cats0); }, function () { return null; });
+        if (usesDisk(key)) return diskWrite(key, function () { return appendVodPart(key, kind, srcId, items, cats0); });
+        return appendVodPart(key, kind, srcId, items, cats0);
+    }
+    function appendVodPart(key, kind, srcId, items, cats0) {
+        var disk = usesDisk(key);
+        return vodGet(key).then(function (h) {
             if (!h || h.packed !== 3 || h.capped || !h.cc) return null;
             var cut = srcId.length + 1, mine = {}, left = items.length;
             items.forEach(function (x) { mine[String(x.id).slice(cut)] = 1; });
@@ -1235,23 +1331,28 @@
                 cs.forEach(function (c) { have[c.id] = 1; });
                 (cats0 || []).forEach(function (c) { if (!have[c.id]) { have[c.id] = 1; cs.push(c); } });
                 var pk = packer({ cats: cs }, kind, srcId, h.dirs);
-                return (function next() {
+                return (disk ? diskCall(key, "begin", undefined, undefined, undefined, true) : Promise.resolve(null)).then(function (draft) {
+                    return (function next() {
                     if (i >= add.length) {
                         cc = pk.cc.slice();
                         h.cats.forEach(function (c, j) { cc[j] += h.cc[j] || 0; });
                         cc[cc.length - 1] += h.cc[h.cats.length] || 0;
-                        return TV.idb.set(key, { packed: 3, cats: cs, dirs: pk.dirs, n: h.n + add.length, parts: parts, cc: cc })
+                        var head = { packed: 3, cats: cs, dirs: pk.dirs, n: h.n + add.length, parts: parts, cc: cc };
+                        return (disk ? diskCall(key, "commit", draft.id, undefined, head) : TV.idb.set(key, head))
                             .then(function (r) { return r === false ? null : { n: h.n + add.length, cats: cs, added: add }; });
                     }
                     var rows = add.slice(i, i + CHUNK).map(pk.row);
                     i += CHUNK;
-                    return TV.idb.set(key + "/" + parts++, rows).then(function (r) { return r === false ? null : next(); });
-                })();
+                    var part = parts++;
+                    return (disk ? diskCall(key, "put", draft.id, part, rows) : TV.idb.set(key + "/" + part, rows))
+                        .then(function (r) { return r === false ? null : next(); });
+                    })();
+                });
             });
         }).catch(function (e) { TV.log("saved copy of " + kind + ": " + (e && e.message)); return null; });
     }
     function readVodPart(key, kind, id) {
-        return TV.idb.get(key).then(function (h) {
+        return vodGet(key).then(function (h) {
             if (!h) return null;
             if (h.packed !== 3) { if (h.packed) resaveSoon[key] = kind; return unpackLater(h, kind, id).then(function (p) { return p && capItems(id, kind, p, key); }); }
             if (h.cc && !h.capped && smallSrc(id) && h.n > partQuota(id, kind, h.n)) return capRead(key, kind, id, h);
@@ -1263,7 +1364,7 @@
                     if (h.capped && h.capped.helper) { capOn = true; return { cats: h.cats, items: list, capped: { n: h.capped.n, helper: h.capped.helper, total: h.capped.total || {}, key: key } }; }
                     return { cats: h.cats, items: list };
                 }
-                return TV.idb.get(key + "/" + k++).then(function (rows) { return rows ? rowsLater(rows, fn, list).then(next) : null; });     // a part missing: loaded again
+                return vodGet(key, k++, h).then(function (rows) { return rows ? rowsLater(rows, fn, list).then(next) : null; });     // a part missing: loaded again
             })();
         });
     }
@@ -1410,7 +1511,7 @@
         return (function next() {
             if (k >= h.parts) return true;
             var i0 = k * CHUNK;
-            return TV.idb.get(key + "/" + k++).then(function (rows) {
+            return vodGet(key, k++, h).then(function (rows) {
                 if (!rows) return false;
                 return new Promise(function (done) {
                     var i = 0;
@@ -1456,7 +1557,7 @@
         moreBusy[k] = true;
         var have = {}, key = part.capped.key, out = [], t0 = Date.now(), lim = Math.max(5000, Math.floor(capBudget() / 5)), hp = part.capped.helper;
         kept.forEach(function (x) { have[x.id] = 1; });
-        (hp ? helperRows(srcId, kind, hp, { op: "cat", cat: catId.slice(String(srcId).length + 1), max: lim + kept.length }, function (x) { if (!have[x.id] && out.length < lim) out.push(x); }) : TV.idb.get(key).then(function (h) {
+        (hp ? helperRows(srcId, kind, hp, { op: "cat", cat: catId.slice(String(srcId).length + 1), max: lim + kept.length }, function (x) { if (!have[x.id] && out.length < lim) out.push(x); }) : vodGet(key).then(function (h) {
             if (!h || h.packed !== 3) return null;
             var ci = -1, cp = rowAt(kind, "cat"), fn = unrow(h, kind, srcId);
             h.cats.forEach(function (ct, i) { if (ct.id === catId) ci = i; });
@@ -1715,7 +1816,7 @@
         }
         // Room first: the previous copy goes before the new one is written
         function fitted(k) { return c[k] && c[k].capped && !c[k].capped.helper; }
-        return Promise.all([keep.movies || fitted("movies") ? null : dropVod("catm:" + id), keep.series || fitted("series") ? null : dropVod("cats:" + id)]).then(function () {
+        return Promise.all([keep.movies || fitted("movies") || usesDisk("catm:" + id) ? null : dropVod("catm:" + id), keep.series || fitted("series") || usesDisk("cats:" + id) ? null : dropVod("cats:" + id)]).then(function () {
             return part("movies", "catm:" + id);
         }).then(function () { return part("series", "cats:" + id); }).then(saveHead);
         function saveHead() {
@@ -1745,7 +1846,7 @@
             Object.keys(listed ? ids : by).forEach(function (id) {
                 if (saving[id]) return;
                 if (!by[id]) { if (!cats[id]) gone.push(id); }
-                else if (full && by[id].off) off.push(id);
+                else if (full && by[id].off && !usesDisk("catm:" + id)) off.push(id);
             });
             if (!gone.length && !off.length) return 0;
             return Promise.all(gone.concat(off).map(function (id) {
@@ -1765,7 +1866,10 @@
        screen for minutes. The screen now comes once they are read, or after 6 s at the latest, and they follow. */
     function readHead(id) {
         return TV.idb.get("cat:" + id).then(function (c) {
-            if (!c || !c.live) return null;
+            if (!c || !c.live) {
+                if (!usesDisk("catm:" + id)) return null;
+                return { id: id, type: "stalker", v: CATALOG_V, live: { chans: [], cats: [] }, vodSaved: true };
+            }
             if (!c.parts) return c;                         // an older shape: all in one
             c.live = unpack(c.live, "live", id);
             c.movies = null; c.series = null; c.vodSaved = true;
@@ -1776,14 +1880,17 @@
     function readVod(id, c) {
         return readVodPart("catm:" + id, "movies", id).then(function (movies) {
             c.movies = movies;
-            if (c.type === "free" && TV.freeFilms) movies = TV.freeFilms.trim(c).movies;      // a store's package: its own films only
+            if (c.type === "free" && TV.freeFilms) c.movies = TV.freeFilms.trim(c).movies;      // a store's package: its own films only
             return readVodPart("cats:" + id, "series", id);
         }).then(function (series) {
             c.series = series;
+            if (usesDisk("catm:" + id)) c.diskReady = !!(c.movies && series);
             delete c.vodSaved;
             // a refresh of its channels came in the meantime (it kept the empty lists of the moment): these go with it
             var now = cats[id];
-            if (now && now !== c && !hasVod(now) && (movies || series)) { now.movies = movies || now.movies; now.series = series || now.series; }
+            if (now && now !== c && !hasVod(now) && (c.movies || series)) {
+                now.movies = c.movies || now.movies; now.series = series || now.series; now.diskReady = c.diskReady;
+            }
             return c;
         });
     }
@@ -1861,7 +1968,7 @@
             var inTime = false;
             function gotVod() {
                 // the ones whose movies or series were not saved (or not read): loaded again in the background
-                var partial = list.filter(function (s) { return !s.off && cats[s.id] && (gaps[s.id] || !cats[s.id].movies || !cats[s.id].series); });
+                var partial = list.filter(function (s) { return !s.off && !usesDisk("catm:" + s.id) && cats[s.id] && (gaps[s.id] || !cats[s.id].movies || !cats[s.id].series); });
                 list.forEach(function (s) { if (cats[s.id]) emptyVod(cats[s.id]); });
                 /* (2.2.1) not right after APL TV stopped within minutes of its start: with the TV's storage full (nothing
                    saved), every start loaded all of it again and closed again 1 to 5 min later (crash report #181: 7
@@ -1909,7 +2016,7 @@
         staleWait = true;
         var heavy = old.some(function (s) { return medium(cats[s.id]); }), mark = TV.load("bigRefresh", null);
         if (mark && Date.now() - mark.at < bigWait(mark)) TV.log("the last full refresh of a big playlist closed APL TV" + (mark.n > 1 ? " (" + mark.n + " times in a row)" : "") + ": its channels only, its movies and series again after " + new Date(mark.at + bigWait(mark)).toISOString().slice(0, 16).replace("T", " ") + " UTC");
-        whenQuiet(function () { staleWait = false; refresh(old, function () {}, function (s) { return s.type === "stalker" ? !stalkerFull(s) : TV.SMALL || (big(cats[s.id]) && !fullDue(s)); }); }, heavy);
+        whenQuiet(function () { staleWait = false; refresh(old, function () {}, function (s) { return s.type === "stalker" ? (usesDisk("catm:" + s.id) && !cats[s.id].diskReady) || !stalkerFull(s) : TV.SMALL || (big(cats[s.id]) && !fullDue(s)); }); }, heavy);
     }
     setInterval(function () {
         if (!merged || busyN > 0) return;
@@ -1917,6 +2024,7 @@
     }, 10 * 60000);
     /* (#179) What a playlist brings. Taken off: gone at once, here and from the saved copy; put back: read again (true) */
     function setSkip(id, skip) {
+        if (diskMoves[id]) return diskMoves[id].then(function () { return setSkip(id, skip); });
         var s = sources().filter(function (x) { return x.id === id; })[0], c = cats[id], was = s && s.skip || {}, more = false, keep = {}, any = false;
         if (!s) return Promise.resolve(false);
         ["live", "movies", "series"].forEach(function (k) {
@@ -4241,7 +4349,7 @@
         accountEnded: accountEnded, sources: sources, ownInfo: ownInfo, foreign: foreign, addSource: addSource, changeFile: changeFile, removeSource: removeSource, updateSource: updateSource, normServer: normServer, xtreamFromUrl: xtreamFromUrl,
         servers: servers, serverInUse: baseOf, useServer: useServer, urlAgain: urlAgain,
         forProfile: forProfile, profileSrcs: profileSrcsHere, setProfileSrcs: setProfileSrcs,          // (2.4, #119)
-        setSkip: setSkip, loadSource: loadSource, busy: function () { return busyN > 0; }, onBusy: function (fn) { busyFns.push(fn); }, finished: finished, start: start, refresh: refresh, prefold: prefold, nextChars: nextChars, perfFlush: perfFlush, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, readSaved: readSaved, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
+        setSkip: setSkip, moveStalkerToDisk: moveStalkerToDisk, stalkerOnDisk: function (id) { return usesDisk("catm:" + id); }, loadSource: loadSource, busy: function () { return busyN > 0; }, onBusy: function (fn) { busyFns.push(fn); }, finished: finished, start: start, refresh: refresh, prefold: prefold, nextChars: nextChars, perfFlush: perfFlush, big: function () { return Object.keys(cats).some(function (k) { return big(cats[k]); }); }, loadingOf: function (id) { return loading[id] || null; }, catalogOf: function (id) { return cats[id] || null; }, readSaved: readSaved, onChange: onChange, rebuild: rebuild, xAuth: xAuth, regroup: function () { groupCache = {}; },
         stillComing: function (id) { return !!behind[id]; },
         catalog: function () { return merged; },
         channelsIn: channelsIn, variantsOf: variantsOf, channelsNamed: channelsNamed, channel: channel, streamUrl: streamUrl, liveFormatOf: liveFormatOf, setLiveFormatAuto: setLiveFormatAuto, catOf: catOf, sourceOf: sourceOf,

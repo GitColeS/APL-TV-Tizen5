@@ -877,6 +877,12 @@
         close: function () { return call("/session/close", { timeout: 5000 }).catch(function () {}); },
         phoneItem: phoneItem,                                  // (2.5.9) the same checks for what comes through our site (samsung/js/nohelper.js)
         shelf: function (data) { return call("/shelf", { method: "POST", timeout: 8000, body: JSON.stringify(data) }).catch(function () {}); },
+        stalkerDisk: function (b) {
+            return call("/stalker/catalog", { method: "POST", timeout: 60000, body: JSON.stringify(b) }).then(function (r) {
+                if (r.status !== 200) throw new Error("catalog storage HTTP " + r.status);
+                return json(r);
+            });
+        },
         sendLog: function (lines, dev, diagnostics) { return call("/log", { method: "POST", timeout: 8000, body: JSON.stringify({ lines: lines, dev: !!dev, diagnostics: !!diagnostics }) }).catch(function () {}); }
     };
 

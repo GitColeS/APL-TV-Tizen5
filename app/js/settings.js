@@ -2011,6 +2011,17 @@
                 TV.menu(T("Guide Time Shift"), list);
             } });
         rows.push({ label: fmtCount(s), desc: s.error || "" });
+        if (TV.TIZEN && s.type === "stalker" && !s.off) {
+            if (D.stalkerOnDisk(id)) rows.push({ label: T("Catalog Storage"), value: T("TV Files") });
+            else if (D.catalogOf(id)) rows.push({ label: T("Move Saved Catalog to TV Storage"), icon: "download",
+                desc: T("Copies saved movies and series without downloading them again."),
+                run: function () {
+                    busyToast(T("Moving saved catalog…"));
+                    D.moveStalkerToDisk(id).then(function () {
+                        TV.toast(T("Catalog saved in TV storage.")); redraw();
+                    }, function (e) { TV.toast(e.message, true); });
+                } });
+        }
         if (s.type === "folder") rows = rows.concat(TV.folders.rows(s, { again: function () { loadWithProgress(D.sources().filter(function (x) { return x.id === id; })[0], function () { replaceTop(sourcePage(id)); }); } }));          // (3.1)
         if (!s.file) rows.push({ label: T("Refresh Now"), icon: "refresh",
             desc: TV.pref("tvGuide") && (s.type === "xtream" || s.type === "m3u" || s.type === "stalker") ? T("This playlist's channels, movies and series. The programs have their own update: Settings, TV Guide.") : undefined, run: function () {

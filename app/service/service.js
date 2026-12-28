@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.4") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.5") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.8.4";
+var PORT = 8765, VERSION = "3.8.5";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -6651,6 +6651,109 @@ function radioScript(o) {
     show();
 }
 
+/* Packed Stalker VOD parts on disk. Only the app on this TV can access them. */
+function stalkerDisk(b, res) {
+    var fs = require("fs"), root = guideDir();
+    if (!root || !b || !/^cat[ms]:[a-zA-Z0-9_-]{1,64}$/.test(b.key || "")) return send(res, 400, { error: "catalog storage unavailable" });
+    var base = root + "/stalker-" + b.key.replace(":", "-"), pointer = base + "/current";
+    function jsonFile(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
+    function current() {
+        try { return fs.readFileSync(pointer, "utf8"); } catch (e) { if (e.code === "ENOENT") return ""; throw e; }
+    }
+    function valid(id) { return typeof id === "string" && /^[a-f0-9]{24}$/.test(id); }
+    function clear(id) {
+        if (!valid(id)) return;
+        var dir = base + "/" + id;
+        try {
+            fs.readdirSync(dir).forEach(function (f) { if (/^(?:head|\d+)\.json$/.test(f)) fs.unlinkSync(dir + "/" + f); });
+            fs.rmdirSync(dir);
+        } catch (e) { if (e.code !== "ENOENT") throw e; }
+    }
+    function flush(path) {
+        var fd = fs.openSync(path, "r");
+        try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    }
+    function write(file, value) {
+        var data = JSON.stringify(value);
+        fs.writeFileSync(file, data);
+        flush(file);
+        if (fs.readFileSync(file, "utf8") !== data) throw new Error("catalog verification failed");
+    }
+    try {
+        var old = current(), id = b.id, dir, part;
+        if (b.op === "read") {
+            if (!valid(old)) return send(res, 200, "null");
+            var snapshot = b.part !== undefined && valid(b.id) ? b.id : old;
+            if (b.part !== undefined && !(Number.isInteger(b.part) && b.part >= 0 && b.part < 10000)) throw new Error("invalid part");
+            var file = base + "/" + snapshot + "/" + (b.part === undefined ? "head" : b.part) + ".json";
+            if (b.part !== undefined) return send(res, 200, fs.readFileSync(file));
+            var head = jsonFile(file);
+            head.diskGeneration = snapshot;
+            return send(res, 200, head);
+        }
+        if (b.op === "begin") {
+            try { fs.mkdirSync(base); } catch (e) { if (e.code !== "EEXIST") throw e; }
+            // Discard abandoned staging directories while leaving the committed snapshot alone.
+            fs.readdirSync(base).forEach(function (stale) {
+                if (valid(stale) && stale !== old && Date.now() - +fs.statSync(base + "/" + stale).mtime > 600000) clear(stale);
+            });
+            id = crypto.randomBytes(12).toString("hex");
+            dir = base + "/" + id;
+            fs.mkdirSync(dir);
+            if (b.copy && valid(old)) {
+                var from = base + "/" + old, head = jsonFile(from + "/head.json");
+                for (part = 0; part < (head.parts || 0); part++) {
+                    var name = "/" + part + ".json";
+                    try { fs.linkSync(from + name, dir + name); } catch (e) {
+                        fs.writeFileSync(dir + name, fs.readFileSync(from + name));
+                        flush(dir + name);
+                    }
+                }
+            }
+            return send(res, 200, { id: id });
+        }
+        if (b.op === "drop") {
+            if (old) {
+                fs.unlinkSync(pointer);
+                fs.readdirSync(base).forEach(clear);
+            }
+            return send(res, 200, { ok: 1 });
+        }
+        if (!valid(id) || id === old) throw new Error("invalid catalog staging directory");
+        dir = base + "/" + id;
+        if (b.op === "put") {
+            if (!Number.isInteger(b.part) || b.part < 0 || b.part >= 10000 || !Array.isArray(b.value)) throw new Error("invalid catalog part");
+            // An append may link existing chunks into staging. Never overwrite a linked chunk.
+            if (fs.existsSync(dir + "/" + b.part + ".json")) throw new Error("catalog part already staged");
+            write(dir + "/" + b.part + ".json", b.value);
+            return send(res, 200, { ok: 1 });
+        }
+        if (b.op !== "commit" || !b.value || !Array.isArray(b.value.cats)) throw new Error("invalid catalog header");
+        var h = b.value;
+        if (h.packed === 3) {
+            if (!Number.isInteger(h.parts) || h.parts < 0 || h.parts > 10000) throw new Error("invalid catalog part count");
+            var count = 0;
+            for (part = 0; part < h.parts; part++) {
+                var rows = jsonFile(dir + "/" + part + ".json");
+                if (!Array.isArray(rows)) throw new Error("invalid catalog rows");
+                count += rows.length;
+            }
+            if (count !== h.n) throw new Error("catalog row count changed");
+        } else if (!Array.isArray(h.rows || h.items)) throw new Error("invalid legacy catalog");
+        write(dir + "/head.json", h);
+        flush(dir);
+        fs.writeFileSync(pointer + ".next", id);
+        flush(pointer + ".next");
+        fs.renameSync(pointer + ".next", pointer);
+        flush(base);
+        flush(root);
+        return send(res, 200, { ok: 1 });
+    } catch (e) {
+        log("stalker catalog files: " + e.message);
+        return send(res, 500, { error: "could not read or save catalog files" });
+    }
+}
+
 function handler(req, res) {
     stopLater();
     var u = req.url || "/", path = u.split("?")[0], q = query(u), local = isLocal(req);
@@ -6660,7 +6763,7 @@ function handler(req, res) {
     if (req.method === "OPTIONS") { cors(res); res.writeHead(204); res.end(); return; }
 
     // (2.4.2) mem: the TV's memory in MB (LG: Light Mode's Automatic, js/core.js TV.LOW_RAM)
-    if (path === "/ping") { send(res, 200, { ok: 1, v: VERSION, session: !!session, bt: 1, upd: 1, card: 1, copy: __dirname === SVC_DIR ? 1 : 0, mem: totalMB() }); return; }
+    if (path === "/ping") { send(res, 200, { ok: 1, v: VERSION, session: !!session, bt: 1, upd: 1, card: 1, stalkerDisk: 1, copy: __dirname === SVC_DIR ? 1 : 0, mem: totalMB() }); return; }
     // (2.0) LG: the new package named by update.json, its signature checked with APL TV's key; the page then has the
     // Homebrew Channel download it, check its SHA-256 and install it (js/updater.js ipkUpdate)
     if (path === "/svc/ipk") {
@@ -7059,6 +7162,15 @@ function handler(req, res) {
         return;
     }
     // (2.4.2) a kept list's rows: by number, a category's, the ones a search finds (catQuery)
+    if (path === "/stalker/catalog" && req.method === "POST") {
+        if (!local || !req.headers.origin || !originOk(req)) { send(res, 403, { error: "app only" }); return; }
+        readBody(req, 24000000, function (body) {
+            var b = null;
+            try { b = JSON.parse(body); } catch (e) {}
+            stalkerDisk(b, res);
+        });
+        return;
+    }
     if (path === "/xq" && req.method === "POST") {
         if (!local) { send(res, 403, { error: "local only" }); return; }
         readBody(req, 4000000, function (body) {
