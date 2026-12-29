@@ -266,7 +266,7 @@
     }
     // (2.4.3) "Find on YouTube": two lines under its magnifier in every language
     function findCard(it) { var c = recentCard(it), l = c.querySelector(".card__logo"); l.classList.remove("is-long"); l.classList.add("is-find"); return c; }
-    var portalQuery = "", portalTimer = null;
+    var portalQuery = "", portalTimer = null, portalQueue = Promise.resolve();
     function searchPortal(q) {
         var term = q.trim();
         if (term.length < 3 || term === portalQuery || !TV.stalker || !TV.stalker.searchPage) return;
@@ -285,7 +285,7 @@
                         });
                     }).catch(function (e) { TV.log("portal search failed: " + e.message); });
                 }
-                page(1);
+                portalQueue = portalQueue.then(function () { return page(1); }, function () { return page(1); });
             });
         });
     }

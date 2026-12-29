@@ -1739,6 +1739,7 @@
                 if (part.capped) part.capped.n = result.n;
             });
         }).then(function () {
+            TV.log("portal search: " + added + " new titles saved");
             if (added) { updateSource(srcId, { counts: { live: c.live.chans.length, movies: nOf(c.movies), series: nOf(c.series) } }); rebuild(true); }
             return added;
         });

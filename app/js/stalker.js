@@ -486,9 +486,13 @@
         if (searchRequest) {
             var typ = searchRequest.kind === "movies" ? "vod" : "series";
             var params = "type=" + typ + "&action=get_ordered_list&category=*&genre=*&fav=0&search=" + encodeURIComponent(searchRequest.query) + "&p=" + searchRequest.page;
-            return call(src, params, 12000).then(function (j) {
+            // Some portals answer a search with null even while the current session works.
+            // Do not invalidate playback sessions by repeatedly handshaking for searches.
+            return login(src).then(function (session) {
+                return req(src, session.api, params, session.token, 12000);
+            }).then(function (j) {
                 var rows = Array.isArray(j) ? j : j && j.data;
-                if (!Array.isArray(rows)) throw new Error("Invalid portal search response");
+                if (!Array.isArray(rows)) throw new Error("Portal returned no search list (" + typ + ")");
                 var categories = TV.data.catalogOf(src.id)[searchRequest.kind].cats, byId = {}, restricted = false;
                 categories.forEach(function (c) {
                     if (c.fromVod) return;
@@ -506,6 +510,7 @@
                     }
                     if (typ === "vod") addMovies([r], ct); else addSeries([r], ct);
                 });
+                TV.log("portal search " + typ + " page " + searchRequest.page + ": " + rows.length + " rows, " + (out.movies.items.length + out.series.items.length) + " usable");
                 var per = parseInt(j.max_page_items, 10) || rows.length || 1;
                 var total = parseInt(j.total_items, 10);
                 out.more = rows.length > 0 && (isFinite(total) ? searchRequest.page * per < total : rows.length >= per);
