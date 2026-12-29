@@ -1019,9 +1019,16 @@
         function row(label, value) { if (value) items.push({ label: label, value: value, run: function () {} }); }
         var fps = +s.fps ? Math.round(+s.fps * 100) / 100 : 0;
         row(T("Picture"), s.w && s.h ? s.w + " × " + s.h : "");
-        if (fps > 0) row(T("Frame Rate"), T("{n} fps", { n: fps }));
-        else if (s.estimatedFps > 0) row(T("Estimated Stream FPS"), T("{n} fps", { n: s.estimatedFps }));
-        else row(T("Frame Rate"), T("Unavailable"));
+        var current = TV.player.current(), relayed = !!(current && current.opts && current.opts._fpsDirect);
+        var measuring = !!(current && current.fpsSwitching) || (relayed && !fps && !(s.estimatedFps > 0) && Date.now() - (current.opts._fpsMeasureAt || 0) < 12000);
+        var canMeasure = !fps && TV.player.canMeasureFps();
+        var fpsLabel = !fps && s.estimatedFps > 0 ? T("Estimated Stream FPS") : T("Frame Rate");
+        var fpsValue = fps > 0 ? T("{n} fps", { n: fps }) : s.estimatedFps > 0 ? T("{n} fps", { n: s.estimatedFps }) : measuring ? T("Measuring…") : T("Unavailable");
+        items.push({ label: fpsLabel, value: fpsValue, sub: relayed ? T("Return to Direct Playback") : canMeasure ? T("Measure FPS Through the Helper") + " · " + T("Restarts this channel") : "", keep: true, run: function () {
+            var now = TV.player.current();
+            if (now && now.opts && now.opts._fpsDirect) { TV.player.stopFpsRelay(); return; }
+            if (TV.player.canMeasureFps()) TV.player.measureFps().then(function (ok) { if (!ok) TV.toast(T("The frame rate could not be measured.")); });
+        } });
         row(T("Video Format"), [codecName(s.vcodec), s.hdr || ""].filter(Boolean).join(" · "));
         row(T("Video Bitrate"), +s.vbitrate > 0 ? mbps(s.vbitrate) : "");
         if (!(+s.vbitrate > 0) && s.streamRate > 0) row(T("Stream Bitrate"), mbps(s.streamRate));
@@ -1033,14 +1040,6 @@
         row(T("Dropped Frames"), s.dropped !== undefined ? String(s.dropped) + (s.frames ? " / " + s.frames : "") : "");
         if (streamQ && streamQ.list.length > 1) row(T("Stream Quality"), streamQ.current === "auto" ? T("Automatic") : qName(streamQ.list.filter(function (q) { return q.id === streamQ.current; })[0] || {}));
         row(T("Stream"), [s.format || "", s.engine || ""].filter(Boolean).join(" · "));
-        var current = TV.player.current();
-        if (current && current.opts && current.opts._fpsDirect) {
-            items.push({ label: T("Return to Direct Playback"), run: function () { TV.player.stopFpsRelay(); } });
-        } else if (!fps && TV.player.canMeasureFps()) {
-            items.push({ label: T("Measure FPS Through the Helper"), value: T("Restarts this channel"), run: function () {
-                TV.player.measureFps().then(function (ok) { if (!ok) TV.toast(T("The frame rate could not be measured.")); });
-            } });
-        }
         // (2.5) a title written as HDR or Dolby Vision that plays without it: why, when it is certain (js/quality.js)
         var qwhy = TV.quality.why(qctx() && qctx().name);
         if (qwhy) items.push({ label: qwhy, run: function () {} });

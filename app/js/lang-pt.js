@@ -421,6 +421,7 @@ window.TV_LANG_PT = {
     "Remove provider category names at the end of Stalker movie and series titles. Off: show the original titles.": "Remove o nome da categoria no fim dos títulos Stalker. Desativado: mostra os títulos originais.",
     "Hidden Categories": "Categorias ocultas",
     "Show Hidden Category Results": "Mostrar resultados de categorias ocultas",
+    "Measuring…": "Medindo…",
     "Frame Rate": "Taxa de quadros",
     "Estimated Stream FPS": "FPS estimados da transmissão",
     "Return to Direct Playback": "Voltar à reprodução direta",

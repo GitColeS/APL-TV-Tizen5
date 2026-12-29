@@ -62,3 +62,12 @@ const ordinary = portalFilter(false), revealed = portalFilter(true);
 assert.deepStrictEqual(Array.from(ordinary.out.movies.items),['p:1']); assert.strictEqual(ordinary.hidden,1);
 assert.deepStrictEqual(Array.from(revealed.out.movies.items),['p:2']);
 console.log('Portal filtering: only the requested category visibility is returned; adult restrictions remain.');
+
+// An empty search is the trending screen, never the hidden-results view.
+const searchCode = fs.readFileSync('app/js/search.js','utf8');
+const ha = searchCode.indexOf('    function hiddenResultsActive()'), hb = searchCode.indexOf('    function portalSpin(',ha);
+const hiddenCtx = { hiddenTerm:'', query:'' };
+const active = vm.runInNewContext(searchCode.slice(ha,hb) + '\nhiddenResultsActive',hiddenCtx);
+assert.strictEqual(active(), false); hiddenCtx.hiddenTerm='Catching Fire'; hiddenCtx.query='Catching Fire'; assert.strictEqual(active(),true);
+hiddenCtx.query='Other'; assert.strictEqual(active(),false);
+console.log('Trending cards: hidden-category labels only apply to an explicit hidden-results search.');

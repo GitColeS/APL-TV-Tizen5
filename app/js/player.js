@@ -1552,6 +1552,7 @@
             var opts = {};
             Object.keys(c.opts).forEach(function (k) { opts[k] = c.opts[k]; });
             opts._fpsDirect = c.url;
+            opts._fpsMeasureAt = Date.now();
             opts.start = 0;
             open(url, opts, false);
             return true;
@@ -1563,6 +1564,7 @@
         Object.keys(cur.opts).forEach(function (k) { opts[k] = cur.opts[k]; });
         var url = opts._fpsDirect;
         delete opts._fpsDirect;
+        delete opts._fpsMeasureAt;
         opts.start = 0;
         open(url, opts, false);
     }

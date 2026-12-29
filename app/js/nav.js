@@ -38,7 +38,8 @@
         if (repeat && !e.repeat && now - pressedAt < HOLD_MIN_MS) repeat = false;
         keyDown = true;
         if (!repeat) { lastKey = code; pressedAt = actedAt = now; downAt = Date.now(); return true; }
-        if (!isArrow(code) || now - pressedAt < ARROW_HOLD_MS || now - actedAt < ARROW_EVERY_MS) return false;
+        var scr = top(), repeatKey = scr && scr.canRepeatKey && scr.canRepeatKey(code);
+        if ((!isArrow(code) && !repeatKey) || now - pressedAt < ARROW_HOLD_MS || now - actedAt < ARROW_EVERY_MS) return false;
         actedAt = now;
         return true;
     }
@@ -143,7 +144,24 @@
 
     /* ---------- OK held ---------- */
     var LONG_MS = 600, GAP_MS = 45;
-    var seenKeyUp = false, swallowEnter = 0, hold = null;
+    var seenKeyUp = false, swallowEnter = 0, hold = null, repeatOk = null;
+    function stopRepeatOk(h) {
+        if (repeatOk !== h) return;
+        clearTimeout(h.tick); clearTimeout(h.release); clearTimeout(h.limit); repeatOk = null;
+    }
+    // Only screens that opt in get repeated OK; normal long-press menus stay as they were.
+    function startRepeatOk(scr) {
+        if (repeatOk) { if (repeatOk.release) clearTimeout(repeatOk.release); repeatOk.release = null; return; }
+        var h = repeatOk = { scr: scr, tick: null, release: null, limit: null };
+        TV.sound.select(); pressed(); scr.repeatOk();
+        function tick() {
+            if (repeatOk !== h) return;
+            if (top() !== scr || !scr.canRepeatOk()) { stopRepeatOk(h); return; }
+            scr.repeatOk(); h.tick = setTimeout(tick, 130);
+        }
+        h.tick = setTimeout(tick, 500);
+        h.limit = setTimeout(function () { stopRepeatOk(h); }, 8000);
+    }
 
     /* The focused item shrinks a little the moment OK goes down: the answer is seen at once */
     function pressed() {
@@ -203,6 +221,7 @@
         var code = e.keyCode;
         // Arabic: Left goes forward, Right goes back (js/rtl.js)
         if ((code === KEY.LEFT || code === KEY.RIGHT) && TV.mirrored && TV.mirrored()) code = code === KEY.LEFT ? KEY.RIGHT : KEY.LEFT;
+        if (code !== KEY.ENTER && repeatOk) stopRepeatOk(repeatOk);
         if (code !== KEY.ENTER && !counts(e)) { e.preventDefault(); return; }
         TV.keyAt = Date.now(); TV.keyCode = code;       // (2.5) the last key: js/core.js blackbox
         if (code === KEY.ENTER && swallowEnter) {
@@ -216,6 +235,11 @@
         if (!s) return;
         e.preventDefault();
         if (code === KEY.ENTER) {
+            if (s.canRepeatOk && s.canRepeatOk() && s.repeatOk) {
+                if (repeatOk || !e.repeat) startRepeatOk(s);
+                return;
+            }
+            if (repeatOk) stopRepeatOk(repeatOk);
             // (2.4) the repeats of an OK whose press a menu took (and closed it): nothing for the page now on top. OK held
             // on a category of Live TV's list picked it, then its first channel played full screen.
             if (e.repeat && !hold) return;
@@ -235,6 +259,12 @@
         if (e.keyCode === lastKey) { releasedAt = e.timeStamp || Date.now(); keyDown = false; upAt = Date.now(); }
         if (e.keyCode !== KEY.ENTER) return;
         seenKeyUp = true;
+        if (repeatOk) {
+            var r = repeatOk;
+            if (r.release) clearTimeout(r.release);
+            r.release = setTimeout(function () { stopRepeatOk(r); }, GAP_MS);
+            return;
+        }
         if (swallowEnter && Date.now() - swallowEnter < 450) { swallowEnter = Date.now(); return; }
         swallowEnter = 0;
         if (hold) {
