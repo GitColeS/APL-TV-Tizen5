@@ -678,7 +678,12 @@
         var c = cur;
         // Samsung's player says one failure two or three times (an error, then the prepare failing): one try (#27: the five
         // tries were used up in 8 s)
-        if (retrying === c || c.failed) return;               // and once given up, the rest of its errors are not said again
+        if (retrying === c || c.failed) return;
+        if (!started && c.opts._fpsDirect) {
+            TV.log("FPS relay failed: returning to direct playback");
+            stopFpsRelay();
+            return;
+        }               // and once given up, the rest of its errors are not said again
         if (askAgain(why)) return;
         /* The best picture through the helper (#54) that never showed a picture here: back to the stream as it is, at once,
            not five more tries of the same copy under a spinner (Reddit: a Samsung "waiting for the picture" on HLS) */
@@ -1530,6 +1535,37 @@
         return /\.m3u8$|\/hls\//.test(u) || /format=m3u8/.test(String(url)) ? "HLS" : /\.mpd$/.test(u) ? "DASH" : /\.mkv$/.test(u) ? "MKV" : /\.(mp4|m4v)$/.test(u) ? "MP4" :
                /\.avi$/.test(u) ? "AVI" : /\.ts$/.test(u) || /\/live\//.test(u) ? "MPEG-TS" : "";
     }
+    function canMeasureFps() {
+        return !!(cur && cur.opts && cur.opts.live && !cur.opts._fpsDirect && !cur.fpsSwitching &&
+            !cur.opts._hop && !cur.opts._best && !cur.opts._mpa && TV.TIZEN && useAv && started &&
+            TV.helper && TV.helper.relay && /^https?:\/\//i.test(cur.url) &&
+            !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/)/i.test(cur.url) &&
+            /^(HLS|MPEG-TS)$/.test(formatOf(cur.url)));
+    }
+    function measureFps() {
+        if (!canMeasureFps()) return Promise.resolve(false);
+        var c = cur, headers = {}, ua = TV.vidUaFor(c.url);
+        if (ua) headers["User-Agent"] = ua;
+        c.fpsSwitching = true;
+        return TV.helper.relay(c.url, "fps-" + Date.now().toString(36) + "-" + c.token, headers).then(function (url) {
+            if (cur !== c) return false;
+            var opts = {};
+            Object.keys(c.opts).forEach(function (k) { opts[k] = c.opts[k]; });
+            opts._fpsDirect = c.url;
+            opts.start = 0;
+            open(url, opts, false);
+            return true;
+        }, function () { c.fpsSwitching = false; return false; });
+    }
+    function stopFpsRelay() {
+        if (!cur || !cur.opts || !cur.opts._fpsDirect) return;
+        var opts = {};
+        Object.keys(cur.opts).forEach(function (k) { opts[k] = cur.opts[k]; });
+        var url = opts._fpsDirect;
+        delete opts._fpsDirect;
+        opts.start = 0;
+        open(url, opts, false);
+    }
     function relayStats(c) {
         if (!TV.helper || !TV.helper.relayFps || !/\/(px|mpa)\/f\//.test(c.url)) return;
         var match = /[?&]f=([a-z0-9]{8,40})(?:&|$)/.exec(c.url);
@@ -1896,7 +1932,7 @@
         canSpeed: canSpeed, setSpeed: setSpeed, speed: function () { return speed; },
         snapshot: snapshot, onSnap: gotSnap, onDecoder: onDecoder,
         streamInfo: function () { return useAv && cur ? streamInfo() : null; },
-        stats: stats, qualities: qualities, setQuality: setQuality,
+        stats: stats, canMeasureFps: canMeasureFps, measureFps: measureFps, stopFpsRelay: stopFpsRelay, qualities: qualities, setQuality: setQuality,
         attach: attach, detach: detach, canMute: canMute, setMuted: setMuted, setLevel: setLevel, muted: function () { return muted; }
     };
 })(window);

@@ -1033,6 +1033,14 @@
         row(T("Dropped Frames"), s.dropped !== undefined ? String(s.dropped) + (s.frames ? " / " + s.frames : "") : "");
         if (streamQ && streamQ.list.length > 1) row(T("Stream Quality"), streamQ.current === "auto" ? T("Automatic") : qName(streamQ.list.filter(function (q) { return q.id === streamQ.current; })[0] || {}));
         row(T("Stream"), [s.format || "", s.engine || ""].filter(Boolean).join(" · "));
+        var current = TV.player.current();
+        if (current && current.opts && current.opts._fpsDirect) {
+            items.push({ label: T("Return to Direct Playback"), run: function () { TV.player.stopFpsRelay(); } });
+        } else if (!fps && TV.player.canMeasureFps()) {
+            items.push({ label: T("Measure FPS Through the Helper"), value: T("Restarts this channel"), run: function () {
+                TV.player.measureFps().then(function (ok) { if (!ok) TV.toast(T("The frame rate could not be measured.")); });
+            } });
+        }
         // (2.5) a title written as HDR or Dolby Vision that plays without it: why, when it is certain (js/quality.js)
         var qwhy = TV.quality.why(qctx() && qctx().name);
         if (qwhy) items.push({ label: qwhy, run: function () {} });

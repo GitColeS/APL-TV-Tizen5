@@ -1716,6 +1716,33 @@
     /* Search in the saved copy too (js/search.js after its first results): the titles' searchable forms of each part of
        it are made the first time and saved with it (a line each), the next searches read those only */
     var moreFound = { q: null };
+    function keepPortalFound(srcId, found) {
+        var c = cats[srcId];
+        if (!c || !stillThere(srcId)) return Promise.resolve(0);
+        var added = 0;
+        return sequence(["movies", "series"], function (kind) {
+            var rows = found[kind].items, part = c[kind];
+            if (!rows.length) return;
+            var extra = found[kind].cats || [];
+            var key = (kind === "movies" ? "catm:" : "cats:") + srcId;
+            function append() { return appendVod(key, kind, srcId, rows, extra); }
+            return append().then(function (result) {
+                if (result || !usesDisk(key) || part.capped || busyN) return result;
+                return vodGet(key).then(function (head) {
+                    if (!head || head.packed === 3 || cats[srcId] !== c) return null;
+                    return saveDiskVod(key, part, kind, srcId).then(function (ok) { return ok ? append() : null; });
+                });
+            }).then(function (result) {
+                if (!result || cats[srcId] !== c) return;
+                part.cats = result.cats;
+                result.added.forEach(function (item) { part.items.push(item); added++; });
+                if (part.capped) part.capped.n = result.n;
+            });
+        }).then(function () {
+            if (added) { updateSource(srcId, { counts: { live: c.live.chans.length, movies: nOf(c.movies), series: nOf(c.series) } }); rebuild(true); }
+            return added;
+        });
+    }
     function searchMore(q0, done) {
         var q = S.fold(q0);
         if (!capOn || !q || moreFound.q === q) return;
@@ -1729,7 +1756,7 @@
                 var got = me[p.kind];
                 if (moreFound === me && got.length < 40 && !merged[p.kind].byId.get(x.id)) got.push(x);
             }).then(function (j) { n += j && j.n || 0; });
-            return TV.idb.get(p.key).then(function (h) {
+            return vodGet(p.key).then(function (h) {
                 if (!h || h.packed !== 3 || moreFound !== me) return null;
                 var fn = unrow(h, p.kind, p.id), np = rowAt(p.kind, "name"), tp = rowAt(p.kind, "title"), k = 0, got = me[p.kind];
                 return (function next() {
@@ -1737,7 +1764,7 @@
                     var part = k++, fkey = p.key + "/f" + part, rows = null;
                     return TV.idb.get(fkey).then(function (text) {
                         if (typeof text === "string") return text;
-                        return TV.idb.get(p.key + "/" + part).then(function (r) {
+                        return vodGet(p.key, part, h).then(function (r) {
                             rows = r || [];
                             var t = rows.map(function (x) { return S.fold(x[tp] || x[np] || "").replace(/\n/g, " "); }).join("\n");
                             TV.idb.set(fkey, t);
@@ -4366,7 +4393,7 @@
         BEGUN: BEGUN, finishedSeries: finishedSeries, comeBack: comeBack, seasonAt: seasonAt, watchedTitles: watchedTitles,
         isHidden: isHidden, words: wordsOn, setWords: setWords, wordCount: wordCount, setHidden: setHidden, kidsPick: kidsPick, setKidsPick: setKidsPick, kidsChosen: kidsChosen, preferVersion: preferVersion, setCatOff: setCatOff, setGroupOff: setGroupOff, setAllOff: setAllOff, groupLabel: groupLabel, editData: editData, renameChannel: renameChannel, setChannelLogo: setChannelLogo, applyPhoneEdit: applyPhoneEdit, offGroups: offGroups, offCats: offCats, hiddenList: hiddenList, unhide: unhide, isChanHidden: isChanHidden, setChanHidden: setChanHidden, hiddenChanList: hiddenChanList, unhideChan: unhideChan, versionKey: versionKey,
         buildThemes: buildThemes, checkTheme: checkTheme, themesOn: themesOn, catNameHidden: catNameHidden,
-        searchMore: searchMore, cappedOf: cappedOf,           // (2.4.2) a playlist bigger than this device holds
+        searchMore: searchMore, keepPortalFound: keepPortalFound, cappedOf: cappedOf,           // (2.4.2) a playlist bigger than this device holds
         nextPage: nextPage,                                   // (3.6, #226) an addon's catalog, page after page
         itemsIn: itemsIn, versionsOf: versionsOf, ownCopy: ownCopy, reRank: function () { groupCache = {}; fire("hidden"); }, vodUrl: vodUrl, vodInfo: vodInfo, seriesInfo: seriesInfo, search: search,
         xApi: xApi, parseM3U: parseM3U, pack: pack, unpack: unpack, findTitles: findTitles, titleIndex: titleIndex, genreItems: genreItems, listLate: function (kind, gid) { return !!late["genre|" + kind + ":" + gid]; }, addVirtual: addVirtual, keepVirtual: keepVirtual,

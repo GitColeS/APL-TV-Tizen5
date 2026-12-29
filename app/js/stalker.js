@@ -404,7 +404,7 @@
        liveOnly (2.1, #84): its channels only (out.keptVod: js/data.js keeps the movies and series from before). A big
        portal's movies and series are thousands of pages: read again at each refresh, they took 30 to 60 minutes on an
        LG TV, and APL TV closed in the middle */
-    function load(src, progress, base, onFirst, liveOnly, prev, old) {
+    function load(src, progress, base, onFirst, liveOnly, prev, old, searchRequest) {
         // (#179) what this playlist is not asked for: a portal's movies and series are its long part
         var skip = src.skip || {};
         var out = base, vodCats = {}, nM = prev ? count1(prev.movies) : 0, nS = prev ? count1(prev.series) : 0;
@@ -483,6 +483,35 @@
         }
         function movieParams(ct) { return "type=vod&action=get_ordered_list&category=" + encodeURIComponent(ct.id.split(":").pop()) + "&genre=*&sortby=added&fav=0"; }
         function seriesParams(ct) { return "type=series&action=get_ordered_list&category=" + encodeURIComponent(ct.id.split(":").pop().replace(/^s/, "")) + "&genre=*&sortby=added&fav=0"; }
+        if (searchRequest) {
+            var typ = searchRequest.kind === "movies" ? "vod" : "series";
+            var params = "type=" + typ + "&action=get_ordered_list&category=*&genre=*&fav=0&search=" + encodeURIComponent(searchRequest.query) + "&p=" + searchRequest.page;
+            return call(src, params, 12000).then(function (j) {
+                var rows = Array.isArray(j) ? j : j && j.data;
+                if (!Array.isArray(rows)) throw new Error("Invalid portal search response");
+                var categories = TV.data.catalogOf(src.id)[searchRequest.kind].cats, byId = {}, restricted = false;
+                categories.forEach(function (c) {
+                    if (c.fromVod) return;
+                    if (c.off || (c.adult && !TV.pref("showAdult")) || TV.data.catNameHidden(c.name)) restricted = true;
+                    else byId[c.id] = c;
+                });
+                rows.forEach(function (r) {
+                    if (!r || (r.censored == 1 && !TV.pref("showAdult"))) return;
+                    var id = r.category_id != null ? r.category_id : r.genre_id;
+                    var ct = byId[src.id + ":" + (typ === "series" ? "s" : "") + id];
+                    if (!ct && restricted) return;
+                    if (!ct) {
+                        ct = { id: src.id + ":search:" + searchRequest.kind, name: T("Other"), kind: typ === "vod" ? "movie" : "series" };
+                        if (!out[searchRequest.kind].cats.some(function (c) { return c.id === ct.id; })) out[searchRequest.kind].cats.push(ct);
+                    }
+                    if (typ === "vod") addMovies([r], ct); else addSeries([r], ct);
+                });
+                var per = parseInt(j.max_page_items, 10) || rows.length || 1;
+                var total = parseInt(j.total_items, 10);
+                out.more = rows.length > 0 && (isFinite(total) ? searchRequest.page * per < total : rows.length >= per);
+                return out;
+            });
+        }
         var restM = [], restS = [], newM = null, newS = null, sampleChan = null, logoJob = Promise.resolve();
         progress(T("Connecting to {name}…", { name: src.name }));
         /* The session of a few minutes ago when there is one (same portal, same MAC): a new handshake at each refresh
@@ -965,6 +994,9 @@
     }
 
     TV.stalker = { ahead: ahead, forget: function () { early = {}; }, early: function () { return tookLink; },          // (3.0) js/instant.js
-                   MODELS: MODELS, modelOf: modelOf, load: load, seriesInfo: seriesInfo, resolve: resolve, shortEpg: shortEpg, normMac: normMac, normPortal: normPortal, apiCandidates: apiCandidates,
+                   MODELS: MODELS, modelOf: modelOf, load: load,
+                   searchPage: function (src, kind, query, page) {
+                       return load(src, function () {}, { movies: { cats: [], items: [] }, series: { cats: [], items: [] } }, null, false, null, null, { kind: kind, query: query, page: page });
+                   }, seriesInfo: seriesInfo, resolve: resolve, shortEpg: shortEpg, normMac: normMac, normPortal: normPortal, apiCandidates: apiCandidates,
                    logoAlternatives: logoAlternatives };
 })(window);

@@ -266,6 +266,29 @@
     }
     // (2.4.3) "Find on YouTube": two lines under its magnifier in every language
     function findCard(it) { var c = recentCard(it), l = c.querySelector(".card__logo"); l.classList.remove("is-long"); l.classList.add("is-find"); return c; }
+    var portalQuery = "", portalTimer = null;
+    function searchPortal(q) {
+        var term = q.trim();
+        if (term.length < 3 || term === portalQuery || !TV.stalker || !TV.stalker.searchPage) return;
+        portalQuery = term;
+        var list = D.sources().filter(function (src) { return !src.off && src.type === "stalker" && D.catalogOf(src.id); });
+        list.forEach(function (src) {
+            ["movies", "series"].forEach(function (kind) {
+                if (src.skip && src.skip[kind]) return;
+                function page(n) {
+                    if (query.trim() !== term || !visible || n > 50 || D.sources().some(function (s) { return s.id === src.id && s.off; })) return Promise.resolve();
+                    return TV.stalker.searchPage(src, kind, term, n).then(function (found) {
+                        if (query.trim() !== term || !visible) return;
+                        return D.keepPortalFound(src.id, found).then(function (added) {
+                            if (added && query.trim() === term && visible) run();
+                            if (found.more) return page(n + 1);
+                        });
+                    }).catch(function (e) { TV.log("portal search failed: " + e.message); });
+                }
+                page(1);
+            });
+        });
+    }
     function run() {
         ranFor = query;
         resIn.innerHTML = ""; strips = [];
@@ -288,6 +311,9 @@
             }
             return;
         }
+        clearTimeout(portalTimer);
+        if (query.trim().length < 3) portalQuery = "";
+        else portalTimer = setTimeout(function () { searchPortal(query); }, 800);
         var r = D.search(query, 40);
         // Asked by voice for movies (or series, or channels): that row comes first
         var rows = [[T("Channels"), r.live, "channel", "live"], [T("Movies"), r.movies, "poster", "movies"], [T("Series"), r.series, "poster", "series"]];
