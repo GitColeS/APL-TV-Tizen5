@@ -1054,6 +1054,8 @@ html.is-rtl.no-gap .qr__state > i { margin-right: 0; margin-left: 14px; }
 .aspin i:nth-child(7) { transform: rotate(-270deg); opacity: 0.26; }
 .aspin i:nth-child(8) { transform: rotate(-315deg); opacity: 0.22; }
 @keyframes aspin { to { transform: rotate(360deg); } }
+/* Light Mode turns off interface motion, but an activity indicator should still move. */
+html.lite body.reduce-motion:not(.reduce) .aspin { animation: aspin 800ms steps(8) infinite !important; }
 .is-spin { display: flex; justify-content: center; }
 .sfav__empty.is-spin, .match__note.is-spin { padding-top: 70px; }
 .sports__msg.is-spin { top: 470px; }

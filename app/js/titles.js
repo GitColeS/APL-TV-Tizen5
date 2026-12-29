@@ -97,6 +97,7 @@
 
     function ownProp(o, k, v) { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }); }
     function pic(get, set) { return { get: get, set: set, enumerable: false, configurable: true }; }
+    function rawTitle(x) { var t = x._t; return typeof t !== "number" ? (Array.isArray(t) ? t[0] : t) : t < 0 ? x.name : x.name.substr(Math.floor(t / 1024), t % 1024); }
     [Movie.prototype, Series.prototype].forEach(function (P) {
         var series = P === Series.prototype;
         Object.defineProperty(P, "versions", { get: function () { return this._vs; }, set: function (v) { this._vs = v; }, configurable: true });
@@ -108,7 +109,7 @@
             set: function (v) { if (v !== this.id) ownProp(this, "id", v); }, configurable: true
         });
         Object.defineProperty(P, "title", {
-            get: function () { var t = this._t; return typeof t !== "number" ? (Array.isArray(t) ? t[0] : t) : t < 0 ? this.name : this.name.substr(Math.floor(t / 1024), t % 1024); },
+            get: function () { var t = rawTitle(this); return TV.data && TV.data.tidyPortalTitle ? TV.data.tidyPortalTitle(this.src, t) : t; },
             set: function (v) { this._t = encT(this.name, v); }, configurable: true
         });
         Object.defineProperty(P, "rating", { get: function () { return decR(this._r); }, set: function (v) { this._r = encR(v); }, configurable: true });
@@ -119,7 +120,7 @@
                                                              function (v) { this._bd = -1; this._bf = v; }));
         // a plain copy, for JSON (a title written to the storage or sent somewhere is the same as before)
         P.toJSON = function () {
-            var o = { id: this.id, src: this.src, kind: this.kind, name: this.name, title: this.title, year: this.year, poster: this.poster, cat: this.cat, rating: this.rating, added: this.added };
+            var o = { id: this.id, src: this.src, kind: this.kind, name: this.name, title: rawTitle(this), year: this.year, poster: this.poster, cat: this.cat, rating: this.rating, added: this.added };
             if (series) { o.seriesId = this.seriesId; o.backdrop = this.backdrop; } else { o.sid = this.sid; o.tmdb = this.tmdb; o.ext = this.ext; }
             for (var k in this) if (Object.prototype.hasOwnProperty.call(this, k) && k.charAt(0) !== "_" && !(k in o)) o[k] = this[k];
             return o;
@@ -209,5 +210,5 @@
         return p ? find(p, id) : undefined;
     };
 
-    TV.titles = { maker: maker, isSmall: isSmall, own: own, find: find, IdIndex: IdIndex, keyOf: keyOf };
+    TV.titles = { rawTitle: rawTitle, maker: maker, isSmall: isSmall, own: own, find: find, IdIndex: IdIndex, keyOf: keyOf };
 })(window);

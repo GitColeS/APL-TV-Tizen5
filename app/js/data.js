@@ -767,9 +767,30 @@
        only, a playlist that brought the same titles, the steps of the start): the merged movies and series, the index of
        titles, Top 100, the genres and the trends stay. Made again, the index of 400,000 titles took up to 45 s on a small
        Android TV, the old one still in memory (crash reports #119, #123, #114), and the TV closed APL TV. */
+    // Keep provider titles intact on disk; only their displayed form is changed.
+    var portalSuffixSources = {}, portalSuffixCats = {};
+    function suffixWords(s) { return S.fold(s).replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim().split(" ").sort().join(" "); }
+    function tidyPortalTitle(srcId, title) {
+        if (!title || !portalSuffixSources[srcId] || TV.pref("tidyVodSuffix") === false) return title;
+        var m = /^(.*\S)\s+[-|]\s+([^-]+?)(\s+(?:s|season\s*)\d{1,2})?$/i.exec(title);
+        if (!m) return title;
+        var names = portalSuffixCats[srcId];
+        if (!names) {
+            names = portalSuffixCats[srcId] = {};
+            var c = cats[srcId];
+            ["movies", "series"].forEach(function (k) {
+                ((c && c[k] && c[k].cats) || []).forEach(function (ct) {
+                    [ct.raw, ct.name].forEach(function (n) { var w = n ? suffixWords(n) : ""; if (w.indexOf(" ") > 0) names[w] = true; });
+                });
+            });
+        }
+        var end = m[2].replace(/\s*\(\d{4}\)$/, "");
+        if (!names[suffixWords(end)] && !/^(?!the\s)(?:[a-z+]+\s+){1,3}(?:shows|movies|web series|tv series)$/i.test(end) && !/^(?:tv shows|web series|tv series)$/i.test(end)) return title;
+        return m[1] + (m[3] || "");
+    }
     var vodWas = null, vodGen = 0;
     function vodOf(list, many, tidyNames, tidyCats) {
-        var refs = [], key = [many, tidyNames, tidyCats];
+        var refs = [], key = [many, tidyNames, tidyCats, TV.pref("tidyVodSuffix") !== false];
         list.forEach(function (src) {
             var c = cats[src.id];
             if (!c || src.off) return;
@@ -825,7 +846,9 @@
         clearTimeout(namesT); namesT = setTimeout(keepAllNames, 8000);
     }
     function rebuild() {
-        var list = sources(), many = list.filter(notDebrid).length > 1;           // (My Cloud is one tab of its own: no other name changes for it)
+        var list = sources(), many = list.filter(notDebrid).length > 1;
+        portalSuffixSources = {}; portalSuffixCats = {};
+        list.forEach(function (src) { if (src.type === "stalker") portalSuffixSources[src.id] = true; });           // (My Cloud is one tab of its own: no other name changes for it)
         // Settings > Sort the Categories / Tidy the Names (asked at the first start): off = your playlist as it is
         var tidyNames = TV.pref("tidyNames") !== false, tidyCats = TV.pref("tidyCats") !== false;
         var vod = vodOf(list, many, tidyNames, tidyCats), keep = !!merged && sameVod(vod, vodWas), kinds = keep ? ["live"] : ["live", "movies", "series"];
@@ -858,6 +881,7 @@
                 if (k !== "live") m[k].byId.add(src.id, part);
                 (k === "live" ? part.chans : part.items).forEach(function (x) {
                     if (k === "live") dress(x, tidyNames, myNames, myLogos);
+                    else if (src.type === "stalker") { x._vk = undefined; x._vs = null; }
                     (k === "live" ? m.live.chans : m[k].items).push(x);
                     if (k === "live") m.live.byId[x.id] = x;
                     (m[k].byCat[x.cat] = m[k].byCat[x.cat] || []).push(x);
@@ -1131,7 +1155,7 @@
             for (var i = 0; i < F.length; i++) {
                 var f = F[i], v;
                 if (PICS[f]) { split(x, f); r.push(d < 0 || !file ? null : d, file || null); continue; }
-                v = x[f];
+                v = f === "title" && TV.titles && TV.titles.isSmall(x) ? TV.titles.rawTitle(x) : x[f];
                 if (f === "cat") { v = idx[v]; cc[v === undefined ? cc.length - 1 : v]++; r.push(v); continue; }
                 r.push(f === "id" ? String(v).slice(cut) : (v === undefined || v === "" ? null : v));
             }
@@ -4359,6 +4383,7 @@
 
     restoreThemes();            // the titles already known for your hidden themes, before anything is drawn
     TV.data = {
+        tidyPortalTitle: tidyPortalTitle,
         loadKidTitles: loadKidTitles, kidCat: kidCat,
         history: history, forgetHistory: forgetHistory, clearHistory: clearHistory,
         // the User Agent you gave a playlist (Settings), for the requests and streams of its server

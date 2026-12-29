@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.8.10";
+    TV.VERSION = "3.8.11";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -958,7 +958,7 @@
         if (!st || TV.PORTRAIT) return;
         if (on && !w) {
             w = el("span", "status__busy"); w.id = "busyDot"; w.title = T("Updating your playlist…");
-            w.innerHTML = TV.SMALL ? TV.icon("restart", 26) : TV.spinner(26);
+            w.innerHTML = TV.spinner(26);
             st.insertBefore(w, st.firstChild); fitTop();
         } else if (!on && w) { w.parentNode.removeChild(w); fitTop(); }
     });
