@@ -1957,6 +1957,7 @@ html:not(.is-touch) .schip.is-focused { box-shadow: 0 0 0 4px var(--blue, #0a84f
 .qc__none { color: rgba(255,255,255,0.3); letter-spacing: 6px; }
 .qc__wait { width: 54px; height: 54px; border-radius: 50%; border: 5px solid rgba(255,255,255,0.2); border-top-color: #fff; animation: qcspin 0.9s linear infinite; }
 @keyframes qcspin { to { transform: rotate(360deg); } }
+html.lite body.reduce-motion:not(.reduce) .qc__wait { animation: qcspin 0.9s linear infinite !important; }
 .is-portrait .qc__code { min-width: 0; width: 100%; }
 
 /* (2.1) a series whose provider did not answer: why there are no episodes, above "Try Again" */
