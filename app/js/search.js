@@ -327,7 +327,7 @@
             var s = new TV.Strip({ title: title, items: items.slice(), kind: kind === "hiddenAction" || kind === "recent" || kind === "ask" || kind === "replay" || kind === "youtube" ? "channel" : kind, height: kind === "poster" ? 440 : kind === "podcast" ? (TV.PORTRAIT ? 312 : 370) : 290,
                 make: function (it) { if (kind === "hiddenAction") return recentCard(it);
                     var card = kind === "ask" ? TV.ask.card(it) : kind === "podcast" ? TV.podcastPages.showCard(it) : kind === "youtube" ? (it.find ? findCard(it) : TV.ytChannels.card(it)) : kind === "poster" ? TV.card.poster(it) : kind === "replay" ? replayCard(it) : kind === "recent" ? recentCard(it) : TV.card.channel(it);
-                    if (kind === "poster" && hiddenTerm === query.trim()) { var sub = card.querySelector(".card__sub"), cat = D.catOf(it); if (sub && cat && cat.name) sub.textContent = (it.year ? it.year + " · " : "") + cat.name + (cat.srcName ? " · " + cat.srcName : ""); }
+                    if (kind === "poster" && hiddenTerm === query.trim()) { var sub = card.querySelector(".card__sub"), cat = D.catOf(it); if (sub && cat && (cat.raw || cat.name)) { sub.classList.add("is-category"); sub.textContent = T("Category") + ": " + (cat.raw || cat.name) + (cat.srcName ? " · " + T("Playlist") + ": " + cat.srcName : ""); } }
                     return card; } });
             s.kindOf = kind; s.what = what;
             strips.push(s); resIn.appendChild(s.root);
@@ -581,6 +581,7 @@
             var s = strips[zone], it = s.current();
             if (!it) return;
             if (s.kindOf === "hiddenAction") { hiddenTerm = query.trim(); portalQuery = ""; portalState = null; run(); zone = strips.length ? 0 : home(); paint(); return; }
+            if (hiddenTerm === query.trim() && TV.pref("t5debug") && (it.kind === "movie" || it.kind === "series")) { var ct = D.catOf(it), src = D.sourceOf(it); TV.log("hidden search selection: category=" + (ct.raw || ct.name || "unknown") + "; playlist=" + (src && src.name || "unknown")); }
             if (s.kindOf === "recent") { query = it.name; drawField(); run(); zone = strips.length ? 0 : "field"; paint(); return; }
             if (s.kindOf === "ask") { TV.ask.ok(it); return; }
             addRecent(query);

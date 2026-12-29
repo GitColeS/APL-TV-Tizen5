@@ -845,7 +845,7 @@
                     if (!wrong && TV.meta.wrongCover(item, m)) right(m); else if (!wrong) fromTmdb();
                     if ((m.imdb && !ownRate) || (!item.year && m.year)) TV.later(function () {
                         if (m.imdb && !ownRate) rate.innerHTML = TV.meta.imdbBadge(m.imdb);
-                        if (!item.year && m.year && sub.className.indexOf("is-cal") < 0) sub.textContent = m.year;
+                        if (!item.year && m.year && sub.className.indexOf("is-cal") < 0 && sub.className.indexOf("is-category") < 0) sub.textContent = m.year;
                     });
                 });
             };
