@@ -1083,7 +1083,7 @@
         teamLogoSaid[key] = 1; teamLogoCount++;
         TV.log("team logo: " + String(ch.name).slice(0, 80) + " · " + source + " · " + (hostOf(url) || "local"));
     }
-    function sportsAuto(ch) { return !!(TV.epg && TV.epg.sportsAuto && TV.epg.sportsAuto(ch)); }
+    function sportsAuto(ch) { return !!(TV.epg && ((TV.epg.sportsAuto && TV.epg.sportsAuto(ch)) || (TV.epg.teamAuto && TV.epg.teamAuto(ch)))); }
     function chanLogo(ch, show) {
         // Old automatic logos can already be attached to the catalog. Recheck numbered
         // sports channels through the corrected lookup, while keeping manual choices.
