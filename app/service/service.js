@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.11") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.12") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.8.11";
+var PORT = 8765, VERSION = "3.8.12";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -1900,10 +1900,17 @@ function relayFrameRate(points) {
     }
     if (gaps.length < 11) return 0;
     gaps.sort(function (a, b) { return a - b; });
-    var mid = gaps[Math.floor(gaps.length / 2)], n = 0, sum = 0;
+    var mid = gaps[Math.floor(gaps.length / 2)], n = 0, sum = 0, matched = 0;
     if (mid < 750 || mid > 9000) return 0; // 10–120 fps
-    gaps.forEach(function (d) { if (Math.abs(d - mid) <= mid * 0.04) { sum += d; n++; } });
-    return n >= gaps.length * 0.9 ? Math.round(9000000 * n / sum) / 100 : 0;
+    // A missing timestamp makes a gap of two or more frames. It is evidence of a
+    // gap, not a different frame rate; still require many consecutive one-frame gaps.
+    gaps.forEach(function (d) {
+        var frames = Math.round(d / mid);
+        if (frames < 1 || frames > 4 || Math.abs(d - mid * frames) > mid * 0.04 * frames) return;
+        matched++;
+        if (frames === 1) { sum += d; n++; }
+    });
+    return matched >= gaps.length * 0.9 && n >= 11 && n >= gaps.length * 0.6 ? Math.round(9000000 * n / sum) / 100 : 0;
 }
 function relayFrameSample(done) {
     var tail = Buffer.alloc ? Buffer.alloc(0) : new Buffer(0), locked = false, seen = 0, points = [], pid = -1, first = -1, last = false;
@@ -1911,7 +1918,7 @@ function relayFrameSample(done) {
         if (last) return;
         last = true;
         tail = null;
-        done(relayFrameRate(points));
+        done(relayFrameRate(points), points.length, seen);
     }
     function push(chunk) {
         if (last) return;
@@ -1959,25 +1966,37 @@ function validFpsId(id) { return typeof id === "string" && /^[a-z0-9]{8,40}$/.te
 function watchRelayFrames(up, id) {
     if (!validFpsId(id)) return;
     if (!relayFps[id] && Object.keys(relayFps).length >= 32) delete relayFps[Object.keys(relayFps)[0]];
-    var state = relayFps[id] || (relayFps[id] = { fps: 0, at: 0, active: false });
+    var state = relayFps[id] || (relayFps[id] = { fps: 0, at: 0, active: false, measured: 0, failedLog: 0 });
     if (state.active || Date.now() - state.at < 8000) return;
     state.active = true;
-    var sample = relayFrameSample(function (fps) {
+    var sample = null, timer = null, ended = false;
+    function close() {
+        if (ended) return;
+        ended = true; clearTimeout(timer);
+        if (sample) sample.finish();
+        up.removeListener("end", close); up.removeListener("close", close); up.removeListener("error", close);
         state.active = false;
-        state.at = Date.now();
-        if (fps) {
-            if (state.fps !== fps) log("relay: estimated stream FPS " + fps + " from MPEG-TS video timestamps");
-            state.fps = fps;
-        } else state.fps = 0;
-        up.removeListener("data", sample.push);
-        up.removeListener("end", sample.finish);
-        up.removeListener("close", sample.finish);
-        up.removeListener("error", sample.finish);
-    });
-    up.on("data", sample.push);
-    up.once("end", sample.finish);
-    up.once("close", sample.finish);
-    up.once("error", sample.finish);
+    }
+    function startSample() {
+        if (ended) return;
+        sample = relayFrameSample(function (fps, count, bytes) {
+            up.removeListener("data", sample.push);
+            sample = null; state.at = Date.now();
+            if (fps) {
+                if (state.fps !== fps) log("relay: estimated stream FPS " + fps + " from MPEG-TS video timestamps");
+                state.fps = fps; state.measured = state.at;
+            } else if (state.at - state.failedLog >= 60000) {
+                state.failedLog = state.at;
+                log("relay: FPS sample unavailable (" + count + " video timestamps, " + Math.round(bytes / 1024) + " KB inspected)");
+            }
+            // Long-running streams must be sampled again: a single early sample can
+            // contain a discontinuity, too few timestamps, or just the wrong data.
+            if (!ended) timer = setTimeout(startSample, fps ? 30000 : 8000);
+        });
+        up.on("data", sample.push);
+    }
+    up.once("end", close); up.once("close", close); up.once("error", close);
+    startSample();
 }
 
 var pxHeaders = {};
@@ -7143,7 +7162,7 @@ function handler(req, res) {
     if (path === "/px/fps") {
         if (!local || req.method !== "GET") { send(res, 403, { error: "local only" }); return; }
         var sample = validFpsId(q.f) && relayFps[q.f];
-        send(res, 200, { fps: sample && sample.fps || 0 }); return;
+        send(res, 200, { fps: sample && Date.now() - sample.measured < 60000 && sample.fps || 0 }); return;
     }
     if (path === "/px" || path.indexOf("/px/f/") === 0) { pxServe(req, res, q); return; }
     if (path.indexOf("/hls/best/") === 0) { hlsBestServe(req, res, q); return; }
