@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "3.8.18";
+    TV.VERSION = "3.8.19";
     // a store's package (TV.STORE): no price nor link to buy elsewhere, the stores' rule
     TV.DONATE = TV.STORE ? "" : "https://aplsuite.com/supporter";     // (2.2.1) the Supporter page (Settings > About, the note now and then), was Ko-fi
     var BASE = [
@@ -366,7 +366,7 @@
                 return;
             }
             var v = viewOf(current);
-            if (TV.isBack(code)) {
+            if (TV.isBack(code) && !(v.canRepeatKey && v.canRepeatKey(code))) {
                 if (v.backHandled && v.backHandled()) return;
                 /* (2.1) a phone has no focus on the tabs: Back goes back at once, Settings to the page you came from,
                    any other page to Home, Home asks whether to quit (it took two presses, the first one doing nothing) */
@@ -392,6 +392,9 @@
             if (focusOn === "tabs") { clearTimeout(switchTimer); if (current !== TABS[tabIndex].id) go(TABS[tabIndex].id); toView(); return; }
             viewOf(current).ok();
         },
+        canRepeatOk: function () { var v = viewOf(current); return focusOn === "view" && !!v.canRepeatOk && v.canRepeatOk(); },
+        repeatOk: function () { var v = viewOf(current); if (focusOn === "view" && v.repeatOk) v.repeatOk(); },
+        canRepeatKey: function (code) { var v = viewOf(current); return focusOn === "view" && !!v.canRepeatKey && v.canRepeatKey(code); },
         canHold: function () { var v = viewOf(current); return focusOn === "view" && !!v.longOk && (!v.canHold || v.canHold()); },
         onHoldStart: function () { var v = viewOf(current); if (focusOn === "view" && v.onHoldStart) v.onHoldStart(); },     // (2.4.2, #150) Search's microphone listens from the press
         longOk: function () { viewOf(current).longOk(); }
