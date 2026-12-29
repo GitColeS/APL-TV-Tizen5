@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.13") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.14") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.8.13";
+var PORT = 8765, VERSION = "3.8.14";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -1900,17 +1900,20 @@ function relayFrameRate(points) {
     }
     if (gaps.length < 11) return 0;
     gaps.sort(function (a, b) { return a - b; });
-    var mid = gaps[Math.floor(gaps.length / 2)], n = 0, sum = 0, matched = 0;
+    var mid = gaps[Math.floor(gaps.length / 2)], n = 0, framesTotal = 0, sum = 0, matched = 0;
     if (mid < 750 || mid > 9000) return 0; // 10–120 fps
     // A missing timestamp makes a gap of two or more frames. It is evidence of a
     // gap, not a different frame rate; still require many consecutive one-frame gaps.
+    // Some encoders round timestamps to milliseconds: adjacent 60 fps frames
+    // alternate 1440 and 1530 ticks even though the rate is stable.
+    var tolerance = Math.max(mid * 0.04, 95);
     gaps.forEach(function (d) {
         var frames = Math.round(d / mid);
-        if (frames < 1 || frames > 4 || Math.abs(d - mid * frames) > mid * 0.04 * frames) return;
-        matched++;
-        if (frames === 1) { sum += d; n++; }
+        if (frames < 1 || frames > 4 || Math.abs(d - mid * frames) > tolerance * frames) return;
+        matched++; framesTotal += frames; sum += d;
+        if (frames === 1) n++;
     });
-    return matched >= gaps.length * 0.9 && n >= 11 && n >= gaps.length * 0.6 ? Math.round(9000000 * n / sum) / 100 : 0;
+    return matched >= gaps.length * 0.9 && n >= 11 && n >= gaps.length * 0.6 ? Math.round(9000000 * framesTotal / sum) / 100 : 0;
 }
 // Aggregate timing gaps only, never the stream URL or payload.
 function relayGapSummary(points) {

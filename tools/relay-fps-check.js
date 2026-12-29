@@ -29,6 +29,10 @@ assert.strictEqual(sample(Buffer.from('FRAME-RATE=60')), 0);
 const gaps = []; let pts = 0;
 for (let i = 0; i < 50; i++) { gaps.push(pts); pts += i % 7 === 0 ? 7200 : 3600; }
 assert.strictEqual(x.relayFrameRate(gaps), 25);
+// Actual observed gap counts from a feed that rounds each timestamp to milliseconds.
+const rounded = [0]; let clock = 0;
+for (const d of [].concat(Array(42).fill(1530), Array(19).fill(1440), Array(2).fill(2970))) { clock += d; rounded.push(clock); }
+assert.ok(Math.abs(x.relayFrameRate(rounded) - 59.94) < 0.1);
 assert.strictEqual(x.relayFrameRate([0,1800,3900,4720,6040,9800,11400,16600,19100,23041,27230,28768,32000]), 0);
 const up = new EventEmitter(); x.watchRelayFrames(up, 'test0001');
 up.emit('data', Buffer.alloc(65536));
