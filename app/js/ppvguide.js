@@ -57,11 +57,17 @@
             });
             a.sort(function (x, y) { return x[0] - y[0]; });
             var unique = [];
-            a.forEach(function (p) { if (!unique.length || unique[unique.length - 1][0] !== p[0]) unique.push(p); });
+            /* A number can be reused for different broadcasts at the same start. Keep the
+               boundary, but leave that interval to the provider's guide rather than guessing. */
+            a.forEach(function (p) {
+                var last = unique[unique.length - 1];
+                if (!last || last[0] !== p[0]) unique.push([p[0], p[1]]);
+                else if (last[1] && last[1].toLowerCase() !== p[1].toLowerCase()) last[1] = "";
+            });
             var list = [];
             for (var i = 0; i < unique.length; i++) {
                 var p = unique[i], end = Math.min(p[0] + CAP, i + 1 < unique.length ? unique[i + 1][0] : Infinity);
-                if (end > min) list.push([p[0], end, p[1], ""]);
+                if (p[1] && end > min) list.push([p[0], end, p[1], ""]);
             }
             if (list.length) out[n] = list;
         });
