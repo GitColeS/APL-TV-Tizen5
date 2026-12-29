@@ -1458,6 +1458,19 @@
         // not answered: nothing kept about those channels, asked again later
         return part().then(function (f) { return { found: f, ok: true }; }, function (e) { if (gSaid++ < 3) TV.log("guide logos, further: " + (e && e.message)); return { found: found, ok: false }; });
     }
+    /* Canadian numbered sports channels often use "SPORTSNET+ 01" in a playlist
+       and "SN+ 1" in the public logo directory. Try the same number first. The
+       directory also has a plain network mark we can reuse for higher numbers. */
+    function sportsLogoKeys(c) {
+        var m = /\b(tsn|sportsnet|sn)\s*(?:\+|plus)\s*0*(\d{1,3})\b/i.exec(String(nameHere(c) || ""));
+        if (!m || +m[2] < 1 || +m[2] > 100) return null;
+        var tsn = m[1].toLowerCase() === "tsn", n = String(+m[2]), pad = n.length < 2 ? "0" + n : n;
+        var bases = tsn ? ["tsnplus"] : ["snplus", "sportsnetplus"], keys = [];
+        bases.forEach(function (k) {
+            [k + n, k + pad].forEach(function (x) { if (keys.indexOf(x) < 0) keys.push(x); });
+        });
+        return { keys: keys, fallback: tsn ? "tsnplus10" : "snplus10" };
+    }
     function askLogos() {
         gTimer = null;
         if (gBusy) return;
@@ -1479,8 +1492,12 @@
                 if (ct.adult || gNoServer || !TV.cloud || !TV.cloud.ok()) { settle(c, st && codes.indexOf("us") >= 0 ? netLogo(st.net) : "", false); continue; }
                 // (2.4.2) the server had none in these same countries lately: its name, without asking
                 if (gNeg[c.id] === codes.join(",")) { glogo[c.id] = ""; settle(c, "", false); continue; }
+                var sports = sportsLogoKeys(c);
+                if (sports && codes.indexOf("ca") < 0) codes = codes.concat("ca");
                 codesOf[c.id] = codes;
-                logoKeys(c).forEach(function (k) { codes.forEach(function (code) { var l = q[code] = q[code] || {}; if (!l[k]) { l[k] = 1; n++; } }); });
+                var searchKeys = logoKeys(c);
+                if (sports) searchKeys = searchKeys.concat(sports.keys, [sports.fallback]);
+                searchKeys.forEach(function (k) { codes.forEach(function (code) { var l = q[code] = q[code] || {}; if (!l[k]) { l[k] = 1; n++; } }); });
                 // (2.5.5) the United States' list is full: the worldwide one ("zz") has the stations too
                 if (st && st.key) ["us", "zz"].forEach(function (x) { q[x] = q[x] || {}; if (!q[x][st.key]) { q[x][st.key] = 1; n++; } });
                 batch.push(c);
@@ -1494,13 +1511,15 @@
             return (bare ? Promise.resolve(null) : TV.cloud.post("/v1/logos", { q: body }, 20000)).then(function (j) {
                 var logos = (j && j.logos) || {}, got = 0, left = [], more = 0;
                 batch.forEach(function (c) {
-                    var codes = codesOf[c.id], keys = logoKeys(c), url = "", known = false;
+                    var codes = codesOf[c.id], keys = logoKeys(c), sports = sportsLogoKeys(c), url = "", known = false;
+                    if (sports) keys = keys.concat(sports.keys);
                     for (var i = 0; i < codes.length && !url; i++) {
                         var l = logos[codes[i]];
                         if (!l) continue;
                         known = true;
                         for (var k = 0; k < keys.length && !url; k++) url = l[keys[k]] || "";
                     }
+                    if (!url && sports && logos.ca) url = logos.ca[sports.fallback] || "";
                     var st = !url && codes.indexOf("us") >= 0 ? station(nameHere(c), isLocal(TV.data && TV.data.catOf ? TV.data.catOf(c) : null)) : null;
                     if (st) url = st.key && (logos.us && logos.us[st.key] || logos.zz && logos.zz[st.key]) || netLogo(st.net);
                     if (url) got++; else if (wideKeys(c).length) { left.push(c); return; }
