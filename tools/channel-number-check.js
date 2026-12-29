@@ -1,0 +1,14 @@
+"use strict";
+var fs = require("fs"), vm = require("vm"), assert = require("assert");
+var s = fs.readFileSync("app/js/osd.js", "utf8");
+var a = s.indexOf("    var numBuf ="), b = s.indexOf("    function liveKey(", a);
+assert.ok(a >= 0 && b > a);
+var timer, result, shown = {}, box = { textContent: "", classList: { add: function () {}, remove: function () {} } };
+var ctx = { root: box, numBox: box, open: true, clearTimeout: function () {}, setTimeout: function (fn, ms) { timer = { fn: fn, ms: ms }; } };
+vm.runInNewContext(s.slice(a, b), ctx);
+[1,2,3,4,5,6,7,8,9,0].forEach(function (d) { ctx.number(d, function (n) { result = n; }); });
+assert.strictEqual(box.textContent, "1234567890");
+assert.strictEqual(timer.ms, 2500);
+timer.fn();
+assert.strictEqual(result, 1234567890);
+console.log("Channel number checks passed");

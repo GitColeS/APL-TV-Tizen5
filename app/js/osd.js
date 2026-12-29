@@ -2801,7 +2801,8 @@
     var numBuf = "", numTimer = null;
     function number(d, done) {
         if (!root) build();
-        numBuf = (numBuf + d).slice(-4);
+        // Keep the leading digits for long provider channel numbers.
+        if (numBuf.length < 10) numBuf += String(d);
         numBox.textContent = numBuf;
         numBox.classList.add("is-on");
         root.classList.add("is-on");
@@ -2811,7 +2812,7 @@
             numBox.classList.remove("is-on");
             if (!open) root.classList.remove("is-on");
             done(n);
-        }, 1400);
+        }, 2500);
     }
 
     function liveKey(code) {
