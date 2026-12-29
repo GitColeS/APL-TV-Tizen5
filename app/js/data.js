@@ -770,8 +770,8 @@
     // Keep provider titles intact on disk; only their displayed form is changed.
     var portalSuffixSources = {}, portalSuffixCats = {};
     function suffixWords(s) { return S.fold(s).replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim().split(" ").sort().join(" "); }
-    function tidyPortalTitle(srcId, title) {
-        if (!title || !portalSuffixSources[srcId] || TV.pref("tidyVodSuffix") === false) return title;
+    function tidyPortalTitle(srcId, title, force) {
+        if (!title || !portalSuffixSources[srcId] || (!force && TV.pref("tidyVodSuffix") === false)) return title;
         var m = /^(.*\S)\s+[-|]\s+([^-]+?)(\s+(?:s|season\s*)\d{1,2})?$/i.exec(title);
         if (!m) return title;
         var names = portalSuffixCats[srcId];
@@ -1740,10 +1740,57 @@
     /* Search in the saved copy too (js/search.js after its first results): the titles' searchable forms of each part of
        it are made the first time and saved with it (a line each), the next searches read those only */
     var moreFound = { q: null };
+    // Put only the few newly found titles into the live catalog. Rebuilding both
+    // complete VOD lists after every search page can exhaust memory on older TVs.
+    function mergePortalItems(srcId, kind, part, rows) {
+        var src = sourceOf({ src: srcId }), m = merged && merged[kind];
+        if (!src || src.off || !forProfile(src) || !m || m.byId.parts[srcId] !== part) return 0;
+        var wanted = {}, inPart = {}, inMerged = {}, catMap = {}, catAdded = false, start = m.items.length;
+        rows.forEach(function (x) { wanted[x.id] = 1; });
+        part.items.forEach(function (x) { if (wanted[x.id]) inPart[x.id] = 1; });
+        m.items.forEach(function (x) { if (wanted[x.id]) inMerged[x.id] = 1; });
+        m.cats.forEach(function (ct) { catMap[ct.id] = ct; });
+        var partCats = {};
+        part.cats.forEach(function (ct) { partCats[ct.id] = ct; });
+        rows.forEach(function (x) {
+            if (inMerged[x.id]) return;
+            inMerged[x.id] = 1;
+            var ct = catMap[x.cat] || partCats[x.cat];
+            if (!ct) return;
+            if (!catMap[x.cat]) {
+                if (ct.raw) { var info = S.category(ct.raw); ct.name = info.name; ct.tag = info.tag; ct.lang = info.lang; ct.adult = info.adult; ct.group = info.group; }
+                ct.ctag = ct.tag;
+                if (TV.pref("tidyNames") === false && ct.raw) { ct.name = ct.raw; ct.tag = ""; }
+                ct.srcName = sources().filter(notDebrid).length > 1 ? src.name : "";
+                ct.count = 0; catMap[x.cat] = ct; m.cats.push(ct); catAdded = true;
+            }
+            if (!inPart[x.id]) { part.items.push(x); inPart[x.id] = 1; }
+            m.items.push(x);
+            (m.byCat[x.cat] = m.byCat[x.cat] || []).push(x);
+            ct.count = part.capped && part.capped.total && part.capped.total[x.cat] ? Math.max(ct.count || 0, part.capped.total[x.cat], m.byCat[x.cat].length) : (ct.count || 0) + 1;
+        });
+        var n = m.items.length - start;
+        part.cats = part.cats.map(function (ct) { return catMap[ct.id] || ct; });
+        if (!n) return 0;
+        if (catAdded) {
+            merged._catMap = null;
+            if (TV.pref("tidyCats") !== false) m.cats = S.sortCategories(m.cats);
+            var ord = TV.pref("catOrder") || {}; m.cats = inOrder(m.cats, ord[kind]);
+            applyOff();
+        }
+        // The last searchable block may have been made before these items arrived.
+        prefolding = null;
+        if (forms[kind] && start % BLK && forms[kind].blocks.length) forms[kind].blocks.pop();
+        idxCache = {}; topLists = {}; genreLists = {}; trendLists = {}; oldMovies = null; refIndex = null;
+        moreCats = {}; moreOrder = []; moreFound = { q: null }; groupCache = {}; verIndex = null;
+        vodGen++; idxWaiting = {}; topLoading = {}; trendLoading = {}; genreLoading = {};
+        portalSuffixCats[srcId] = null;
+        return n;
+    }
     function keepPortalFound(srcId, found) {
         var c = cats[srcId];
         if (!c || !stillThere(srcId)) return Promise.resolve(0);
-        var added = 0;
+        var added = 0, visible = 0;
         return sequence(["movies", "series"], function (kind) {
             var rows = found[kind].items, part = c[kind];
             if (!rows.length) return;
@@ -1759,13 +1806,21 @@
             }).then(function (result) {
                 if (!result || cats[srcId] !== c) return;
                 part.cats = result.cats;
-                result.added.forEach(function (item) { part.items.push(item); added++; });
-                if (part.capped) part.capped.n = result.n;
+                added += result.added.length;
+                if (part.capped) {
+                    part.capped.n = result.n;
+                    result.added.forEach(function (x) { if (part.capped.total) part.capped.total[x.cat] = (part.capped.total[x.cat] || 0) + 1; });
+                }
+                var n = mergePortalItems(srcId, kind, part, rows);
+                visible += n;
+                // A disabled source or a different profile is kept on disk and will be
+                // read when enabled, rather than appearing in the current profile.
             });
         }).then(function () {
-            TV.log("portal search: " + added + " new titles saved");
-            if (added) { updateSource(srcId, { counts: { live: c.live.chans.length, movies: nOf(c.movies), series: nOf(c.series) } }); rebuild(true); }
-            return added;
+            TV.log("portal search: " + added + " new titles saved, " + visible + " added to the current catalog");
+            if (added || visible) updateSource(srcId, { counts: { live: c.live.chans.length, movies: nOf(c.movies), series: nOf(c.series) } });
+            if (visible) fire("catalog");
+            return visible;
         });
     }
     function searchMore(q0, done) {
@@ -2746,7 +2801,7 @@
     function setWords(l) { TV.setPref("hiddenWords", l); groupCache = {}; fire("hidden"); }
     function anyTitleHidden() { if (themeCount || themesOn().length || wordTest()) return true; for (var k in hiddenMap()) return true; return false; }
     function anyHidden() { return TV.profiles.isKid() || offCount > 0 || anyTitleHidden() || !!chanHiddenIds(); }
-    function isHidden(x) {
+    function isHidden(x, ignoreCategory) {
         if (!x) return false;
         // (2.0) a kids profile: its films and series are TMDB's for its age wherever they are (their categories are shut),
         // still not the ones you hid; its channels go on to the usual checks
@@ -2760,7 +2815,7 @@
             }
             if (!kidOK(x)) return true;
         }
-        if (offCount && catOf(x).off) return true;
+        if (ignoreCategory !== true && offCount && catOf(x).off) return true;
         if (!x.kind && chanHiddenIds() && chanHiddenIds()[x.id]) return true;      // a channel you hid
         if (!anyTitleHidden()) return false;
         if (wordHit(x)) return true;
@@ -4269,7 +4324,7 @@
         return all.filter(function (x) { return vkNow(x) === vk && (adult || !catOf(x).adult) && (!hid || !isHidden(x)); });
     }
 
-    function searchRun(q, limit) {
+    function searchRun(q, limit, hiddenOnly) {
         q = S.fold(q);
         if (!q || !merged) return { live: [], movies: [], series: [] };
         var words = q.split(" "), adult = TV.pref("showAdult"), hid = anyHidden();
@@ -4288,7 +4343,10 @@
             var t = S.fold(x.title || x.name);
             return SAME.test(t) ? 0 : STRONG.test(t) ? 1 : WORD.test(t) ? 2 : 3;
         }
-        function fits(x) { return (adult || !catOf(x).adult) && !(hid && isHidden(x)); }
+        function fits(x) {
+            if (hiddenOnly) return !TV.profiles.isKid() && !!catOf(x).off && (adult || !catOf(x).adult) && !isHidden(x, true);
+            return (adult || !catOf(x).adult) && !(hid && isHidden(x));
+        }
         function strong(t) { return STRONG.test(t); }
         // (2.4.2) the movies and series through their forms (formScan), the longest word first
         function scanVod(kind) {
@@ -4302,7 +4360,7 @@
             for (var i = 0; i < arr.length; i++) {
                 var x = arr[i];
                 if (out.length >= max && !more) break;
-                if (!match(x) || !(adult || !catOf(x).adult) || (hid && isHidden(x))) continue;
+                if (!match(x) || !fits(x)) continue;
                 if (out.length < max) out.push(x);
                 else if (extra < max && STRONG.test(x._f)) { out.push(x); extra++; }
             }
@@ -4344,8 +4402,8 @@
         });
     }
     function now() { return global.performance && global.performance.now ? global.performance.now() : Date.now(); }
-    function search(q, limit) {
-        var t0 = now(), r = searchRun(q, limit);
+    function search(q, limit, hiddenOnly) {
+        var t0 = now(), r = searchRun(q, limit, hiddenOnly);
         perfNote("search", now() - t0);
         return r;
     }

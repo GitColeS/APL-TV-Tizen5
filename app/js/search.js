@@ -266,7 +266,7 @@
     }
     // (2.4.3) "Find on YouTube": two lines under its magnifier in every language
     function findCard(it) { var c = recentCard(it), l = c.querySelector(".card__logo"); l.classList.remove("is-long"); l.classList.add("is-find"); return c; }
-    var portalQuery = "", portalTimer = null, portalQueue = Promise.resolve(), portalState = null;
+    var portalQuery = "", portalTimer = null, portalQueue = Promise.resolve(), portalState = null, hiddenTerm = "";
     function portalSpin(on) {
         var status = TV.$("status"), dot = TV.$("portalSearchDot");
         if (on && visible && status && !dot) {
@@ -281,17 +281,22 @@
         var term = q.trim();
         if (term.length < 3 || term === portalQuery || !TV.stalker || !TV.stalker.searchPage) return;
         portalQuery = term;
-        var state = portalState = { term: term, pending: 0 };
+        var state = portalState = { term: term, pending: 0, hidden: 0, hiddenOnly: hiddenTerm === term };
         var list = D.sources().filter(function (src) { return !src.off && src.type === "stalker" && D.catalogOf(src.id); });
         list.forEach(function (src) {
             ["movies", "series"].forEach(function (kind) {
                 if (src.skip && src.skip[kind]) return;
                 function page(n) {
                     if (query.trim() !== term || !visible || n > 50 || D.sources().some(function (s) { return s.id === src.id && s.off; })) return Promise.resolve();
-                    return TV.stalker.searchPage(src, kind, term, n).then(function (found) {
+                    return TV.stalker.searchPage(src, kind, term, n, state.hiddenOnly).then(function (found) {
                         if (query.trim() !== term || !visible) return;
+                        var beforeHidden = state.hidden; state.hidden += found.hidden || 0;
                         return D.keepPortalFound(src.id, found).then(function (added) {
-                            if (added && query.trim() === term && visible) run();
+                            if ((added || (!beforeHidden && state.hidden)) && query.trim() === term && visible) {
+                                run();
+                                if (typeof zone === "number" && zone >= strips.length) zone = strips.length ? strips.length - 1 : home();
+                                paint();
+                            }
                             if (found.more) return page(n + 1);
                         });
                     }).catch(function (e) { TV.log("portal search failed: " + e.message); });
@@ -307,6 +312,7 @@
         portalSpin(state.pending > 0 && query.trim() === term);
     }
     function run() {
+        if (hiddenTerm && hiddenTerm !== query.trim()) hiddenTerm = "";
         if (portalState && portalState.term !== query.trim()) { portalState = null; portalSpin(false); }
         clearTimeout(portalTimer);
         if (visible && query.trim().length >= 3 && query.trim() !== portalQuery) {
@@ -318,8 +324,11 @@
         var my = ++asked;
         function add(title, items, kind, what) {
             if (!items.length) return null;
-            var s = new TV.Strip({ title: title, items: items.slice(), kind: kind === "recent" || kind === "ask" || kind === "replay" || kind === "youtube" ? "channel" : kind, height: kind === "poster" ? 440 : kind === "podcast" ? (TV.PORTRAIT ? 312 : 370) : 290,
-                make: function (it) { return kind === "ask" ? TV.ask.card(it) : kind === "podcast" ? TV.podcastPages.showCard(it) : kind === "youtube" ? (it.find ? findCard(it) : TV.ytChannels.card(it)) : kind === "poster" ? TV.card.poster(it) : kind === "replay" ? replayCard(it) : kind === "recent" ? recentCard(it) : TV.card.channel(it); } });
+            var s = new TV.Strip({ title: title, items: items.slice(), kind: kind === "hiddenAction" || kind === "recent" || kind === "ask" || kind === "replay" || kind === "youtube" ? "channel" : kind, height: kind === "poster" ? 440 : kind === "podcast" ? (TV.PORTRAIT ? 312 : 370) : 290,
+                make: function (it) { if (kind === "hiddenAction") return recentCard(it);
+                    var card = kind === "ask" ? TV.ask.card(it) : kind === "podcast" ? TV.podcastPages.showCard(it) : kind === "youtube" ? (it.find ? findCard(it) : TV.ytChannels.card(it)) : kind === "poster" ? TV.card.poster(it) : kind === "replay" ? replayCard(it) : kind === "recent" ? recentCard(it) : TV.card.channel(it);
+                    if (kind === "poster" && hiddenTerm === query.trim()) { var sub = card.querySelector(".card__sub"), cat = D.catOf(it); if (sub && cat && cat.name) sub.textContent = (it.year ? it.year + " · " : "") + cat.name + (cat.srcName ? " · " + cat.srcName : ""); }
+                    return card; } });
             s.kindOf = kind; s.what = what;
             strips.push(s); resIn.appendChild(s.root);
             return s;
@@ -335,13 +344,18 @@
             return;
         }
         if (query.trim().length < 3) { portalQuery = ""; portalState = null; portalSpin(false); }
-        var r = D.search(query, 40);
+        var r = D.search(query, 40, hiddenTerm === query.trim());
         // Asked by voice for movies (or series, or channels): that row comes first
         var rows = [[T("Channels"), r.live, "channel", "live"], [T("Movies"), r.movies, "poster", "movies"], [T("Series"), r.series, "poster", "series"]];
         if (scope) rows = rows.filter(function (x) { return x[3] === scope; });          // the quick search of a tab: its row only
         if (first) rows = rows.filter(function (x) { return x[3] === first; }).concat(rows.filter(function (x) { return x[3] !== first; }));
         rows.forEach(function (x) { add(x[0], x[1], x[2], x[3]); });
         var none = !strips.length;
+        if (none && !hiddenTerm && !TV.profiles.isKid()) {
+            var hidden = D.search(query, 1, true);
+            var hasHidden = (scope ? (hidden[scope] || []).length : hidden.live.length || hidden.movies.length || hidden.series.length) || (portalState && portalState.term === query.trim() && portalState.hidden);
+            if (hasHidden) add(T("Hidden Categories"), [{ id: "hiddenSearch", name: T("Show Hidden Category Results") }], "hiddenAction", "hiddenAction");
+        }
         // (3.0) podcasts with these words in their name: yours and the ones we know, nothing is asked anywhere
         var pods = !scope && TV.podcasts && TV.pref("podcastsTab") !== false && query.trim().length > 2 ? TV.podcasts.known(query).slice(0, 12) : [];
         add(T("Podcasts"), pods, "podcast", "podcast");
@@ -509,7 +523,7 @@
         /* (2.5, PR #146) the focus back on the keyboard too: left in the results, it pointed at a row the empty search
            no longer has, and Search shown again drew it (paint) before enter() put it back. The suggestions made again
            only when something was typed: passing over the tab costs nothing (show makes them once you stay) */
-        hide: function () { visible = false; clearTimeout(sugSoon); clearTimeout(portalTimer); portalState = null; portalQuery = ""; portalSpin(false);
+        hide: function () { visible = false; clearTimeout(sugSoon); clearTimeout(portalTimer); portalState = null; portalQuery = ""; hiddenTerm = ""; portalSpin(false);
             var had = !!(query || scope || first); scope = ""; query = ""; first = "";
             if (hearing !== null && TV.mic) { TV.mic.cancel(); hearing = null; if (micEl) micEl.classList.remove("is-on"); }      // (2.4.2) left while it listened
             if (root) { runSoon.cancel(); zone = home(); kbDel = false; drawField(); if (had) { run(); if (results.scrollTop) results.scrollTop = 0; } }
@@ -566,6 +580,7 @@
             if (zone === "kb") { kbPress(); return; }
             var s = strips[zone], it = s.current();
             if (!it) return;
+            if (s.kindOf === "hiddenAction") { hiddenTerm = query.trim(); portalQuery = ""; portalState = null; run(); zone = strips.length ? 0 : home(); paint(); return; }
             if (s.kindOf === "recent") { query = it.name; drawField(); run(); zone = strips.length ? 0 : "field"; paint(); return; }
             if (s.kindOf === "ask") { TV.ask.ok(it); return; }
             addRecent(query);
@@ -578,7 +593,7 @@
         // in the results (the tab bar hidden): the Back button shows (js/touch.js), it brings the field and the tabs
         // back; with a finger only, a tap there opened the keyboard again and the tabs never came back
         canBack: function () { return typeof zone === "number" && !TV.PHONE; },   // (2.1) a phone: its field is right there
-        canHold: function () { return (zone === "field" && !realField) || zone === "mic" || typeof zone === "number" && strips[zone] && strips[zone].kindOf !== "replay" && strips[zone].kindOf !== "ask" && strips[zone].kindOf !== "youtube" && strips[zone].kindOf !== "podcast" && !!strips[zone].current(); },
+        canHold: function () { return (zone === "field" && !realField) || zone === "mic" || typeof zone === "number" && strips[zone] && strips[zone].kindOf !== "hiddenAction" && strips[zone].kindOf !== "replay" && strips[zone].kindOf !== "ask" && strips[zone].kindOf !== "youtube" && strips[zone].kindOf !== "podcast" && !!strips[zone].current(); },
         // (2.4.2, #150) OK pressed on the microphone: a browser listens at once, the words heard while it is held
         onHoldStart: function () { if (zone === "mic" && micKind === "web" && !TV.mic.busy()) micListen(true); },
         longOk: function () {
@@ -593,6 +608,7 @@
                 ]);
                 return;
             }
+            if (s.kindOf === "hiddenAction") return;
             if (s.kindOf === "channel") {
                 var fav = D.isFav(it.id);
                 TV.menu(it.name, [{ label: fav ? T("Remove from Favorites") : T("Add to Favorites"), icon: fav ? "starLine" : "star", run: function () { D.toggleFav(it.id); } },

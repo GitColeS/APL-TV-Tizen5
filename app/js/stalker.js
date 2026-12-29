@@ -497,18 +497,21 @@
                 var words = S.fold(searchRequest.query).split(/\s+/).filter(Boolean), matched = 0;
                 categories.forEach(function (c) {
                     if (c.fromVod) return;
-                    if (c.off || (c.adult && !TV.pref("showAdult")) || TV.data.catNameHidden(c.name)) { restricted = true; hiddenIds[c.id] = true; }
-                    else byId[c.id] = c;
+                    var blockedAdult = c.adult && !TV.pref("showAdult");
+                    var hiddenCategory = !!c.off || TV.data.catNameHidden(c.name);
+                    if (hiddenCategory || blockedAdult) restricted = true;
+                    if (c.off && !blockedAdult) hiddenIds[c.id] = true;
+                    if (!blockedAdult && (searchRequest.hiddenOnly ? !!c.off : !hiddenCategory)) byId[c.id] = c;
                 });
                 rows.forEach(function (r) {
                     if (!r) return;
                     var title = S.fold(r.name || r.o_name || "");
                     if (!words.every(function (word) { return title.indexOf(word) >= 0; })) return;
                     matched++;
-                    if (r.censored == 1 && !TV.pref("showAdult")) { hidden++; return; }
+                    if (r.censored == 1 && !TV.pref("showAdult")) return;
                     var id = r.category_id != null ? r.category_id : r.genre_id;
                     var ct = byId[src.id + ":" + (typ === "series" ? "s" : "") + id];
-                    if (!ct && restricted) { if (hiddenIds[src.id + ":" + (typ === "series" ? "s" : "") + id]) hidden++; return; }
+                    if (!ct && (restricted || searchRequest.hiddenOnly)) { if (hiddenIds[src.id + ":" + (typ === "series" ? "s" : "") + id]) hidden++; return; }
                     if (!ct) {
                         ct = { id: src.id + ":search:" + searchRequest.kind, name: T("Other"), kind: typ === "vod" ? "movie" : "series" };
                         if (!out[searchRequest.kind].cats.some(function (c) { return c.id === ct.id; })) out[searchRequest.kind].cats.push(ct);
@@ -516,6 +519,7 @@
                     if (typ === "vod") addMovies([r], ct); else addSeries([r], ct);
                 });
                 TV.log("portal search " + typ + " page " + searchRequest.page + ": " + rows.length + " rows, " + matched + " matching, " + hidden + " in hidden categories, " + (out.movies.items.length + out.series.items.length) + " usable");
+                out.hidden = hidden;
                 var per = parseInt(j.max_page_items, 10) || rows.length || 1;
                 var total = parseInt(j.total_items, 10);
                 out.more = rows.length > 0 && (isFinite(total) ? searchRequest.page * per < total : rows.length >= per);
@@ -1008,8 +1012,8 @@
 
     TV.stalker = { ahead: ahead, forget: function () { early = {}; }, early: function () { return tookLink; },          // (3.0) js/instant.js
                    MODELS: MODELS, modelOf: modelOf, load: load,
-                   searchPage: function (src, kind, query, page) {
-                       return load(src, function () {}, { movies: { cats: [], items: [] }, series: { cats: [], items: [] } }, null, false, null, null, { kind: kind, query: query, page: page });
+                   searchPage: function (src, kind, query, page, hiddenOnly) {
+                       return load(src, function () {}, { movies: { cats: [], items: [] }, series: { cats: [], items: [] } }, null, false, null, null, { kind: kind, query: query, page: page, hiddenOnly: !!hiddenOnly });
                    }, seriesInfo: seriesInfo, resolve: resolve, shortEpg: shortEpg, normMac: normMac, normPortal: normPortal, apiCandidates: apiCandidates,
                    logoAlternatives: logoAlternatives };
 })(window);

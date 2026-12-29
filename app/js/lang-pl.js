@@ -268,6 +268,8 @@ window.TV_LANG_PL = {
     "Stream Bitrate": "Szybkość transmisji strumienia",
     "Tidy Movie and Series Names": "Uporządkuj nazwy filmów i seriali",
     "Remove provider category names at the end of Stalker movie and series titles. Off: show the original titles.": "Usuwa nazwy kategorii z końca tytułów Stalker. Wyłączone: pokazuje oryginalne tytuły.",
+    "Hidden Categories": "Ukryte kategorie",
+    "Show Hidden Category Results": "Pokaż wyniki z ukrytych kategorii",
     "Frame Rate": "Liczba klatek na sekundę",
     "Estimated Stream FPS": "Szacowana liczba klatek strumienia",
     "Return to Direct Playback": "Wróć do odtwarzania bezpośredniego",

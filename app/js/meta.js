@@ -187,8 +187,15 @@
         return tmdb("/" + (kind === "series" || kind === "tv" ? "tv" : "movie") + "/" + id + "/external_ids").then(function (j) { return (j && j.imdb_id) || ""; }, function () { return ""; });
     }
 
-    function cacheKey(item) {
+    // Match by the actual title even when the provider appends a category; the
+    // display preference only controls what the user sees, not lookup quality.
+    function providerSearchTitle(item) {
         var t = S.title(item.name || item.title);
+        if (TV.data && TV.data.tidyPortalTitle) t.title = TV.data.tidyPortalTitle(item.src, t.title, true);
+        return t;
+    }
+    function cacheKey(item) {
+        var t = providerSearchTitle(item);
         return "v5:" + (item.kind === "series" ? "tv" : "movie") + ":" + S.fold(t.title) + ":" + (t.year || item.year || "");
     }
 
@@ -249,7 +256,7 @@
         if (!item || !item.poster || item.virtual || !d || !d.foreign || (item.kind !== "movie" && item.kind !== "series") || (d.ownInfo && d.ownInfo(item)) || !d.foreign(item)) return false;
         var id = +(item._ref && item._ref.id) || +item.tmdb || 0;
         if (id) return id === +m.tmdbId;
-        var t = S.fold(S.title(item.name || item.title).title), y = +item.year || 0;
+        var t = S.fold(providerSearchTitle(item).title), y = +item.year || 0;
         return !!t && (t === S.fold(m.title || "") || t === S.fold(m.original || "")) && !!y && Math.abs(y - (parseInt(m.year, 10) || 0)) <= 1;
     }
     // the cover to show at once
@@ -549,7 +556,7 @@
                over the title's original language, which More Like This, Top Picks and Original Version read there. One kept
                before 2.5.3 stays good where the country changes nothing and the playlist's cover is not TMDB's */
             if (saved && !again && Date.now() - saved.at < MAX_AGE && (!tmdbId || saved.tmdbId === tmdbId) && (saved.none || saved.tl === tl || (!saved.tl && saved.lang === tl && !cover))) return saved;
-            var t = S.title(item.name || item.title);
+            var t = providerSearchTitle(item);
             function byHand() {
                 var id = tmdbId ? Promise.resolve({ id: tmdbId }) : search(kind, t.title || item.title, t.year || item.year);
                 return id.then(function (r) {
