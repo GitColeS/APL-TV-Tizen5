@@ -82,15 +82,36 @@
     /* (S7 08/12) a provider's guide with nothing left for today (its file is old, or the download failed and the copy kept
        is from days ago) gives an empty list: it no longer hides the public guide, which had TF1's programmes all along */
     function filled(c) { return c && (c.n !== undefined ? c.n > 0 : c.length > 0) ? c : null; }
-    var fromProv = false;         // (2.3) the last pick came from the provider's own guide (shiftOf)
-    function pick(v) {
+    var fromProv = false, fromMerged = false, merged = {}, mergedN = 0;
+    /* Supplemental listings are already in UTC. Apply any provider shift before combining, so the
+       source's shift never moves the supplemental schedule. A channel's own shift applies to both. */
+    function withPpv(v, own, base, prov) {
+        var pp = TV.ppvGuide && TV.ppvGuide.get(v);
+        if (!pp || !pp.length || chosen(own || v)) return null;
+        var a = shiftOf(own || v, v, prov), b = shiftOf(own || v, v, false);
+        var key = (own || v).id, m = merged[key];
+        if (m && m.base === base && m.pp === pp && m.a === a && m.b === b) return m.list;
+        function listAt(c, shift) {
+            if (!c) return [];
+            var l = c.n === undefined ? c : expand(c);
+            return shift ? shifted(l, shift) : l;
+        }
+        var result = TV.ppvGuide.merge(listAt(base, a), listAt(pp, b));
+        if (++mergedN > 256) { merged = {}; mergedN = 1; }
+        merged[key] = { base: base, pp: pp, a: a, b: b, list: result };
+        return result;
+    }
+    function pick(v, own) {
         if (!v) return null;
         var k = keyOf(v), first = TV.pref("myGuidesFirst") && mine[v.id], prov;
-        fromProv = false;
+        fromProv = false; fromMerged = false;
         if (first) return first;
         prov = filled(k && progs[k]) || filled(progs["id|" + v.id]);
         fromProv = !!prov;
-        return prov || extra[v.id] || mine[v.id] || null;
+        var base = prov || extra[v.id] || mine[v.id] || null;
+        var pp = withPpv(v, own, base, !!prov);
+        if (pp) { fromProv = false; fromMerged = true; return pp; }
+        return base;
     }
     /* (2.3) A guide an hour or more off (the programme it says at 20:00 is on at 21:00): moved by the hours set on the
        channel (hold OK on it > Guide Time Shift), or else by its playlist's (Settings > the playlist > Guide Time Shift)
@@ -129,7 +150,7 @@
         if (ch && ch.own) return TV.own.list(ch);
         var own = ch;
         if (ch) ch = viaOther(ch);
-        var c = pick(ch), base = shifted(c, shiftOf(own, ch, fromProv));
+        var c = pick(ch, own), base = shifted(c, fromMerged ? 0 : shiftOf(own, ch, fromProv));
         // a channel with replay: its days before, asked when the guide goes back (wantPast), ahead of the rest
         var p = own && past[own.id];
         if (!p || !p.length) return base;
@@ -259,6 +280,7 @@
     var gen = 0, loadingGen = 0, loadingSpan = "";
     function clear() { gen++; past = {}; pastAsked = {}; pastWait = {}; progs = {}; extra = {}; mine = {}; byName = {}; guideNames = {}; shortDone = {}; queue = []; loadedAt = 0; warmed = {}; fire(); }
     function loadAll(force) {
+        if (TV.ppvGuide) TV.ppvGuide.refresh();
         // (2.5, #84) the guide off: the logos kept for channels without one still come (they are not the guide's)
         if (off()) { if (TV.data.catalog()) glogoLoad().then(giveKept); return Promise.resolve(); }
         // Off then On while a load was running: its answers are dropped, so a new one starts right after it
@@ -820,7 +842,7 @@
         function ok(t) { if (!t) return false; var f = foldTitle(t); for (var w = 0; w < words.length; w++) if (f.indexOf(words[w]) < 0) return false; return true; }
         function add(ch, s, e, t, d) { var k = ch.cname + "|" + s; if (seen[k]) return; seen[k] = 1; out.push({ ch: ch, p: [s, e, t, d || ""] }); }
         eachSliced(chans, function (ch) {
-            var v = viaOther(ch), c = pick(v), ms = c && shiftOf(ch, v, fromProv);
+            var v = viaOther(ch), c = pick(v, ch), ms = c && !fromMerged && shiftOf(ch, v, fromProv);
             if (ms) c = shifted(c, ms);         // (2.3)
             if (!c) return;
             if (c.n !== undefined) {
@@ -1564,8 +1586,8 @@
         var tok = ++scanTok, groups = [], out = [], i, n, g, c, found, s, e;
         for (i = 0; i < chans.length; i++) {
             var ch = chans[i], v = viaOther(ch), k = keyOf(v), ms;
-            c = pick(v);
-            if (c && (ms = shiftOf(ch, v, fromProv))) c = shifted(c, ms);         // (2.3) a channel of its own then
+            c = pick(v, ch);
+            if (c && !fromMerged && (ms = shiftOf(ch, v, fromProv))) c = shifted(c, ms);         // (2.3) a channel of its own then
             if (!c) continue;
             if (c._scan !== tok) { c._scan = tok; c._g = groups.length; groups.push({ c: c, chans: [ch] }); }
             else groups[c._g].chans.push(ch);
@@ -1589,7 +1611,7 @@
         (function part1() {
             var t0 = Date.now();
             for (; i < chans.length && Date.now() - t0 < 10; i++) {
-                var ch = chans[i], v = viaOther(ch), c = pick(v), ms = c && shiftOf(ch, v, fromProv);
+                var ch = chans[i], v = viaOther(ch), c = pick(v, ch), ms = c && !fromMerged && shiftOf(ch, v, fromProv);
                 if (ms) c = shifted(c, ms);
                 if (!c) continue;
                 if (c._scan !== tok) { c._scan = tok; c._g = groups.length; groups.push({ c: c, chans: [ch] }); }
