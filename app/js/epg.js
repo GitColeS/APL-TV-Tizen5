@@ -1057,14 +1057,14 @@
             if (!s || (s.v !== 1 && s.v !== 2) || !s.m || !s.d) return;
             // (2.5.2, #84) those found before it (American channels had a British one), or with other logo packs (added on another
             // screen): found again as the cards are drawn
-            if ((s.nv !== 5 && s.nv !== 6) || (s.p || "") !== packIds()) return;
+            if ((s.nv !== 5 && s.nv !== 6 && s.nv !== 7) || (s.p || "") !== packIds()) return;
             var names = TV.pref("chanNames") || {}, was = s.n || {};
             Object.keys(s.m).forEach(function (id) {
                 var e = s.m[id];
                 if (!e || glogo[id] !== undefined) return;
                 // Version 5 may contain a generic sports fallback. Recheck only those
                 // channels; manually selected logos live separately in chanLogos.
-                if (s.nv === 5) {
+                if (s.nv !== 7) {
                     var ch = TV.data && TV.data.channel && TV.data.channel(id);
                     if (!ch || sportsLogoKeys(ch)) return;
                 }
@@ -1129,7 +1129,7 @@
         });
         var names = {};
         Object.keys(gName).forEach(function (id) { if (m[id]) names[id] = gName[id]; });
-        if (TV.idb) TV.idb.set("glogos", { v: 2, nv: 6, av: TV.VERSION || "", p: packIds(), d: dirs, m: m, n: names });
+        if (TV.idb) TV.idb.set("glogos", { v: 2, nv: 7, av: TV.VERSION || "", p: packIds(), d: dirs, m: m, n: names });
     }
     function packIds() { return TV.logoPacks ? TV.logoPacks.list().map(function (p) { return p.url; }).join(" ") : ""; }
     // (2.5.2) a logo pack added, read again or taken out: every logo found for a channel without one is looked for again
@@ -1464,42 +1464,23 @@
         // not answered: nothing kept about those channels, asked again later
         return part().then(function (f) { return { found: f, ok: true }; }, function (e) { if (gSaid++ < 3) TV.log("guide logos, further: " + (e && e.message)); return { found: found, ok: false }; });
     }
-    /* Match the exact numbered channel, allowing the playlist's spelling and padding
-       to differ from the logo directory. Never substitute a different number. */
+    /* The public directory calls Sportsnet+ "SN+" and pads TSN+ 1-9.
+       Match the same number first. The network image is a last resort. */
     function sportsLogoKeys(c) {
         var m = c && /\b(tsn|sportsnet|sn)\s*(?:\+|plus)\s*0*(\d{1,3})\b/i.exec(String(c.cname || c.raw || c.name || ""));
         if (!m || +m[2] < 1 || +m[2] > 100) return null;
         var tsn = m[1].toLowerCase() === "tsn", n = String(+m[2]), pad = n.length < 2 ? "0" + n : n;
-        var bases = tsn ? ["tsnplus"] : ["snplus", "sportsnetplus"], keys = [];
-        bases.forEach(function (k) {
-            [k + n, k + pad].forEach(function (x) { if (keys.indexOf(x) < 0) keys.push(x); });
-        });
-        return { keys: keys, key: (tsn ? "tsn:" : "sn:") + n };
+        var keys = tsn ? ["tsnplus" + pad, "tsnplus" + n] : ["snplus" + n, "snplus" + pad, "sportsnetplus" + n];
+        return { keys: keys, fallback: tsn ? "tsnplus10" : "snplus10" };
     }
-    var sportsManual = null;
-    /* Reuse a user's chosen logo only for the same network and number. If several
-       choices disagree, prefer the same playlist, otherwise leave the choice alone. */
-    function chosenSportsLogo(c) {
-        var k = sportsLogoKeys(c);
-        if (!k) return "";
-        var prefs = TV.pref("chanLogos") || {}, cat = TV.data && TV.data.catalog();
-        if (prefs[c.id] || !cat) return "";
-        if (!sportsManual || sportsManual.prefs !== prefs || sportsManual.cat !== cat) {
-            var map = {};
-            Object.keys(prefs).forEach(function (id) {
-                var ch = TV.data.channel(id), sk = sportsLogoKeys(ch), url = prefs[id];
-                if (!sk || !/^https?:\/\//i.test(url || "")) return;
-                var row = map[sk.key] = map[sk.key] || { all: {}, src: {} };
-                row.all[url] = 1;
-                var own = row.src[ch.src] = row.src[ch.src] || {};
-                own[url] = 1;
-            });
-            sportsManual = { prefs: prefs, cat: cat, map: map };
+    function sportsLogoUrl(sports, logos, codes) {
+        var order = ["ca"].concat(codes.filter(function (x) { return x !== "ca"; })), i, j, l;
+        for (i = 0; i < order.length; i++) {
+            l = logos[order[i]];
+            if (!l) continue;
+            for (j = 0; j < sports.keys.length; j++) if (l[sports.keys[j]]) return l[sports.keys[j]];
         }
-        var row = sportsManual.map[k.key];
-        if (!row) return "";
-        var local = row.src[c.src], urls = Object.keys(local || row.all);
-        return urls.length === 1 ? urls[0] : "";
+        return logos.ca && logos.ca[sports.fallback] || "";
     }
     function askLogos() {
         gTimer = null;
@@ -1525,8 +1506,7 @@
                 var sports = sportsLogoKeys(c);
                 if (sports && codes.indexOf("ca") < 0) codes = codes.concat("ca");
                 codesOf[c.id] = codes;
-                var searchKeys = logoKeys(c);
-                if (sports) searchKeys = searchKeys.concat(sports.keys);
+                var searchKeys = sports ? sports.keys.concat([sports.fallback]) : logoKeys(c);
                 searchKeys.forEach(function (k) { codes.forEach(function (code) { var l = q[code] = q[code] || {}; if (!l[k]) { l[k] = 1; n++; } }); });
                 // (2.5.5) the United States' list is full: the worldwide one ("zz") has the stations too
                 if (st && st.key) ["us", "zz"].forEach(function (x) { q[x] = q[x] || {}; if (!q[x][st.key]) { q[x][st.key] = 1; n++; } });
@@ -1542,16 +1522,18 @@
                 var logos = (j && j.logos) || {}, got = 0, left = [], more = 0;
                 batch.forEach(function (c) {
                     var codes = codesOf[c.id], keys = logoKeys(c), sports = sportsLogoKeys(c), url = "", known = false;
-                    if (sports) keys = keys.concat(sports.keys);
-                    for (var i = 0; i < codes.length && !url; i++) {
-                        var l = logos[codes[i]];
-                        if (!l) continue;
-                        known = true;
-                        for (var k = 0; k < keys.length && !url; k++) url = l[keys[k]] || "";
+                    for (var i = 0; i < codes.length; i++) if (logos[codes[i]]) known = true;
+                    if (sports) url = sportsLogoUrl(sports, logos, codes);
+                    else {
+                        for (i = 0; i < codes.length && !url; i++) {
+                            var l = logos[codes[i]];
+                            if (!l) continue;
+                            for (var k = 0; k < keys.length && !url; k++) url = l[keys[k]] || "";
+                        }
                     }
-                    var st = !url && codes.indexOf("us") >= 0 ? station(nameHere(c), isLocal(TV.data && TV.data.catOf ? TV.data.catOf(c) : null)) : null;
+                    var st = !url && !sports && codes.indexOf("us") >= 0 ? station(nameHere(c), isLocal(TV.data && TV.data.catOf ? TV.data.catOf(c) : null)) : null;
                     if (st) url = st.key && (logos.us && logos.us[st.key] || logos.zz && logos.zz[st.key]) || netLogo(st.net);
-                    if (url) got++; else if (wideKeys(c).length) { left.push(c); return; }
+                    if (url) got++; else if (!sports && wideKeys(c).length) { left.push(c); return; }
                     // kept only when the server has logos for its country (a country it has none for yet: asked another day)
                     settle(c, url, known, codes.join(","));
                 });
@@ -1723,7 +1705,7 @@
     }
 
     TV.epg = { backMs: backMs, aheadMs: aheadMs, touch: fire, warm: warm, guideLogo: guideLogo, otherLogo: otherLogo, plotOf: plotOf, aboutOf: aboutOf, factsOf: factsOf, isNew: isNew, picOf: picOf, searchProgrammes: searchProgrammes, searchReplay: searchReplay, busy: function () { return extraBusy || !!loading; }, prune: prune, now: now, at: at, range: range, artOf: artOf, list: list, has: has, wantPast: wantPast, lighten: lighten, reExtra: reExtra, mineAgain: mineAgain, progress: progress, loadAll: loadAll, ensure: ensure, clear: clear, onUpdate: onUpdate, b64: b64, scan: scan, scanSlices: scanSlices, ahead: ahead,
-               chosenSportsLogo: chosenSportsLogo, chosen: chosen, setChannelGuide: setChannelGuide, guideShift: guideShift, setGuideShift: setGuideShift, guideSearch: guideSearch, hasGuideList: function () { return Object.keys(guideNames).length > 0; },
+               chosen: chosen, setChannelGuide: setChannelGuide, guideShift: guideShift, setGuideShift: setGuideShift, guideSearch: guideSearch, hasGuideList: function () { return Object.keys(guideNames).length > 0; },
                findLogos: findLogos, countryName: countryName, guideFrom: guideFrom };          // (2.4.2, #151)
     // (2.4.2) a channel's countries (its tag, its category's name), for Sports' likely channels
     // (3.4, #223) when the programs were last downloaded (your playlists' guides), 0 when none came yet

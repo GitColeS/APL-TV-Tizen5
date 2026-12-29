@@ -1075,9 +1075,8 @@
     /* (2.1.3, #66 #84) A channel's logo: its own; else (none, or the screen can't show it) the same channel's in the
        public guides, found by its name (js/epg.js guideLogo: asked once, kept); else nothing, and its name is shown.
        show(address or null), at once when known */
-    function chosenSportsLogo(ch) { return TV.epg && TV.epg.chosenSportsLogo ? TV.epg.chosenSportsLogo(ch) : ""; }
     function chanLogo(ch, show) {
-        var u = chosenSportsLogo(ch) || ch.logo;
+        var u = ch.logo;
         if (u) loadLogo(u, function (a) { if (a) show(a); else fromGuide(); }); else fromGuide();
         function fromGuide() {
             if (!TV.epg || !TV.epg.guideLogo) { show(null); return; }
@@ -1162,7 +1161,7 @@
     TV.logoBox = function (node, ch) {
         node.textContent = "";
         node.style.backgroundImage = "";
-        var u = chosenSportsLogo(ch) || ch.logo, mine = node._logoOf = {};
+        var u = ch.logo, mine = node._logoOf = {};
         node.classList.remove("is-ink");
         if (u && logoOk[u]) { node.style.backgroundImage = TV.cssUrl(realLogo(u)); inkLook(node, realLogo(u)); return; }
         if (!u || logoBad[u]) node.textContent = ch.name;         // the name meanwhile (the guide's logo may follow)
