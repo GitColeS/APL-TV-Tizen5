@@ -260,6 +260,8 @@ window.TV_LANG_IT = {
     "Moving saved catalog…": "Spostamento del catalogo salvato…",
     "Catalog saved in TV storage.": "Catalogo salvato nella memoria del televisore.",
     "Stream Bitrate": "Bitrate del flusso",
+    "Tidy Movie and Series Names": "Riordina i nomi di film e serie",
+    "Remove provider category names at the end of Stalker movie and series titles. Off: show the original titles.": "Rimuove il nome della categoria alla fine dei titoli Stalker. Disattivato: mostra i titoli originali.",
     "Frame Rate": "Frequenza dei fotogrammi",
     "Estimated Stream FPS": "FPS stimati del flusso",
     "Return to Direct Playback": "Torna alla riproduzione diretta",

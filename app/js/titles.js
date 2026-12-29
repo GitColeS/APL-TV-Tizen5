@@ -109,7 +109,7 @@
             set: function (v) { if (v !== this.id) ownProp(this, "id", v); }, configurable: true
         });
         Object.defineProperty(P, "title", {
-            get: function () { var t = rawTitle(this); return TV.data && TV.data.tidyPortalTitle ? TV.data.tidyPortalTitle(this.src, t) : t; },
+            get: function () { var t = rawTitle(this); return TV.data && TV.data.tidyPortalTitle ? TV.data.tidyPortalTitle(this.src, t || this.name) : t; },
             set: function (v) { this._t = encT(this.name, v); }, configurable: true
         });
         Object.defineProperty(P, "rating", { get: function () { return decR(this._r); }, set: function (v) { this._r = encR(v); }, configurable: true });

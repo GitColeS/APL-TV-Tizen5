@@ -80,7 +80,7 @@ var svcCopy = (function () {
     var fs0 = require("fs"), mf = SVC_DIR + "/meta.json", meta = null;
     try { meta = JSON.parse(fs0.readFileSync(mf, "utf8")); } catch (e) { return null; }
     try {
-        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.12") <= 0) return null;    // the installed version (VERSION below)
+        if (!meta.version || meta.bad || vcmp(meta.version, "3.8.13") <= 0) return null;    // the installed version (VERSION below)
         if ((meta.tries || 0) >= 2) { meta.bad = "did not start twice"; fs0.writeFileSync(mf, JSON.stringify(meta)); return null; }
         meta.tries = (meta.tries || 0) + 1;
         fs0.writeFileSync(mf, JSON.stringify(meta));
@@ -121,7 +121,7 @@ function reqOpts(target, more) {
     return o;
 }
 
-var PORT = 8765, VERSION = "3.8.12";
+var PORT = 8765, VERSION = "3.8.13";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -1912,13 +1912,25 @@ function relayFrameRate(points) {
     });
     return matched >= gaps.length * 0.9 && n >= 11 && n >= gaps.length * 0.6 ? Math.round(9000000 * n / sum) / 100 : 0;
 }
+// Aggregate timing gaps only, never the stream URL or payload.
+function relayGapSummary(points) {
+    var p = points.slice().sort(function (a, b) { return a - b; }), counts = {}, gaps = [];
+    for (var i = 1; i < p.length; i++) {
+        var d = p[i] - p[i - 1];
+        if (d <= 0) continue;
+        d = Math.round(d / 10) * 10;
+        counts[d] = (counts[d] || 0) + 1;
+    }
+    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).forEach(function (k) { gaps.push(k + "x" + counts[k]); });
+    return gaps.join(",") || "none";
+}
 function relayFrameSample(done) {
     var tail = Buffer.alloc ? Buffer.alloc(0) : new Buffer(0), locked = false, seen = 0, points = [], pid = -1, first = -1, last = false;
     function finish() {
         if (last) return;
         last = true;
         tail = null;
-        done(relayFrameRate(points), points.length, seen);
+        done(relayFrameRate(points), points.length, seen, relayGapSummary(points));
     }
     function push(chunk) {
         if (last) return;
@@ -1979,7 +1991,7 @@ function watchRelayFrames(up, id) {
     }
     function startSample() {
         if (ended) return;
-        sample = relayFrameSample(function (fps, count, bytes) {
+        sample = relayFrameSample(function (fps, count, bytes, gaps) {
             up.removeListener("data", sample.push);
             sample = null; state.at = Date.now();
             if (fps) {
@@ -1987,7 +1999,7 @@ function watchRelayFrames(up, id) {
                 state.fps = fps; state.measured = state.at;
             } else if (state.at - state.failedLog >= 60000) {
                 state.failedLog = state.at;
-                log("relay: FPS sample unavailable (" + count + " video timestamps, " + Math.round(bytes / 1024) + " KB inspected)");
+                log("relay: FPS sample unavailable (" + count + " video timestamps, " + Math.round(bytes / 1024) + " KB inspected; gaps in 90kHz ticks: " + gaps + ")");
             }
             // Long-running streams must be sampled again: a single early sample can
             // contain a discontinuity, too few timestamps, or just the wrong data.

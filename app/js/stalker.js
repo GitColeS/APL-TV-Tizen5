@@ -725,9 +725,11 @@
                     var d = (j && j.data) || [];
                     d.forEach(function (ep, i) {
                         if (!ep || ep.is_season) return;
-                        var e = num(ep, ["series_number", "episode_number", "number"], out.length + i);
+                        var tag = S.episode(ep.name), label = /\b(?:episode|ep|e)\s*[.:-]?\s*(\d+)\b/i.exec(ep.name || "");
+                        var e = parseInt(ep.episode_number, 10) || parseInt(ep.episode, 10) ||
+                            (tag && tag.episode) || (label && +label[1]) || num(ep, ["series_number", "number"], out.length);
                         out.push({ id: mid + "_" + sn + "_" + e, season: sn, episode: e, title: String(ep.name && !/^\s*(episode|épisode|серия)?\s*\d+\s*$/i.test(ep.name) ? ep.name : ""),
-                                   url: "stalker:" + src.id + ":vodep:" + [mid, sid, ep.id, ep.cmd || "", type].map(encodeURIComponent).join(":"), image: img(src, ep.screenshot_uri || ""), plot: "" });
+                                   url: "stalker:" + src.id + ":vodep:" + [mid, sid, ep.episode_id || ep.id || e, ep.cmd || "", type].map(encodeURIComponent).join(":"), image: img(src, ep.screenshot_uri || ""), plot: "" });
                     });
                     var total = parseInt(j && j.total_items, 10) || 0, per = parseInt(j && j.max_page_items, 10) || d.length || 14;
                     if (d.length && p < 10 && p * per < total) return pageOf(p + 1);
@@ -755,6 +757,7 @@
                 });
             });
             return Promise.all(bare.map(function (b) { return episodesOf(b.se, b.sn).then(function (eps) { if (eps.length) seasons[b.sn] = eps; }); })).then(function () {
+                Object.keys(seasons).forEach(function (k) { seasons[k].sort(function (a, b) { return a.episode - b.episode; }); });
                 if (!Object.keys(seasons).length) {
                     var first = ((j && j.data) || [])[0];
                     TV.log("stalker: no episodes in the " + type + " answer for " + mid + " (" + ((j && j.data) || []).length + " items" + (first ? ", fields " + Object.keys(first).slice(0, 20).join(",") : "") + ")");
