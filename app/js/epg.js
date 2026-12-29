@@ -1029,6 +1029,7 @@
        logo at all), and in the countries of 2.5 (the one a category writes out, the channel's own tag, the screen's): a
        channel the server had none for is asked again when its countries change, or after 2 days, never kept a week as
        before (an Indian portal's channels asked in the United Kingdom stayed without one for a week). */
+    var oldGlogo = {};
     var glogo = {};               // channel id -> the guide's logo ("" none)
     var gDay = {};                // channel id -> the day its logo was found (those kept in the screen's storage)
     var gNeg = {};                // (2.4.2) channel id -> the countries the server had no logo for it in ("gb,us")
@@ -1041,6 +1042,7 @@
     function libOff() { return TV.pref("logoLibrary") === false; }
     function guideLogo(ch, cb) {
         var id = ch && ch.id;
+        forgetOldTeamLogo(ch);
         if (!id || libOff()) { cb(""); return; }
         if (glogo[id] !== undefined) { cb(glogo[id]); return; }
         if (gMiss[id] && Date.now() - gMiss[id] < 10 * 60000) { cb(""); return; }
@@ -1057,16 +1059,17 @@
             if (!s || (s.v !== 1 && s.v !== 2) || !s.m || !s.d) return;
             // (2.5.2, #84) those found before it (American channels had a British one), or with other logo packs (added on another
             // screen): found again as the cards are drawn
-            if ((s.nv !== 5 && s.nv !== 6 && s.nv !== 7 && s.nv !== 8 && s.nv !== 9) || (s.p || "") !== packIds()) return;
+            if ((s.nv !== 5 && s.nv !== 6 && s.nv !== 7 && s.nv !== 8 && s.nv !== 9 && s.nv !== 10) || (s.p || "") !== packIds()) return;
             var names = TV.pref("chanNames") || {}, was = s.n || {};
             Object.keys(s.m).forEach(function (id) {
                 var e = s.m[id];
                 if (!e || glogo[id] !== undefined) return;
                 // Version 5 may contain a generic sports fallback. Recheck only those
                 // channels; manually selected logos live separately in chanLogos.
-                if (s.nv !== 9) {
+                if (s.nv !== 10) {
                     var ch = TV.data && TV.data.channel && TV.data.channel(id);
-                    if (!ch || sportsLogoKeys(ch)) return;
+                    if (ch && (teamGuideId(ch) || (s.nv !== 9 && sportsLogoKeys(ch)))) return;
+                    if (!ch) oldGlogo[id] = 1;
                 }
                 if ((was[id] || "") !== (names[id] || "")) return;           // (2.5.7) renamed since
                 if (was[id]) gName[id] = was[id];
@@ -1098,13 +1101,24 @@
         if (n && !gSave) gSave = setTimeout(glogoSave, 5000);
         return n;
     }
+    function forgetOldTeamLogo(ch) {
+        if (!ch || !oldGlogo[ch.id]) return;
+        delete oldGlogo[ch.id];
+        if (!teamGuideId(ch) && !sportsLogoKeys(ch)) return;
+        delete glogo[ch.id]; delete gDay[ch.id]; delete gNeg[ch.id];
+        if (ch.glogo) { ch.logo = ""; delete ch.glogo; }
+    }
     function giveKept() {
         if (!TV.data || !TV.data.channel || libOff()) return;
         namesChanged();
-        Object.keys(glogo).forEach(function (id) { var c = glogo[id] && TV.data.channel(id); if (c && !c.logo) { c.logo = glogo[id]; c.glogo = 1; } });
+        Object.keys(glogo).forEach(function (id) {
+            var c = TV.data.channel(id); forgetOldTeamLogo(c);
+            if (c && glogo[id] && !c.logo) { c.logo = glogo[id]; c.glogo = 1; }
+        });
     }
     // keep: the server had logos for its countries (codes), so the answer counts (none too)
     function settle(c, url, keep, codes) {
+        delete oldGlogo[c.id];
         // Bundled images need no disk cache and are already available offline.
         if (/^data:image\/png;base64,/.test(url || "")) keep = false;
         if (url || keep) glogo[c.id] = url; else gMiss[c.id] = Date.now();
@@ -1131,7 +1145,7 @@
         });
         var names = {};
         Object.keys(gName).forEach(function (id) { if (m[id]) names[id] = gName[id]; });
-        if (TV.idb) TV.idb.set("glogos", { v: 2, nv: 9, av: TV.VERSION || "", p: packIds(), d: dirs, m: m, n: names });
+        if (TV.idb) TV.idb.set("glogos", { v: 2, nv: 10, av: TV.VERSION || "", p: packIds(), d: dirs, m: m, n: names });
     }
     function packIds() { return TV.logoPacks ? TV.logoPacks.list().map(function (p) { return p.url; }).join(" ") : ""; }
     // (2.5.2) a logo pack added, read again or taken out: every logo found for a channel without one is looked for again
@@ -1146,11 +1160,19 @@
        provider's was, so a name put right never gave its logo, though Search by Name found it */
     function yourName(c) { return c.orig !== undefined && c.name && c.name !== c.orig ? c.name : ""; }
     function nameHere(c) { return yourName(c) || c.cname || c.name; }
+    /* A league-wide guide id can be shared by team feeds. Prefer the specific
+       channel name when the id only names the league. */
+    function teamGuideId(c) {
+        return /^(?:mlb|nba|nhl|nfl)(?:[ ._-]*(?:tv|network))?(?:\.[a-z]{2})?$/i.test(String(c.epg || "")) &&
+            /\b(?:mlb|nba|nhl|nfl)\b/i.test(String(c.cname || c.name || "")) &&
+            /[a-z]{3,}/i.test(String(c.cname || c.name || "").replace(/\b(?:mlb|nba|nhl|nfl|tv|hd|fhd|uhd|live|feed|backup)\b/gi, ""));
+    }
     function logoKeys(c) {
         var out = [], yours = yourName(c), id = c.epg ? "#id:" + String(c.epg).toLowerCase() : "", own = compact(c.cname);
-        if (id && !yours) out.push(id);
+        if (id && !yours && !teamGuideId(c)) out.push(id);
         var k = compact(nameHere(c)), e = endCountry(c);
         if (k) out.push(k);
+        if (id && !yours && teamGuideId(c)) out.push(id);
         // (2.4.8, #84) "UTSAV PLUS UK": its name without the country
         if (e && e.key) out.push(e.key);
         plainNames(c).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });

@@ -1075,6 +1075,14 @@
     /* (2.1.3, #66 #84) A channel's logo: its own; else (none, or the screen can't show it) the same channel's in the
        public guides, found by its name (js/epg.js guideLogo: asked once, kept); else nothing, and its name is shown.
        show(address or null), at once when known */
+    var teamLogoSaid = {}, teamLogoCount = 0;
+    function teamLogoSource(ch, url, source) {
+        if (!url || !/\b(?:MLB|NBA|NHL|NFL|Canadiens)\b/i.test(String(ch.name || ""))) return;
+        var key = ch.id + "|" + source;
+        if (teamLogoSaid[key] || teamLogoCount >= 40) return;
+        teamLogoSaid[key] = 1; teamLogoCount++;
+        TV.log("team logo: " + String(ch.name).slice(0, 80) + " · " + source + " · " + (hostOf(url) || "local"));
+    }
     function sportsAuto(ch) { return !!(TV.epg && TV.epg.sportsAuto && TV.epg.sportsAuto(ch)); }
     function chanLogo(ch, show) {
         // Old automatic logos can already be attached to the catalog. Recheck numbered
@@ -1087,13 +1095,19 @@
             return;
         }
         var u = ch.logo;
-        if (u) loadLogo(u, function (a) { if (a) show(a); else fromGuide(); }); else fromGuide();
+        if (u) loadLogo(u, function (a) {
+            if (a) { teamLogoSource(ch, u, (TV.pref("chanLogos") || {})[ch.id] ? "custom" : ch.glogo ? "guide" : "provider"); show(a); }
+            else fromGuide();
+        }); else fromGuide();
         function fromGuide() {
             if (!TV.epg || !TV.epg.guideLogo) { show(null); return; }
             TV.epg.guideLogo(ch, function (g) {
                 if (!g) { show(null); return; }
                 // found, but a dead link: the next one its name has
-                loadLogo(g, function (a) { if (a || !TV.epg.otherLogo) show(a); else TV.epg.otherLogo(ch, g, loadLogo, show); });
+                loadLogo(g, function (a) {
+                    if (a) teamLogoSource(ch, g, "guide");
+                    if (a || !TV.epg.otherLogo) show(a); else TV.epg.otherLogo(ch, g, loadLogo, show);
+                });
             });
         }
     }
@@ -1173,7 +1187,7 @@
         node.style.backgroundImage = "";
         var u = sportsAuto(ch) ? "" : ch.logo, mine = node._logoOf = {};
         node.classList.remove("is-ink");
-        if (u && logoOk[u]) { node.style.backgroundImage = TV.cssUrl(realLogo(u)); inkLook(node, realLogo(u)); return; }
+        if (u && logoOk[u]) { teamLogoSource(ch, u, (TV.pref("chanLogos") || {})[ch.id] ? "custom" : ch.glogo ? "guide" : "provider"); node.style.backgroundImage = TV.cssUrl(realLogo(u)); inkLook(node, realLogo(u)); return; }
         if (!u || logoBad[u]) node.textContent = ch.name;         // the name meanwhile (the guide's logo may follow)
         chanLogo(ch, function (a) {
             if (node._logoOf !== mine) return;                    // the box shows another channel by now
