@@ -493,24 +493,29 @@
             }).then(function (j) {
                 var rows = Array.isArray(j) ? j : j && j.data;
                 if (!Array.isArray(rows)) throw new Error("Portal returned no search list (" + typ + ")");
-                var categories = TV.data.catalogOf(src.id)[searchRequest.kind].cats, byId = {}, restricted = false;
+                var categories = TV.data.catalogOf(src.id)[searchRequest.kind].cats, byId = {}, restricted = false, hiddenIds = {}, hidden = 0;
+                var words = S.fold(searchRequest.query).split(/\s+/).filter(Boolean), matched = 0;
                 categories.forEach(function (c) {
                     if (c.fromVod) return;
-                    if (c.off || (c.adult && !TV.pref("showAdult")) || TV.data.catNameHidden(c.name)) restricted = true;
+                    if (c.off || (c.adult && !TV.pref("showAdult")) || TV.data.catNameHidden(c.name)) { restricted = true; hiddenIds[c.id] = true; }
                     else byId[c.id] = c;
                 });
                 rows.forEach(function (r) {
-                    if (!r || (r.censored == 1 && !TV.pref("showAdult"))) return;
+                    if (!r) return;
+                    var title = S.fold(r.name || r.o_name || "");
+                    if (!words.every(function (word) { return title.indexOf(word) >= 0; })) return;
+                    matched++;
+                    if (r.censored == 1 && !TV.pref("showAdult")) { hidden++; return; }
                     var id = r.category_id != null ? r.category_id : r.genre_id;
                     var ct = byId[src.id + ":" + (typ === "series" ? "s" : "") + id];
-                    if (!ct && restricted) return;
+                    if (!ct && restricted) { if (hiddenIds[src.id + ":" + (typ === "series" ? "s" : "") + id]) hidden++; return; }
                     if (!ct) {
                         ct = { id: src.id + ":search:" + searchRequest.kind, name: T("Other"), kind: typ === "vod" ? "movie" : "series" };
                         if (!out[searchRequest.kind].cats.some(function (c) { return c.id === ct.id; })) out[searchRequest.kind].cats.push(ct);
                     }
                     if (typ === "vod") addMovies([r], ct); else addSeries([r], ct);
                 });
-                TV.log("portal search " + typ + " page " + searchRequest.page + ": " + rows.length + " rows, " + (out.movies.items.length + out.series.items.length) + " usable");
+                TV.log("portal search " + typ + " page " + searchRequest.page + ": " + rows.length + " rows, " + matched + " matching, " + hidden + " in hidden categories, " + (out.movies.items.length + out.series.items.length) + " usable");
                 var per = parseInt(j.max_page_items, 10) || rows.length || 1;
                 var total = parseInt(j.total_items, 10);
                 out.more = rows.length > 0 && (isFinite(total) ? searchRequest.page * per < total : rows.length >= per);

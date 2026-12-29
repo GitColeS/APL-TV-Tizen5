@@ -266,11 +266,22 @@
     }
     // (2.4.3) "Find on YouTube": two lines under its magnifier in every language
     function findCard(it) { var c = recentCard(it), l = c.querySelector(".card__logo"); l.classList.remove("is-long"); l.classList.add("is-find"); return c; }
-    var portalQuery = "", portalTimer = null, portalQueue = Promise.resolve();
+    var portalQuery = "", portalTimer = null, portalQueue = Promise.resolve(), portalState = null;
+    function portalSpin(on) {
+        var status = TV.$("status"), dot = TV.$("portalSearchDot");
+        if (on && visible && status && !dot) {
+            dot = el("span", "status__busy");
+            dot.id = "portalSearchDot";
+            dot.title = T("Searching…");
+            dot.innerHTML = TV.spinner(26);
+            status.insertBefore(dot, status.firstChild);
+        } else if ((!on || !visible) && dot && dot.parentNode) dot.parentNode.removeChild(dot);
+    }
     function searchPortal(q) {
         var term = q.trim();
         if (term.length < 3 || term === portalQuery || !TV.stalker || !TV.stalker.searchPage) return;
         portalQuery = term;
+        var state = portalState = { term: term, pending: 0 };
         var list = D.sources().filter(function (src) { return !src.off && src.type === "stalker" && D.catalogOf(src.id); });
         list.forEach(function (src) {
             ["movies", "series"].forEach(function (kind) {
@@ -285,11 +296,23 @@
                         });
                     }).catch(function (e) { TV.log("portal search failed: " + e.message); });
                 }
-                portalQueue = portalQueue.then(function () { return page(1); }, function () { return page(1); });
+                state.pending++;
+                function done() {
+                    state.pending--;
+                    if (portalState === state && !state.pending) portalSpin(false);
+                }
+                portalQueue = portalQueue.then(function () { return page(1); }, function () { return page(1); }).then(done, done);
             });
         });
+        portalSpin(state.pending > 0 && query.trim() === term);
     }
     function run() {
+        if (portalState && portalState.term !== query.trim()) { portalState = null; portalSpin(false); }
+        clearTimeout(portalTimer);
+        if (visible && query.trim().length >= 3 && query.trim() !== portalQuery) {
+            portalSpin(true);
+            portalTimer = setTimeout(function () { searchPortal(query); }, 800);
+        }
         ranFor = query;
         resIn.innerHTML = ""; strips = [];
         var my = ++asked;
@@ -311,9 +334,7 @@
             }
             return;
         }
-        clearTimeout(portalTimer);
-        if (query.trim().length < 3) portalQuery = "";
-        else portalTimer = setTimeout(function () { searchPortal(query); }, 800);
+        if (query.trim().length < 3) { portalQuery = ""; portalState = null; portalSpin(false); }
         var r = D.search(query, 40);
         // Asked by voice for movies (or series, or channels): that row comes first
         var rows = [[T("Channels"), r.live, "channel", "live"], [T("Movies"), r.movies, "poster", "movies"], [T("Series"), r.series, "poster", "series"]];
@@ -488,7 +509,7 @@
         /* (2.5, PR #146) the focus back on the keyboard too: left in the results, it pointed at a row the empty search
            no longer has, and Search shown again drew it (paint) before enter() put it back. The suggestions made again
            only when something was typed: passing over the tab costs nothing (show makes them once you stay) */
-        hide: function () { visible = false; clearTimeout(sugSoon);
+        hide: function () { visible = false; clearTimeout(sugSoon); clearTimeout(portalTimer); portalState = null; portalQuery = ""; portalSpin(false);
             var had = !!(query || scope || first); scope = ""; query = ""; first = "";
             if (hearing !== null && TV.mic) { TV.mic.cancel(); hearing = null; if (micEl) micEl.classList.remove("is-on"); }      // (2.4.2) left while it listened
             if (root) { runSoon.cancel(); zone = home(); kbDel = false; drawField(); if (had) { run(); if (results.scrollTop) results.scrollTop = 0; } }
